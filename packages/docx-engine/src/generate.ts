@@ -3143,6 +3143,11 @@ export function generateIndexFieldXml(terms: string[]): string[] {
   })
 }
 
+function fieldInstructionXml(instr: string, deleted: boolean): string {
+  const tag = deleted ? 'w:delInstrText' : 'w:instrText'
+  return `<w:r><${tag} xml:space="preserve"> ${escapeXmlText(instr)} </${tag}></w:r>`
+}
+
 function generateRunsXml(runs: Run[], ctx: GenerateContext): string {
   return runsXml(runs, ctx.allocateHyperlinkRel, ctx.allocateRevisionId)
 }
@@ -3426,8 +3431,10 @@ function runFragmentXml(run: Run, insideLink: boolean): string {
     // Generic inline field: run text is the cached result; the instruction is written back verbatim.
     // A preserved begin run (form fields: w:ffData) replaces the bare begin, and the run text is a
     // synthesized glyph Word must not see as a cached result — Word draws the box from ffData.
+    // A tracked-deleted field keeps Word's form: the instruction rides w:delInstrText.
+    const deletedInstr = !!run.del && run.del.move === undefined
     const instrXml =
-      `<w:r><w:instrText xml:space="preserve"> ${escapeXmlText(run.instrField)} </w:instrText></w:r>` +
+      fieldInstructionXml(run.instrField, deletedInstr) +
       '<w:r><w:fldChar w:fldCharType="separate"/></w:r>'
     const endXml = '<w:r><w:fldChar w:fldCharType="end"/></w:r>'
     if (run.zoteroFieldPart && run.zoteroFieldPart !== 'single') {
