@@ -298,8 +298,17 @@ const api: HwpApi = {
   gosuCancel: (token) => ipcRenderer.invoke(HWP_CHANNELS.gosuCancel, token),
   placeBuiltDocument: (request) => ipcRenderer.invoke(HWP_CHANNELS.placeBuiltDocument, request),
   onReplaceBuiltDocument: (handler) => {
-    const listener = (_e: Electron.IpcRendererEvent, replacement: BuiltReplacement) =>
-      handler(replacement)
+    const listener = (_e: Electron.IpcRendererEvent, replacement: BuiltReplacement) => {
+      void handler(replacement)
+        .catch(() => false)
+        .then((replaced) =>
+          ipcRenderer.send(
+            HWP_CHANNELS.replaceBuiltDocumentDone,
+            replacement.requestId,
+            replaced === true,
+          ),
+        )
+    }
     ipcRenderer.on(HWP_CHANNELS.replaceBuiltDocument, listener)
     return () => ipcRenderer.removeListener(HWP_CHANNELS.replaceBuiltDocument, listener)
   },

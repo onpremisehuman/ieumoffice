@@ -462,6 +462,11 @@ export default function App() {
           skipUnsavedGuard: true,
         })
         if (disposed) return
+        // a document the AI built is unsaved from the start: closing it asks to save
+        if (copy?.built) {
+          restoredRef.current = true
+          window.hwpApi.setDirty(true)
+        }
         setPhase('ready')
         if (await window.hwpApi.trackingDropped().catch(() => false)) {
           if (!disposed) setNotice({ tone: 'info', key: 'openedTracked', sticky: true })
@@ -2153,12 +2158,19 @@ export default function App() {
     [agentBridge, filePath, showBuiltDocument],
   )
 
-  // a tab a build opened shows the same conversation's next build while nobody touched it
+  // a tab a build opened shows the same conversation's next build while nobody edited or
+  // saved it; the editor's own flag says whether its document changed since it was loaded
+  const filePathRef = useRef(filePath)
+  filePathRef.current = filePath
   useEffect(() => {
     const listen = window.hwpApi.onReplaceBuiltDocument
     if (!listen) return
-    return listen(({ bytes, name }) => {
-      void showBuiltDocument(bytes, name, false).catch(() => {})
+    return listen(async ({ bytes, name }) => {
+      const editor = editorRef.current
+      if (!editor || filePathRef.current) return false
+      if ((await editor.commands.context()).isDirty === true) return false
+      await showBuiltDocument(bytes, name, true)
+      return true
     })
   }, [showBuiltDocument])
 

@@ -179,7 +179,7 @@ const savePathByWc = new Map<number, string>()
  * read from its temp file like any open, but the view has no save target, so
  * the first save asks where; the copy's name and format are what it offers.
  */
-const untitledCopyByWc = new Map<number, { name: string; format: HwpFormat }>()
+const untitledCopyByWc = new Map<number, { name: string; format: HwpFormat; built?: boolean }>()
 /** Unsaved-changes flags mirrored from the renderer; drives the save prompt before closing a tab/window */
 const dirtyByWc = new Set<number>()
 const recoveryAwaitingClean = new Map<number, ReturnType<typeof hwpRecoveryBeforeSave>>()
@@ -995,6 +995,9 @@ function registerHwpIpc(): void {
 
   ipcMain.handle(HWP_CHANNELS.placeBuiltDocument, (e, raw: unknown): Promise<BuiltPlaceResult> =>
     placeBuiltDocument(e.sender, raw),
+  )
+  ipcMain.on(HWP_CHANNELS.replaceBuiltDocumentDone, (e, requestId: unknown, replaced: unknown) =>
+    builtReplacementAnswered(e.sender.id, requestId, replaced),
   )
 
   /** one print or PDF at a time per view */
@@ -1908,7 +1911,7 @@ function builtTabState(wcId: number): { alive: boolean; saved: boolean; dirty: b
 
 /** Untitled-copy state for a view that now shows a built document of its own */
 function markBuiltInto(wcId: number, name: string): void {
-  untitledCopyByWc.set(wcId, { name, format: 'hwpx' })
+  untitledCopyByWc.set(wcId, { name, format: 'hwpx', built: true })
   dirtyByWc.add(wcId)
   builtIntoWc.add(wcId)
   trackedByWc.delete(wcId)
@@ -1917,6 +1920,48 @@ function markBuiltInto(wcId: number, name: string): void {
   passwordUnsupportedByWc.delete(wcId)
   tailsByWc.delete(wcId)
   fieldKindsByWc.delete(wcId)
+}
+
+/** replacements waiting for the tab's answer, by request id */
+const replaceWaiters = new Map<string, { wcId: number; finish: (replaced: boolean) => void }>()
+/** how long a tab may take to answer a replacement before the result opens in a new tab */
+const REPLACE_ANSWER_MS = 30_000
+
+/** Settles a replacement with the tab's answer; only the tab that was asked can answer it */
+export function builtReplacementAnswered(
+  wcId: number,
+  requestId: unknown,
+  replaced: unknown,
+): void {
+  if (typeof requestId !== 'string') return
+  const waiter = replaceWaiters.get(requestId)
+  if (!waiter || waiter.wcId !== wcId) return
+  waiter.finish(replaced === true)
+}
+
+/** Asks a tab that shows an earlier result to show the new one; true when it did */
+function askToReplaceBuilt(
+  target: WebContents,
+  request: { bytes: Uint8Array; name: string },
+): Promise<boolean> {
+  const requestId = randomUUID()
+  return new Promise((resolve) => {
+    const finish = (replaced: boolean) => {
+      clearTimeout(timer)
+      replaceWaiters.delete(requestId)
+      target.removeListener('destroyed', gone)
+      resolve(replaced)
+    }
+    const gone = () => finish(false)
+    const timer = setTimeout(() => finish(false), REPLACE_ANSWER_MS)
+    replaceWaiters.set(requestId, { wcId: target.id, finish })
+    target.once('destroyed', gone)
+    target.send(HWP_CHANNELS.replaceBuiltDocument, {
+      requestId,
+      bytes: request.bytes,
+      name: request.name,
+    } satisfies BuiltReplacement)
+  })
 }
 
 async function placeBuiltDocument(sender: WebContents, raw: unknown): Promise<BuiltPlaceResult> {
@@ -1938,7 +1983,11 @@ async function placeBuiltDocument(sender: WebContents, raw: unknown): Promise<Bu
   const earlier =
     earlierId === null
       ? null
-      : { ...builtTabState(earlierId), openedBySender: builtTabOwner.get(earlierId) === wcId }
+      : {
+          alive: hwpViews.has(earlierId),
+          saved: savePathByWc.has(earlierId),
+          openedBySender: builtTabOwner.get(earlierId) === wcId,
+        }
   const where = builtPlacement(
     request,
     { ...builtTabState(wcId), holdsOwnResult: builtIntoWc.has(wcId) },
@@ -1952,14 +2001,10 @@ async function placeBuiltDocument(sender: WebContents, raw: unknown): Promise<Bu
   }
   if (where === 'replace' && earlierId !== null) {
     const target = webContents.fromId(earlierId)
-    if (target && !target.isDestroyed()) {
-      // still an untitled copy with no edits: the first save offers the new name
-      untitledCopyByWc.set(earlierId, { name: request.name, format: 'hwpx' })
+    // the tab knows whether the person edited the earlier result; it loads the new one only if not
+    if (target && !target.isDestroyed() && (await askToReplaceBuilt(target, request))) {
+      untitledCopyByWc.set(earlierId, { name: request.name, format: 'hwpx', built: true })
       runtime.nameUntitledTab?.(earlierId, title)
-      target.send(HWP_CHANNELS.replaceBuiltDocument, {
-        bytes: request.bytes,
-        name: request.name,
-      } satisfies BuiltReplacement)
       return { ok: true, mode: 'replaced', tab: earlierId, name: request.name }
     }
   }
@@ -1983,6 +2028,9 @@ async function placeBuiltDocument(sender: WebContents, raw: unknown): Promise<Bu
     return { ok: false, error: 'hwp: could not open the built document in a new tab' }
   }
   builtTabOwner.set(tab, wcId)
+  // a built document is unsaved from the start: closing its tab or quitting asks to save
+  untitledCopyByWc.set(tab, { name: request.name, format: 'hwpx', built: true })
+  dirtyByWc.add(tab)
   contents.once('destroyed', () => {
     builtTabOwner.delete(tab)
     void rm(dir, { recursive: true, force: true }).catch(() => {})

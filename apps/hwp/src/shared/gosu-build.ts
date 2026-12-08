@@ -133,8 +133,13 @@ export type BuiltPlaceResult =
   | { ok: true; mode: 'replaced' | 'new-tab'; tab: number; name: string }
   | { ok: false; error: string }
 
-/** What a tab that shows an earlier result is sent to show the new one */
+/**
+ * What a tab that shows an earlier result is sent to show the new one. The
+ * tab itself decides: it loads the new one only while the person has not
+ * edited the earlier one, and answers `requestId` with whether it did.
+ */
 export interface BuiltReplacement {
+  requestId: string
   bytes: Uint8Array
   name: string
 }
@@ -200,12 +205,14 @@ export interface BuiltTabState {
  * asking tab only when it has no file and, for `blank`, no edits (for
  * `own-result`, only when the result there came from this flow); over the
  * earlier result's tab only when that tab came from this tab's builds and is
- * still alive, without a file and without edits; else a new tab.
+ * still alive and without a file (a built result counts as unsaved from the
+ * start, so whether the person edited it is the tab's own answer to the
+ * replacement); else a new tab.
  */
 export function builtPlacement(
   request: Pick<BuiltPlaceRequest, 'current' | 'replaceTab'>,
   sender: BuiltTabState & { holdsOwnResult: boolean },
-  earlier: (BuiltTabState & { openedBySender: boolean }) | null,
+  earlier: (Omit<BuiltTabState, 'dirty'> & { openedBySender: boolean }) | null,
 ): 'current' | 'replace' | 'new-tab' {
   if (request.current === 'blank' && sender.alive && !sender.saved && !sender.dirty) {
     return 'current'
@@ -218,8 +225,7 @@ export function builtPlacement(
     earlier &&
     earlier.openedBySender &&
     earlier.alive &&
-    !earlier.saved &&
-    !earlier.dirty
+    !earlier.saved
   ) {
     return 'replace'
   }

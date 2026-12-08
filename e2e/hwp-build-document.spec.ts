@@ -145,6 +145,72 @@ const aiRequests = (
       ).__aiRequests,
   )
 
+interface TabsApi {
+  list(): Promise<{ id: string; kind: string }[]>
+  activate(id: string): Promise<void>
+  close(id: string): Promise<void>
+}
+
+/** The Hangul tabs, in the order they were opened */
+const hwpTabIds = (shell: Page): Promise<string[]> =>
+  shell.evaluate(async () => {
+    const api = (window as unknown as { aiOfficeTabs: TabsApi }).aiOfficeTabs
+    return (await api.list()).filter((tab) => tab.kind === 'hwp').map((tab) => tab.id)
+  })
+
+const activateTab = (shell: Page, id: string): Promise<void> =>
+  shell.evaluate(
+    (tab) => (window as unknown as { aiOfficeTabs: TabsApi }).aiOfficeTabs.activate(tab),
+    id,
+  )
+
+const closeTab = (shell: Page, id: string): Promise<void> =>
+  shell.evaluate(
+    (tab) => (window as unknown as { aiOfficeTabs: TabsApi }).aiOfficeTabs.close(tab),
+    id,
+  )
+
+/** The Hangul editor pages that are ready, other than the ones given */
+async function otherHwpPage(app: ElectronApplication, known: Page[]): Promise<Page> {
+  await expect
+    .poll(
+      () => app.windows().filter((w) => w.url().includes('://hwp/') && !known.includes(w)).length,
+    )
+    .toBeGreaterThan(0)
+  const page = app.windows().find((w) => w.url().includes('://hwp/') && !known.includes(w))!
+  await page.waitForSelector('.hwp-app[data-phase="ready"]', { timeout: 90_000 })
+  return page
+}
+
+/** Count the close prompts and answer Cancel, so a prompted tab stays. */
+async function countPrompts(app: ElectronApplication): Promise<() => Promise<number>> {
+  await app.evaluate(({ dialog }) => {
+    const scope = globalThis as { closePrompts?: number }
+    scope.closePrompts = 0
+    dialog.showMessageBox = (async () => {
+      scope.closePrompts = (scope.closePrompts ?? 0) + 1
+      return { response: 2, checkboxChecked: false }
+    }) as typeof dialog.showMessageBox
+  })
+  return () => app.evaluate(() => (globalThis as { closePrompts?: number }).closePrompts ?? 0)
+}
+
+async function typeInto(page: Page): Promise<void> {
+  const box = (await page.locator('.hwp-editor-host iframe').boundingBox())!
+  await page.mouse.click(box.x + box.width * 0.4, box.y + 300)
+  await page.keyboard.press('x')
+  // the editor passes the edit on to the app's unsaved check
+  await page.waitForTimeout(1_000)
+}
+
+/** One BUILD-TURN request in `page`; the answer the model got for the build */
+async function buildIn(app: ElectronApplication, page: Page, text: string): Promise<string> {
+  const before = (await aiRequests(app)).length
+  await ask(page, `BUILD-TURN: ${text}`)
+  await expect.poll(async () => (await aiRequests(app)).length).toBeGreaterThanOrEqual(before + 2)
+  return JSON.stringify((await aiRequests(app))[before + 1]!.messages)
+}
+
 async function ask(page: Page, text: string): Promise<void> {
   if ((await page.locator('.ai-dock.collapsed').count()) > 0) {
     await page.locator('.ai-rail').click()
@@ -155,7 +221,7 @@ async function ask(page: Page, text: string): Promise<void> {
 }
 
 test.describe('Hangul AI build_document (scripted model)', () => {
-  test('builds into the empty tab, then into a new tab once the result was edited', async () => {
+  test('builds into the empty tab, then into new tabs; a result is unsaved and replaced only while untouched', async () => {
     test.setTimeout(300_000)
     const launched = await launchShell({ onboardingSeen: true, videoDir: 'hwp-build-document' })
     const { app, page: shell } = launched
@@ -173,7 +239,7 @@ test.describe('Hangul AI build_document (scripted model)', () => {
       // ── an empty new tab: the result becomes its document
       await ask(hwp, 'BUILD-TURN: 운영 계획 보고서를 만들어 줘')
       await expect.poll(async () => (await aiRequests(app)).length).toBeGreaterThanOrEqual(2)
-      let requests = await aiRequests(app)
+      const requests = await aiRequests(app)
       expect(requests[0]!.tools?.map((tool) => tool.name)).toContain('build_document')
       expect(JSON.stringify(requests[1]!.messages)).toContain('It is now the document of this tab')
       const specs = await app.evaluate(
@@ -184,21 +250,35 @@ test.describe('Hangul AI build_document (scripted model)', () => {
       await expect(editorTabs.first()).toContainText('보고서')
       await hwp.screenshot({ path: screenshotPath('hwp-build-document-here') })
 
-      // ── the person edits the result: the next build opens a new tab
-      const box = (await hwp.locator('.hwp-editor-host iframe').boundingBox())!
-      await hwp.mouse.click(box.x + box.width * 0.4, box.y + 300)
-      await hwp.keyboard.press('x')
-      // the editor passes the edit on to the panel's next check
-      await hwp.waitForTimeout(1_000)
-      const before = (await aiRequests(app)).length
-      await ask(hwp, 'BUILD-TURN: 한 번 더 만들어 줘')
-      await expect
-        .poll(async () => (await aiRequests(app)).length)
-        .toBeGreaterThanOrEqual(before + 2)
-      requests = await aiRequests(app)
-      expect(JSON.stringify(requests[before + 1]!.messages)).toContain('It opened in a new tab')
+      // ── the person edits the result: the next build opens a new tab, unsaved from the start
+      await typeInto(hwp)
+      expect(await buildIn(app, hwp, '한 번 더 만들어 줘')).toContain('It opened in a new tab')
       await expect(editorTabs).toHaveCount(2)
+      const [first, second] = await hwpTabIds(shell)
+      const built = await otherHwpPage(app, [hwp])
       await shell.screenshot({ path: screenshotPath('hwp-build-document-new-tab') })
+
+      // ── a rebuild replaces that result while nobody touched it
+      await activateTab(shell, first!)
+      expect(await buildIn(app, hwp, '다시 만들어 줘')).toContain(
+        'It replaced the earlier result in its tab',
+      )
+      await expect(editorTabs).toHaveCount(2)
+
+      // ── once the person edits it, the next build opens yet another tab
+      await activateTab(shell, second!)
+      await typeInto(built)
+      await activateTab(shell, first!)
+      expect(await buildIn(app, hwp, '또 만들어 줘')).toContain('It opened in a new tab')
+      await expect(editorTabs).toHaveCount(3)
+      await otherHwpPage(app, [hwp, built])
+
+      // ── a built document nobody edited still asks to save when its tab closes
+      const prompts = await countPrompts(app)
+      const third = (await hwpTabIds(shell)).at(-1)!
+      await closeTab(shell, third)
+      await expect.poll(prompts).toBe(1)
+      expect(await hwpTabIds(shell)).toContain(third)
     } finally {
       await closeAndSaveVideo(launched, 'hwp-build-document')
     }

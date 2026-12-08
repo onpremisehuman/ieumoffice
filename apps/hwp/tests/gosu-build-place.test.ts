@@ -126,20 +126,16 @@ describe('where a built document goes (main side)', () => {
     )
   })
 
-  it('replaces the earlier result tab only while it is alive, untouched and its own', () => {
+  it('asks the earlier result tab only while it is alive, without a file and its own', () => {
+    // a built result is unsaved from the start: whether the person edited it is the tab's answer
     const ask = { current: null, replaceTab: 5 }
     const sender = { ...clean, dirty: true, holdsOwnResult: false }
-    expect(builtPlacement(ask, sender, { ...clean, openedBySender: true })).toBe('replace')
-    expect(builtPlacement(ask, sender, { ...clean, dirty: true, openedBySender: true })).toBe(
-      'new-tab',
-    )
-    expect(builtPlacement(ask, sender, { ...clean, saved: true, openedBySender: true })).toBe(
-      'new-tab',
-    )
-    expect(builtPlacement(ask, sender, { ...clean, alive: false, openedBySender: true })).toBe(
-      'new-tab',
-    )
-    expect(builtPlacement(ask, sender, { ...clean, openedBySender: false })).toBe('new-tab')
+    const earlier = { alive: true, saved: false, openedBySender: true }
+    expect(builtPlacement(ask, sender, earlier)).toBe('replace')
+    expect(builtPlacement(ask, sender, { ...earlier, saved: true })).toBe('new-tab')
+    expect(builtPlacement(ask, sender, { ...earlier, alive: false })).toBe('new-tab')
+    expect(builtPlacement(ask, sender, { ...earlier, openedBySender: false })).toBe('new-tab')
+    expect(builtPlacement({ current: null, replaceTab: null }, sender, earlier)).toBe('new-tab')
   })
 
   it('checks the request shape', () => {
