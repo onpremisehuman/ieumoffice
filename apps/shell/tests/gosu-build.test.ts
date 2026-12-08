@@ -16,6 +16,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import {
   GOSU_RENDER_ENV,
   GOSU_TEMP_PREFIX,
+  checkReportFindings,
   createGosuBuilder,
   gosuBuildArgs,
   isPathLike,
@@ -508,5 +509,35 @@ describe('createGosuBuilder', () => {
     const r = await createGosuBuilder(deps).build({ token: 't', spec: SPEC })
     expect(r).toMatchObject({ ok: false, reason: 'failed' })
     expect(tempLeft()).toEqual([])
+  })
+})
+
+describe('checkReportFindings', () => {
+  it('keeps the item lines with their tool and drops headings, tallies and all-clears', () => {
+    const report = [
+      '##### lint_hwpx.py out.hwpx',
+      '표 9 표 안의 표 0',
+      'OK',
+      '',
+      '##### lint_style.py out.hwpx style_rules.json',
+      '== 반드시 고침 ==',
+      '  3쪽 12째 줄: "결재하여 주시기 바랍니다" → 쓰지 않는다',
+      '== 살펴봄 ==',
+      '반드시 고침 1 · 살펴봄 0 · 용어 흔들림 0',
+      '##### check_numbers.py out.hwpx',
+      '다시 볼 수치 0곳 · 채우지 않은 자리 0곳',
+    ].join('\r\n')
+    expect(checkReportFindings(report)).toEqual([
+      '[lint_style] 3쪽 12째 줄: "결재하여 주시기 바랍니다" → 쓰지 않는다',
+    ])
+  })
+
+  it('caps the list and is empty for an empty report', () => {
+    expect(checkReportFindings('')).toEqual([])
+    const many = [
+      '##### lint_style.py x',
+      ...Array.from({ length: 60 }, (_, i) => `줄 ${i}: 고칠 것`),
+    ]
+    expect(checkReportFindings(many.join('\n'))).toHaveLength(40)
   })
 })

@@ -471,6 +471,13 @@ export function createGosuBuilder(deps: GosuBuildDeps): GosuBuilder {
     } catch {
       return fail('build-failed', ['the build reported success but wrote no document', ...detail])
     }
+    // the check counts alone do not say what to fix: hand over the report's item lines
+    const findings =
+      result.check && result.check.must_fix + result.check.to_review > 0
+        ? checkReportFindings(
+            await readFile(join(workDir, 'out.hwpx.check.txt'), 'utf8').catch(() => ''),
+          )
+        : []
     return {
       ok: true,
       bytes,
@@ -478,7 +485,7 @@ export function createGosuBuilder(deps: GosuBuildDeps): GosuBuilder {
       pages_from: result.pages_from,
       fitted: result.fitted,
       check: result.check,
-      messages: [...prepared.notes, ...result.messages],
+      messages: [...prepared.notes, ...result.messages, ...findings],
     }
   }
 
@@ -516,4 +523,31 @@ export function createGosuBuilder(deps: GosuBuildDeps): GosuBuilder {
       return live.size
     },
   }
+}
+
+const MAX_FINDINGS = 40
+
+/**
+ * The item lines of the skill's check report (<out>.check.txt): what is under
+ * each tool's section headings, without the headings, the per-tool tallies
+ * and the all-clear lines, prefixed with the tool that found it.
+ */
+export function checkReportFindings(report: string): string[] {
+  const out: string[] = []
+  let tool = ''
+  for (const raw of report.split(/\r?\n/)) {
+    const line = raw.trim()
+    if (!line) continue
+    const head = /^#####\s+(\S+)/.exec(line)
+    if (head) {
+      tool = head[1]!.replace(/\.py$/, '')
+      continue
+    }
+    if (line.startsWith('==') || line === 'OK') continue
+    // tallies like "반드시 고침 0 · 살펴봄 0", "다시 볼 수치 0곳" or "near-miss 0" carry no item
+    if (/^[^:]*\s\d+\S*(\s*[·|]\s*[^:]*\s\d+\S*)*$/.test(line)) continue
+    out.push(tool ? `[${tool}] ${line}` : line)
+    if (out.length >= MAX_FINDINGS) break
+  }
+  return out
 }

@@ -883,6 +883,8 @@ export function AiPanel({
   placeBuiltDocumentRef.current = placeBuiltDocument
   /** hangeul-gosu is listed and on for this editor (so the bundled Python is there) */
   const gosuOnRef = useRef(false)
+  /** the skill list read in flight; a send waits for it so its first request knows the tool */
+  const gosuReadRef = useRef<Promise<void>>(Promise.resolve())
   useEffect(() => {
     const skillsBridge = windowUserSkillsBridge()
     if (!skillsBridge) return
@@ -890,7 +892,7 @@ export function AiPanel({
     let seq = 0
     const read = () => {
       const mine = ++seq
-      void skillsBridge
+      gosuReadRef.current = skillsBridge
         .list()
         .then((raw) => {
           if (alive && mine === seq) gosuOnRef.current = gosuSkillOn(raw)
@@ -1329,6 +1331,9 @@ export function AiPanel({
           bridgeRef.current.foreignChanges().catch(() => null),
           sentAtts.length > 0 ? collectImages(sentAtts) : Promise.resolve([]),
           skillRef.current!.refreshContext(),
+          // right after launch the list waits for the bundled Python check; the first
+          // request must not go out before it says whether build_document is offered
+          gosuReadRef.current,
         ])
         settingsRef.current = settings
         runForeignRef.current = foreign
