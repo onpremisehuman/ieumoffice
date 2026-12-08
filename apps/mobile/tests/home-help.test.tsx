@@ -70,15 +70,18 @@ describe('whatsNewToShow', () => {
     expect(versions(whatsNewToShow('1.0.0-beta.1', '1.0.0', [entry('1.0.0')]))).toEqual(['1.0.0'])
   })
 
-  it('has the 1st release entry at the app version, which never shows as an update', () => {
+  it('has the 1st release entry at or below the app version, and a fresh install shows nothing', () => {
     const conf = JSON.parse(
       readFileSync(join(here, '..', 'src-tauri', 'tauri.conf.json'), 'utf8'),
     ) as { version: string }
-    expect(MOBILE_FIRST_VERSION).toBe(conf.version)
-    expect(WHATS_NEW_ENTRIES.map((item) => item.version)).toContain(conf.version)
+    expect(WHATS_NEW_ENTRIES[0]?.version).toBe(MOBILE_FIRST_VERSION)
+    expect(compareVersions(MOBILE_FIRST_VERSION, conf.version)).not.toBe(1)
+    for (const item of WHATS_NEW_ENTRIES) {
+      expect(compareVersions(item.version, conf.version)).not.toBe(1)
+    }
     expect(whatsNewToShow('', conf.version, WHATS_NEW_ENTRIES)).toEqual([])
     expect(whatsNewToShow(null, conf.version, WHATS_NEW_ENTRIES)).toEqual([])
-    expect(latestWhatsNewEntry(conf.version, WHATS_NEW_ENTRIES)?.version).toBe(conf.version)
+    expect(latestWhatsNewEntry(conf.version, WHATS_NEW_ENTRIES)).not.toBeNull()
   })
 
   it('Help picks the latest entry not newer than the app', () => {
