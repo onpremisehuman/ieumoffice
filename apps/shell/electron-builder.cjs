@@ -294,6 +294,21 @@ function assertPdfStructureProcessBuilt() {
   }
 }
 
+// The Node-mode page render script (src/render-pages/render-pages-node.ts,
+// with the rhwp core JS bundled in) that agent sessions run as
+// GOSU_RENDER_CMD under ELECTRON_RUN_AS_NODE. It ships outside app.asar in
+// Resources/render-pages and loads Resources/wasm/rhwp_bg.wasm; a build that
+// lost it would leave the agent's page rendering dead while the app works.
+const RENDER_PAGES_SCRIPT_REL = 'out/render-pages/render-pages.cjs'
+
+function assertRenderPagesScriptBuilt() {
+  if (!existsSync(join(__dirname, RENDER_PAGES_SCRIPT_REL))) {
+    throw new Error(
+      `${RENDER_PAGES_SCRIPT_REL} missing (run "npm run build -w @genoffice/shell" first)`,
+    )
+  }
+}
+
 const CLI_BUNDLE_REL = '../../packages/cli/dist/genoffice.cjs'
 const CLI_BUILD_REL = '../../packages/cli/build.mjs'
 const CLI_VERSION_ENV = 'GENOFFICE_APP_VERSION'
@@ -340,6 +355,127 @@ function ensureCliBundleCarriesAppVersion() {
         `(rebuild it with ${CLI_VERSION_ENV}=${appVersion})`,
     )
   }
+}
+
+// The shared Python runtime (src/main/bundled-python): one folder per target,
+// apps/shell/python-runtime/<platform>-<arch>, prepared by
+// tools/prepare-bundled-python.mjs from the pins in
+// build/bundled-python.lock.json and copied to resources/python by the
+// per-platform extraResources entries below (`${arch}` expands per pack, so
+// each mac arch package gets its own runtime, not a shared fat one).
+// A target whose runtime cannot be prepared (offline, PyPI or GitHub down, no
+// pinned runtime for it, e.g. Windows ARM64) is packaged WITHOUT Python: the
+// folder is removed so a stale one cannot ship, electron-builder skips the
+// absent source, and the app's self-check reports the runtime unavailable.
+const PYTHON_RUNTIME_DIR = join(__dirname, 'python-runtime')
+
+// builder-util's Arch enum, by value
+const ARCH_NAMES = ['ia32', 'x64', 'armv7l', 'arm64', 'universal']
+
+function prepareBundledPython(context) {
+  const arch = ARCH_NAMES[context.arch]
+  // every real pack names its arch; a context without one has no runtime to prepare
+  if (!arch) return
+  const key = `${context.electronPlatformName}-${arch}`
+  try {
+    execFileSync(
+      process.execPath,
+      [
+        join(__dirname, '../../tools/prepare-bundled-python.mjs'),
+        '--platform',
+        context.electronPlatformName,
+        '--arch',
+        arch,
+      ],
+      { stdio: 'inherit' },
+    )
+  } catch (err) {
+    rmSync(join(PYTHON_RUNTIME_DIR, key), { recursive: true, force: true })
+    // Windows is the platform the owner checks, so a Windows pack without
+    // Python is a broken pack, not a degraded one; IEUM_ALLOW_NO_PYTHON=1 is
+    // the explicit escape hatch for offline local packs.
+    if (context.electronPlatformName === 'win32' && process.env.IEUM_ALLOW_NO_PYTHON !== '1') {
+      throw new Error(
+        `the bundled Python runtime for ${key} could not be prepared ` +
+          `(set IEUM_ALLOW_NO_PYTHON=1 to pack without it): ` +
+          `${err instanceof Error ? err.message : err}`,
+        { cause: err },
+      )
+    }
+    const line = '!'.repeat(78)
+    console.warn(
+      `\n${line}\n` +
+        `WARNING: the bundled Python runtime for ${key} could not be prepared;\n` +
+        `this package ships WITHOUT Python (the app reports it unavailable).\n` +
+        `${err instanceof Error ? err.message : err}\n` +
+        `${line}\n`,
+    )
+  }
+}
+
+// Mach-O magic numbers (thin 32/64-bit either byte order, and fat).
+const MACHO_MAGICS = new Set([
+  'feedface',
+  'cefaedfe',
+  'feedfacf',
+  'cffaedfe',
+  'cafebabe',
+  'bebafeca',
+])
+
+function machOFilesIn(dir) {
+  const { lstatSync, openSync, readSync, closeSync } = require('node:fs')
+  const found = []
+  for (const name of readdirSync(dir)) {
+    const p = join(dir, name)
+    const st = lstatSync(p)
+    if (st.isDirectory()) found.push(...machOFilesIn(p))
+    else if (st.isFile() && st.size >= 4) {
+      const fd = openSync(p, 'r')
+      const head = Buffer.alloc(4)
+      readSync(fd, head, 0, 4, 0)
+      closeSync(fd)
+      if (MACHO_MAGICS.has(head.toString('hex'))) found.push(p)
+    }
+  }
+  return found
+}
+
+// electron-builder's signer (@electron/osx-sign) walks the whole bundle and
+// signs every binary in Contents/, Resources/python included, with the
+// identity, hardened runtime and entitlementsInherit of the app (decision
+// 0196). This afterSign check makes that a packaging guarantee: every
+// executable and library in the shipped runtime must carry a valid signature
+// and, for a Developer ID build, that identity with hardened runtime, or the
+// build fails before notarization results are trusted. A pack without Python
+// passes with a warning.
+function verifyBundledPythonSignatures(context) {
+  if (context.electronPlatformName !== 'darwin') return
+  const pyDir = join(packagedResourcesDir(context), 'python')
+  if (!existsSync(pyDir)) {
+    console.warn(`WARNING: ${pyDir} is absent; this mac package ships without Python`)
+    return
+  }
+  const developerId = process.env.GENOFFICE_MAC_SIGN === '1'
+  const files = machOFilesIn(pyDir)
+  if (files.length === 0) throw new Error(`no Mach-O files found in ${pyDir}`)
+  for (const file of files) {
+    execFileSync('codesign', ['--verify', '--strict', file], { stdio: 'inherit' })
+    if (!developerId) continue
+    // codesign -dvv prints its report on stderr
+    const report = require('node:child_process').spawnSync('codesign', ['-dvv', file], {
+      encoding: 'utf8',
+    }).stderr
+    if (
+      !/Authority=Developer ID Application:/.test(report) ||
+      !/flags=.*\(runtime\)/.test(report)
+    ) {
+      throw new Error(
+        `${file} is not signed with the Developer ID and hardened runtime:\n${report}`,
+      )
+    }
+  }
+  console.log(`bundled Python: ${files.length} Mach-O files signed in ${pyDir}`)
 }
 
 const NOTICE_PATH = join(__dirname, 'build/THIRD-PARTY-NOTICES.txt')
@@ -646,7 +782,8 @@ const config = {
   directories: {
     output: process.env.BUILD_DIR || 'release',
   },
-  files: ['out/**'],
+  // the render script ships once, in Resources/render-pages (extraResources)
+  files: ['out/**', '!out/render-pages/**'],
   extraResources: [
     // Apache-2.0 §4(a)/(d): every copy carries the license and the NOTICE of
     // the work; NOTICE refers to LICENSE-UNICODE.txt for the Unicode data
@@ -739,6 +876,12 @@ const config = {
     {
       from: '../../node_modules/@rhwp/core/rhwp_bg.wasm',
       to: 'wasm/rhwp_bg.wasm',
+    },
+    // window-less page render for agent sessions (GOSU_RENDER_CMD): run by the
+    // app binary as Node, reads wasm/rhwp_bg.wasm above (headless-render-pages.ts)
+    {
+      from: RENDER_PAGES_SCRIPT_REL,
+      to: 'render-pages/render-pages.cjs',
     },
     // HWP 5 OLE2/CFB container helper (section tails, tab widths, field kinds,
     // save preview, tracked changes): packages/hwp5-wasm
@@ -900,6 +1043,11 @@ const config = {
         from: UNIX_PARSE_SIDECAR,
         to: 'native/ieum-parse-sidecar',
       },
+      // the arch's own runtime (see PYTHON_RUNTIME_DIR); signed with the app
+      {
+        from: 'python-runtime/darwin-${arch}',
+        to: 'python',
+      },
     ],
   },
   win: {
@@ -945,6 +1093,11 @@ const config = {
       {
         from: 'build/diagram.ico',
         to: 'diagram.ico',
+      },
+      // the bundled Python runtime (see PYTHON_RUNTIME_DIR)
+      {
+        from: 'python-runtime/win32-${arch}',
+        to: 'python',
       },
     ],
   },
@@ -1021,6 +1174,11 @@ const config = {
         from: 'build/linux-launch.sh',
         to: 'ieumoffice-launch',
       },
+      // the bundled Python runtime (see PYTHON_RUNTIME_DIR)
+      {
+        from: 'python-runtime/linux-${arch}',
+        to: 'python',
+      },
     ],
   },
   // Same "@genoffice/shell" problem as executableName above: the default deb
@@ -1094,12 +1252,17 @@ const config = {
   afterPack: async (context) => {
     await packDrawioArchive(context)
   },
+  afterSign: async (context) => {
+    verifyBundledPythonSignatures(context)
+  },
   beforePack: async (context) => {
+    prepareBundledPython(context)
     ensurePlatformHelpers()
     assertExtraResourceSources()
     ensureThirdPartyNotices()
     assertModuleTreesPresent()
     assertPdfStructureProcessBuilt()
+    assertRenderPagesScriptBuilt()
     ensureCliBundleCarriesAppVersion()
     if (context.electronPlatformName === 'darwin') {
       if (includeMacX64) {

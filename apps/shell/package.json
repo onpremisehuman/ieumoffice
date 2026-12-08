@@ -12,6 +12,7 @@
     "dev": "electron-vite dev --watch",
     "build": "electron-vite build",
     "notices": "node ../../tools/gen-third-party-notices.mjs",
+    "python:prepare": "node ../../tools/prepare-bundled-python.mjs",
     "test": "vitest run",
     "typecheck": "tsc --noEmit",
     "start": "electron-vite build && electron .",
