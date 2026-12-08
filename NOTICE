@@ -244,7 +244,9 @@ written for IeumOffice and are under this project's license.
   (docs/images), its page renderer files (tools/rhwp_www), its install
   scripts and plugin manifests (install.*, tools/setup_renderer.sh,
   requirements.txt, .claude-plugin/, gemini-extension.json) and its GitHub
-  settings (.github/, .gitignore). assets/lucide.json holds Lucide icons
+  settings (.github/, .gitignore), and its sample pictures (samples/images,
+  made with a third-party AI image service under that service's terms; the
+  samples fall back to the built-in illustrations). assets/lucide.json holds Lucide icons
   under the ISC License (assets/LUCIDE-LICENSE.txt), as upstream ships them.
   Modified: changes made for IeumOffice on top of that commit (page drawing
   through an outside command given as GOSU_RENDER_CMD, two report presets,
