@@ -378,6 +378,17 @@ export class TabManager {
       this.reconcileAfterWindowRestore()
       setImmediate(() => this.reconcileAfterWindowRestore())
     })
+    shellWindow.on('closed', () => {
+      // Electron leaves child WebContentsView renderers alive after the window closes.
+      this.discardSpareSheetsView()
+      for (const tab of this.tabs) {
+        const view = tab.view
+        tab.view = null
+        if (!view || view.webContents.isDestroyed()) continue
+        dropGenerateHandoff(view.webContents.id)
+        this.closeTabContents(tab.kind, view)
+      }
+    })
   }
 
   private scheduleSpareSheetsView(delayMs: number): void {
@@ -418,11 +429,10 @@ export class TabManager {
   private discardSpareSheetsView(): void {
     if (this.spareSheetsTimer) clearTimeout(this.spareSheetsTimer)
     this.spareSheetsTimer = null
-    const spare = this.spareSheetsView
-    this.spareSheetsView = null
+    const spare = this.takeSpareSheetsView()
     if (!spare) return
-    this.shellWindow.contentView.removeChildView(spare)
-    spare.webContents.close()
+    if (!this.shellWindow.isDestroyed()) this.shellWindow.contentView.removeChildView(spare)
+    this.closeTabContents('sheets', spare)
   }
 
   private untitled(kind: TabKind, fallback: string): string {
@@ -2113,19 +2123,25 @@ export class TabManager {
       dropGenerateHandoff(removed.view.webContents.id)
       removed.view.setVisible(false)
       this.shellWindow.contentView.removeChildView(removed.view)
-      if (removed.kind === 'docs') {
-        // webContents.close()/.destroy() on a closed docs tab wedges Electron's whole
-        // UI thread in a native modal run loop (reproduced consistently; survives
-        // close() vs destroy(), teardown ordering, deferring, and disabling
-        // accessibility support — looks like an upstream WebContentsView/Chromium
-        // issue, not something fixable from here). Detaching without destroying
-        // avoids the freeze; the orphaned webContents object stays until the app
-        // quits, but its renderer process is ended now so its memory comes back.
-        teardownDocsRenderer(removed.view.webContents)
-        releaseClosedRenderer(removed.view.webContents)
-      } else {
-        removed.view.webContents.close()
-      }
+      this.closeTabContents(removed.kind, removed.view)
+    }
+  }
+
+  private closeTabContents(kind: TabKind, view: WebContentsView): void {
+    const contents = view.webContents
+    if (contents.isDestroyed()) return
+    if (kind === 'docs') {
+      // webContents.close()/.destroy() on a closed docs tab wedges Electron's whole
+      // UI thread in a native modal run loop (reproduced consistently; survives
+      // close() vs destroy(), teardown ordering, deferring, and disabling
+      // accessibility support — looks like an upstream WebContentsView/Chromium
+      // issue, not something fixable from here). Detaching without destroying
+      // avoids the freeze; the orphaned webContents object stays until the app
+      // quits, but its renderer process is ended now so its memory comes back.
+      teardownDocsRenderer(contents)
+      releaseClosedRenderer(contents)
+    } else {
+      contents.close()
     }
   }
 

@@ -864,6 +864,36 @@ describe('closing tabs', () => {
     expect(view.webContents.close).toHaveBeenCalledTimes(1)
   })
 
+  it('closes its active, background and spare renderers when the window closes', () => {
+    vi.useFakeTimers()
+    try {
+      manager.openDocsTab('/tmp/report.docx')
+      const docsView = lastCreatedView(createDocsView)
+      manager.openSheetsTab('/tmp/budget.xlsx')
+      const sheetsView = lastCreatedView(createSheetsView)
+      vi.runOnlyPendingTimers()
+      const spare = lastCreatedView(createSheetsView)
+      expect(spare).not.toBe(sheetsView)
+
+      shellWindow.isDestroyed.mockReturnValue(true)
+      const closedListeners = shellWindow.on.mock.calls
+        .filter(([event]) => event === 'closed')
+        .map(([, handler]) => handler as () => void)
+      for (const handler of closedListeners) handler()
+
+      expect(teardownDocsRenderer).toHaveBeenCalledWith(docsView.webContents)
+      expect(releaseClosedRenderer).toHaveBeenCalledWith(docsView.webContents)
+      expect(docsView.webContents.close).not.toHaveBeenCalled()
+      for (const view of [sheetsView, spare]) {
+        expect(view.webContents.close).toHaveBeenCalledTimes(1)
+      }
+      expect(shellWindow.contentView.removeChildView).not.toHaveBeenCalled()
+      expect(manager.openFilePaths()).toEqual(['/tmp/report.docx', '/tmp/budget.xlsx'])
+    } finally {
+      vi.useRealTimers()
+    }
+  })
+
   it('detaches docs views without destroying the webContents (freeze workaround)', async () => {
     const id = manager.openDocsTab()
     const view = lastCreatedView(createDocsView)
