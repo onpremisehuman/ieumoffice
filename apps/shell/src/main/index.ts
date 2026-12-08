@@ -622,6 +622,7 @@ import {
   type HeadlessExporters,
 } from './headless-export'
 import {
+  headlessRenderPagesCommand,
   parseHeadlessRenderPagesArgv,
   RENDER_PROFILE_PREFIX,
   renderPagesStderrLine,
@@ -795,7 +796,8 @@ import {
   takeTornTab,
 } from './detached-windows'
 import { applyUpdateChannel, checkForUpdatesNow, initAutoUpdater } from './updater'
-import { startBundledPythonCheck } from './bundled-python'
+import { bundledPythonStatus, startBundledPythonCheck } from './bundled-python'
+import { agentCommandEnvOf, appInstallDirs } from './agent/agent-command-env'
 import { cancelUpdateRestart, reopenedByInstaller, updateRestartRequested } from './update-restart'
 import { isUpdateChannel, type UpdateChannel } from '../shared/update-api'
 
@@ -11798,6 +11800,21 @@ app.whenReady().then(async () => {
     openDocuments: () => [...(tabManager?.openFilePaths() ?? []), ...detachedFilePaths()],
     projectRoots: () => readProjectsSettings(APP_SETTINGS_PATH()).list.map(({ path }) => path),
     userData: app.getPath('userData'),
+    // the bundled Python first on the commands' PATH and the page render command, once the
+    // Python's self-check passed; nothing added otherwise
+    commandEnv: async () => {
+      const host = {
+        isPackaged: app.isPackaged,
+        execPath: process.execPath,
+        appPath: app.getAppPath(),
+        platform: process.platform,
+      }
+      return agentCommandEnvOf(
+        await bundledPythonStatus(),
+        headlessRenderPagesCommand(host).json,
+        appInstallDirs(host),
+      )
+    },
     runners: {
       claude: (options, onEvent) => startClaudeAgentSession(options, onEvent),
       codex: (options, onEvent) => startCodexAgentSession(options, onEvent),
