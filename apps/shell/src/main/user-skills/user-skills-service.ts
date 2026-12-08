@@ -260,6 +260,7 @@ function viewOf(
     invoke: skill.invoke,
     hidden: skill.hidden,
     hasScripts: skill.hasScripts,
+    ...(skill.source === 'builtin' && skill.basicBody ? { basicReady: true } : {}),
     mcpServers: skill.mcpServers,
     template: skill.template,
     templateExists: skill.templateExists,

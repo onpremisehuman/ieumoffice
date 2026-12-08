@@ -117,6 +117,7 @@ Cuando crea una habilidad en el panel de IA de un editor, el documento actual pu
 
 - En el panel de IA normal y en Ask AI de Inicio, los scripts de una habilidad nunca se ejecutan. Solo el texto de la habilidad llega a la IA.
 - Una habilidad con scripts muestra **Incluye scripts · funciona por completo en la ventana del agente**, y al añadirla como ficha aparece «Los scripts de esta habilidad no se ejecutan en el panel de IA normal». El envío no se bloquea.
+- `hangeul-gosu` no muestra esta etiqueta, y el aviso no aparece en el panel de IA del editor de Hangul. Allí la aplicación crea el documento por sí misma con el Python que incluye.
 - Para usar también los scripts, llame a la habilidad en la ventana del agente. Consulte [Modo agente](help://agent-mode).
 
 ## Habilidades integradas

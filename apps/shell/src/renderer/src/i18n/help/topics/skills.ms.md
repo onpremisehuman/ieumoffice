@@ -117,6 +117,7 @@ Apabila anda membuat kemahiran dalam panel AI sesebuah editor, dokumen semasa bo
 
 - Dalam panel AI biasa dan dalam Tanya AI di Laman Utama, skrip sesuatu kemahiran tidak pernah dijalankan. Hanya teks kemahiran itu yang sampai kepada AI.
 - Kemahiran yang mempunyai skrip ditandakan **Ada skrip · berfungsi sepenuhnya dalam tetingkap ejen**, dan apabila ditambah sebagai cip, "Skrip kemahiran ini tidak dijalankan dalam panel AI biasa" dipaparkan. Penghantaran tidak disekat.
+- `hangeul-gosu` tidak mempunyai tanda ini, dan notis tidak dipaparkan dalam panel AI editor Hangul. Di sana aplikasi sendiri membuat dokumen dengan Python yang disertakan.
 - Untuk turut menggunakan skripnya, panggil kemahiran itu dalam tetingkap ejen. Lihat [Mod ejen](help://agent-mode).
 
 ## Kemahiran terbina dalam

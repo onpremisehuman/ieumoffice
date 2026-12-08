@@ -117,6 +117,7 @@ Quando crei un'abilità nel pannello IA di un editor, il documento attuale può 
 
 - Nel pannello IA normale e in Ask AI in Home, gli script di un'abilità non vengono mai eseguiti. All'IA arriva solo il testo dell'abilità.
 - Un'abilità con script mostra **Con script · funziona del tutto nella finestra dell'agente**, e quando la aggiungi come chip compare «Gli script di questa abilità non vengono eseguiti nel pannello IA normale». L'invio non viene bloccato.
+- `hangeul-gosu` non mostra questa etichetta, e l’avviso non compare nel pannello IA dell’editor Hangul. Lì l’app crea il documento da sola con il Python incluso.
 - Per usare anche gli script, richiama l'abilità nella finestra dell'agente. Vedi [Modalità agente](help://agent-mode).
 
 ## Abilità integrate
