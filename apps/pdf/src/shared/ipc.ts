@@ -102,6 +102,7 @@ export const PDF_CHANNELS = {
   copyPages: 'pdf:copy-pages',
   pastePages: 'pdf:paste-pages',
   insertImagePages: 'pdf:insert-image-pages',
+  insertDroppedPages: 'pdf:insert-dropped-pages',
   copiedPageCount: 'pdf:copied-page-count',
   compareReadPdf: 'pdf:compare-read-pdf',
   compareReadOpen: 'pdf:compare-read-open',
@@ -1197,6 +1198,28 @@ export interface InsertImagePagesRequest {
 export type InsertImagePagesResult =
   { ok: true; insertedCount: number } | { ok: false; error: string; protected?: true }
 
+/** One file dropped on the thumbnails, in drop order */
+export type DroppedPageItem =
+  /** PDF bytes already unlocked by the view (decryptPdf); a PDF still carrying /Encrypt is skipped */
+  | { kind: 'pdf'; bytes: Uint8Array }
+  /** JPEG or PNG bytes; one page each, fitted to `paper` */
+  | { kind: 'image'; bytes: Uint8Array }
+
+/** PDFs and pictures dropped on the thumbnails, inserted in one write */
+export interface InsertDroppedPagesRequest {
+  path: string
+  /** Insert after this page index of the file as saved; -1 means front of the document */
+  afterPageIndex: number
+  items: DroppedPageItem[]
+  /** Page size in points (portrait) for the pictures, taken from the neighboring page */
+  paper: { w: number; h: number }
+}
+
+/** insertedCount 0: no item could be read, and the file was not written */
+export type InsertDroppedPagesResult =
+  | { ok: true; insertedCount: number; skippedCount: number }
+  | { ok: false; error: string; protected?: true }
+
 /** insertedCount 0: nothing has been copied */
 export type PastePagesResult =
   { ok: true; insertedCount: number } | { ok: false; error: string; protected?: true }
@@ -1966,6 +1989,10 @@ export interface PdfApi {
   pastePages?(request: PastePagesRequest): Promise<PastePagesResult>
   /** Pictures dropped on the view as new pages; absent in a build without it */
   insertImagePages?(request: InsertImagePagesRequest): Promise<InsertImagePagesResult>
+  /** PDFs and pictures dropped on the thumbnails as new pages; absent in a build without it */
+  insertDroppedPages?(request: InsertDroppedPagesRequest): Promise<InsertDroppedPagesResult>
+  /** Open dropped documents in new tabs; false when none of them is a document the app opens */
+  openDroppedDocuments?(files: File[]): boolean
   /** How many pages the page clipboard holds (0 = nothing copied) */
   copiedPageCount?(): Promise<number>
   insertBlankPage(request: InsertBlankPageRequest): Promise<InsertBlankPageResult>
