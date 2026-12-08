@@ -376,6 +376,17 @@ function prepareBundledPython(context) {
     )
   } catch (err) {
     rmSync(join(PYTHON_RUNTIME_DIR, key), { recursive: true, force: true })
+    // Windows is the platform the owner checks, so a Windows pack without
+    // Python is a broken pack, not a degraded one; IEUM_ALLOW_NO_PYTHON=1 is
+    // the explicit escape hatch for offline local packs.
+    if (context.electronPlatformName === 'win32' && process.env.IEUM_ALLOW_NO_PYTHON !== '1') {
+      throw new Error(
+        `the bundled Python runtime for ${key} could not be prepared ` +
+          `(set IEUM_ALLOW_NO_PYTHON=1 to pack without it): ` +
+          `${err instanceof Error ? err.message : err}`,
+        { cause: err },
+      )
+    }
     const line = '!'.repeat(78)
     console.warn(
       `\n${line}\n` +
