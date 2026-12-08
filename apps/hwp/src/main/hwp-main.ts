@@ -1603,8 +1603,12 @@ function installFileShortcuts(wc: WebContents): void {
         if (input.control) modifiers.push('control')
         if (input.meta) modifiers.push('meta')
         if (input.shift) modifiers.push('shift')
-        wc.sendInputEvent({ type: 'keyDown', keyCode: input.key, modifiers })
-        wc.sendInputEvent({ type: 'keyUp', keyCode: input.key, modifiers })
+        // the key is resent by where it sits, not by what it typed: a Korean IME reports
+        // it as "Process" while it composes (or as a jamo), which is no key to resend, so
+        // the copy never ran and a paste brought another program's copy (2026-12-08 report)
+        const keyCode = input.code.slice(3).toLowerCase()
+        wc.sendInputEvent({ type: 'keyDown', keyCode, modifiers })
+        wc.sendInputEvent({ type: 'keyUp', keyCode, modifiers })
       })
       return
     }

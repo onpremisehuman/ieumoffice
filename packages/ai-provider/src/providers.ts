@@ -283,8 +283,9 @@ export const AI_PROVIDERS: AiProviderMeta[] = [
     // Mini 4.5 Preview (released 2026-11-23) is missing from that list, so it
     // is named here: Upstage's model page lists tool calling, and it answered
     // a chat in the app when typed in by hand (2026-11-26). From 2026-12-03
-    // Upstage routes the preview id to `solar-mini-4-5`.
-    models: ['solar-pro4', 'solar-pro3', 'solar-mini-4-5-preview', 'solar-mini4'],
+    // Upstage routes the preview id to `solar-mini-4-5`, listed here under
+    // that id (see RETIRED_MODELS).
+    models: ['solar-pro4', 'solar-pro3', 'solar-mini-4-5', 'solar-mini4'],
     defaultModel: 'solar-pro4',
     keyPlaceholder: 'up_...',
   },
@@ -853,6 +854,8 @@ const RETIRED_MODELS: Partial<Record<AiProviderId, Record<string, string>>> = {
   openrouter: {
     'nvidia/nemotron-3-super-120b-a12b:free': 'nvidia/nemotron-3-ultra-550b-a55b:free',
   },
+  // the preview id Upstage has routed to the released model since 2026-12-03
+  upstage: { 'solar-mini-4-5-preview': 'solar-mini-4-5' },
 }
 
 /**

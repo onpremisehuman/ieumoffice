@@ -283,6 +283,35 @@ describe('keys that are Hangul table keys where the caret is', () => {
   )
 
   it.each([
+    ['KeyC', 'Process'],
+    ['KeyC', 'ㅊ'],
+    ['KeyX', 'Process'],
+    ['KeyE', 'ㄷ'],
+  ] as const)(
+    'resends %s by where it sits when a Korean IME reports it as %s',
+    async (code, key) => {
+      // the resent "Process" key copied nothing, and Ctrl+V then pasted what another
+      // program had copied (2026-12-08 report)
+      const real = process.platform
+      Object.defineProperty(process, 'platform', { value: 'win32' })
+      try {
+        const body = withEditorFrame(false) as FakeContents & Record<string, unknown>
+        const sendInputEvent = vi.fn()
+        Object.assign(body, { copy: vi.fn(), cut: vi.fn(), sendInputEvent })
+        press(code, { key, control: true, meta: false }, body)
+        await flush()
+        const letter = code.slice(3).toLowerCase()
+        expect(sendInputEvent.mock.calls.map((call) => call[0])).toEqual([
+          { type: 'keyDown', keyCode: letter, modifiers: ['control'] },
+          { type: 'keyUp', keyCode: letter, modifiers: ['control'] },
+        ])
+      } finally {
+        Object.defineProperty(process, 'platform', { value: real })
+      }
+    },
+  )
+
+  it.each([
     ['darwin', ['cmd-c', 'cmd-x']],
     ['win32', ['ctrl-c', 'ctrl-x']],
   ] as const)(
