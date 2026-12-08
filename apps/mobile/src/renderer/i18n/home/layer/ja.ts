@@ -26,7 +26,7 @@ export const ja = {
     'iOS では、Apple の書類スキャナーがカメラを使います。初回のスキャン時に、iOS が許可を求める場合があります。',
   homeAccessCameraBody: '書類をスキャンするときにカメラを使います。',
   homeAccessInternetBody:
-    'AI を使うときやオンラインの素材を含む HTML を開くときに通信します。更新はアプリストアで確認できます。',
+    'AI を使うときやオンラインの素材を含む HTML を開くときに通信します。新しいバージョンがあるかもアプリストアに確認します（設定でオフにできます）。',
   homeAccessInternetAndroid:
     'Android では、Google がスキャンや文字認識の機能をダウンロードする場合があり、利用状況と診断データを受け取ります。スキャンした内容は端末に残ります。',
   homeAccessInternet: 'インターネット',

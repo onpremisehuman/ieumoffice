@@ -71,4 +71,6 @@ export const DEFAULT_PREFS: MobileAppPrefs = {
   firstRunDone: false,
   tipsSeen: [],
   lastSeenVersion: '',
+  updateNotice: true,
+  updateNoticeShown: '',
 }

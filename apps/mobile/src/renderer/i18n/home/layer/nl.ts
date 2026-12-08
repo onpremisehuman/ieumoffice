@@ -28,7 +28,7 @@ export const nl = {
     'Op iOS gebruikt de documentscanner van Apple de camera. iOS kan bij de eerste scan om toestemming vragen.',
   homeAccessCameraBody: 'De camera wordt gebruikt om documenten te scannen.',
   homeAccessInternetBody:
-    'De app maakt verbinding als je AI gebruikt of HTML met online inhoud opent. Kijk voor updates in je appwinkel.',
+    'De app maakt verbinding als je AI gebruikt of HTML met online inhoud opent. Ook vraagt de app je appwinkel of er een nieuwe versie is; dat kun je uitzetten in Instellingen.',
   homeAccessInternetAndroid:
     'Op Android kan Google onderdelen voor scannen en tekstherkenning downloaden en ontvangt Google gebruiks- en diagnosegegevens. Gescande inhoud blijft op je apparaat.',
   homeAccessInternet: 'Internet',

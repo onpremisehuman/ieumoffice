@@ -1,4 +1,4 @@
-// Owner: track T6 (help: how-to articles, replay first run, feedback, what's new).
+// Owner: track T6 (help: how-to articles, replay first run, feedback, what's new, new version).
 import { useCallback, useState } from 'react'
 import type { AppPlatform } from '@genoffice/mobile-bridge/home'
 import { IconChevronRight } from '../../components/MobileIcons'
@@ -15,6 +15,7 @@ import { latestWhatsNewEntry, WHATS_NEW_ENTRIES } from '../../home/help/whatsNew
 import { WhatsNewSheet } from '../../home/help/WhatsNewSheet'
 import { useHomeRuntime } from '../../home/homeRuntime'
 import type { HomeHost } from '../../home/homeHost'
+import { checkAppUpdateNow } from '../../home/appUpdate'
 import { updateHomePrefs } from '../../home/prefsStore'
 import './homeSettings.css'
 
@@ -54,6 +55,17 @@ export function HelpSection({ onClose }: HelpSectionProps) {
       await openPrivacyPolicy(runtime.client, lang)
     } catch {
       runtime.showToast({ message: t('homeHelpFeedbackOpenFailed'), tone: 'error' })
+    }
+  }
+
+  const [checkingUpdate, setCheckingUpdate] = useState(false)
+  const checkUpdate = async () => {
+    if (!runtime?.client || checkingUpdate) return
+    setCheckingUpdate(true)
+    try {
+      await checkAppUpdateNow(runtime.client, t, runtime.showToast)
+    } finally {
+      setCheckingUpdate(false)
     }
   }
 
@@ -102,6 +114,14 @@ export function HelpSection({ onClose }: HelpSectionProps) {
           onPress={() => setWhatsNewOpen(true)}
           hasPopup="dialog"
           testId="home-help-whats-new"
+        />
+        <ListRow
+          variant="settings"
+          title={t('homeUpdateCheck')}
+          subtitle={info?.version}
+          onPress={() => void checkUpdate()}
+          disabled={checkingUpdate || !runtime?.client}
+          testId="home-help-update-check"
         />
         <ListRow
           variant="settings"

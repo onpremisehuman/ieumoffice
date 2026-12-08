@@ -27,7 +27,7 @@ export const it = {
     'Su iOS, lo scanner di documenti di Apple usa la fotocamera. iOS può chiedere il permesso alla prima scansione.',
   homeAccessCameraBody: 'La fotocamera viene usata per scansionare i documenti.',
   homeAccessInternetBody:
-    'L’app si connette quando usi l’IA o apri un file HTML con contenuti online. Controlla gli aggiornamenti nello store delle app.',
+    'L’app si connette quando usi l’IA o apri un file HTML con contenuti online. Chiede anche allo store delle app se c’è una nuova versione; puoi disattivarlo nelle impostazioni.',
   homeAccessInternetAndroid:
     'Su Android, Google può scaricare componenti per la scansione e il riconoscimento del testo e riceve dati di utilizzo e diagnostica. I contenuti scansionati rimangono sul dispositivo.',
   homeAccessInternet: 'Internet',

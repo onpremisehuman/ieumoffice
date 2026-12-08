@@ -196,6 +196,10 @@ export interface MobileAppPrefs {
   readonly tipsSeen?: readonly string[]
   /** App version whose "what's new" was last seen; '' means none recorded. */
   readonly lastSeenVersion?: string
+  /** Tell on the home when the store has a newer version. */
+  readonly updateNotice?: boolean
+  /** Store version (`play` on Android) the home already told about; '' means none. */
+  readonly updateNoticeShown?: string
 }
 
 export interface MobileAppPrefsPatch {
@@ -211,6 +215,8 @@ export interface MobileAppPrefsPatch {
   readonly firstRunDone?: boolean
   readonly tipsSeen?: readonly string[]
   readonly lastSeenVersion?: string
+  readonly updateNotice?: boolean
+  readonly updateNoticeShown?: string
 }
 
 export interface ConfiguredProviderSummary {

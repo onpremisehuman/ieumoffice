@@ -28,7 +28,7 @@ export const de = {
     'Unter iOS verwendet der Dokumentenscanner von Apple die Kamera. Beim ersten Scan kann iOS nach deiner Erlaubnis fragen.',
   homeAccessCameraBody: 'Beim Scannen eines Dokuments wird die Kamera verwendet.',
   homeAccessInternetBody:
-    'Die App verbindet sich, wenn du KI nutzt oder HTML mit Onlineinhalten öffnest. Updates findest du im App-Store deines Geräts.',
+    'Die App verbindet sich, wenn du KI nutzt oder HTML mit Onlineinhalten öffnest. Außerdem fragt sie den App-Store nach einer neuen Version; das kannst du in den Einstellungen ausschalten.',
   homeAccessInternetAndroid:
     'Unter Android kann Google Komponenten zum Scannen und zur Texterkennung herunterladen und erhält Nutzungs- und Diagnosedaten. Gescannte Inhalte bleiben auf deinem Gerät.',
   homeAccessInternet: 'Internet',

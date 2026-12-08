@@ -25,7 +25,7 @@ export const zhTW = {
     '在 iOS 上，Apple 文件掃描器會使用相機。第一次掃描時，iOS 可能會詢問相機權限。',
   homeAccessCameraBody: '掃描文件時會使用相機。',
   homeAccessInternetBody:
-    '使用 AI 或開啟含有線上內容的 HTML 檔案時，應用程式會連線。可到應用程式商店查看更新。',
+    '使用 AI 或開啟含有線上內容的 HTML 檔案時，應用程式會連線。也會向應用程式商店查詢是否有新版本，可在設定中關閉。',
   homeAccessInternetAndroid:
     '在 Android 上，Google 可能下載掃描及文字辨識元件，並會收到使用與診斷資料。掃描內容會留在裝置上。',
   homeAccessInternet: '網際網路',

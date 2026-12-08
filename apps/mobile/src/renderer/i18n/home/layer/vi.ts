@@ -26,7 +26,7 @@ export const vi = {
     'Trên iOS, trình quét tài liệu của Apple dùng máy ảnh. iOS có thể xin quyền vào lần quét đầu tiên.',
   homeAccessCameraBody: 'Máy ảnh được dùng khi bạn quét tài liệu.',
   homeAccessInternetBody:
-    'Ứng dụng kết nối mạng khi bạn dùng AI hoặc mở tệp HTML có nội dung trực tuyến. Bạn có thể kiểm tra bản cập nhật trong cửa hàng ứng dụng.',
+    'Ứng dụng kết nối mạng khi bạn dùng AI hoặc mở tệp HTML có nội dung trực tuyến. Ứng dụng cũng hỏi cửa hàng ứng dụng xem có phiên bản mới không; bạn có thể tắt việc này trong Cài đặt.',
   homeAccessInternetAndroid:
     'Trên Android, Google có thể tải các thành phần quét và nhận dạng văn bản, đồng thời nhận dữ liệu sử dụng và chẩn đoán. Nội dung đã quét vẫn nằm trên thiết bị của bạn.',
   homeAccessInternet: 'Internet',

@@ -195,6 +195,8 @@ describe('normalizing the stored settings', () => {
       firstRunDone: true,
       tipsSeen: [...HOME_TIP_IDS],
       lastSeenVersion: null,
+      updateNotice: true,
+      updateNoticeShown: '',
     })
     expect(HOME_TIP_IDS).toEqual(['editButton', 'flowView', 'firstEdit', 'firstKeyboard'])
   })

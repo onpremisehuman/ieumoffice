@@ -1318,6 +1318,29 @@ class IeumFilePlugin(private val activity: Activity) : Plugin(activity) {
         })
     }
 
+    /** Whether Google Play has a newer version of this app: "available", "none", or "unknown". */
+    @Command
+    fun playUpdateStatus(invoke: Invoke) {
+        PlayUpdate.status(activity) { state, build ->
+            invoke.resolve(JSObject().apply {
+                put("state", state)
+                if (build != null) put("build", build)
+            })
+        }
+    }
+
+    /** Shows Google Play's full-screen update for this app. */
+    @Command
+    fun startPlayUpdate(invoke: Invoke) {
+        PlayUpdate.start(activity) { failure ->
+            if (failure == null) {
+                invoke.resolve(JSObject().apply { put("ok", true) })
+            } else {
+                invoke.reject("NOT_SUPPORTED_HERE: $failure")
+            }
+        }
+    }
+
     @Command
     fun openExternalUrl(invoke: Invoke) {
         val args = invoke.parseArgs(UrlArgs::class.java)

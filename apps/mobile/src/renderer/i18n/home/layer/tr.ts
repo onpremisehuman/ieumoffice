@@ -27,7 +27,7 @@ export const tr = {
     'iOS’te Apple’ın belge tarayıcısı kamerayı kullanır. iOS ilk taramada izin isteyebilir.',
   homeAccessCameraBody: 'Belge tararken kamera kullanılır.',
   homeAccessInternetBody:
-    'AI kullandığınızda veya çevrimiçi içerik barındıran bir HTML dosyası açtığınızda uygulama internete bağlanır. Güncellemeleri uygulama mağazasından kontrol edebilirsiniz.',
+    'AI kullandığınızda veya çevrimiçi içerik barındıran bir HTML dosyası açtığınızda uygulama internete bağlanır. Ayrıca uygulama mağazasına yeni sürüm olup olmadığını sorar; bunu Ayarlar’dan kapatabilirsiniz.',
   homeAccessInternetAndroid:
     'Android’de Google, tarama ve metin tanıma bileşenlerini indirebilir ve kullanım ile tanılama verilerini alır. Taranan içerik cihazınızda kalır.',
   homeAccessInternet: 'İnternet',

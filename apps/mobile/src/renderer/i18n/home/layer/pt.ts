@@ -27,7 +27,7 @@ export const pt = {
     'No iOS, o scanner de documentos da Apple usa a câmera. O iOS pode pedir permissão na primeira vez que você digitalizar um documento.',
   homeAccessCameraBody: 'A câmera é usada para digitalizar documentos.',
   homeAccessInternetBody:
-    'O app se conecta quando você usa a IA ou abre HTML com conteúdo online. Confira as atualizações na loja de aplicativos.',
+    'O app se conecta quando você usa a IA ou abre HTML com conteúdo online. Também pergunta à loja de aplicativos se há uma nova versão; você pode desativar isso nas Configurações.',
   homeAccessInternetAndroid:
     'No Android, o Google pode baixar componentes de digitalização e reconhecimento de texto e recebe dados de uso e diagnóstico. O conteúdo digitalizado fica no seu dispositivo.',
   homeAccessInternet: 'Internet',

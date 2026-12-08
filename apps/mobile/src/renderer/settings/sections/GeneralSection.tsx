@@ -1,5 +1,5 @@
 // Owner: track T6 (general settings: language, theme, new HWP default format, editors, home cards,
-// keeping the screen on).
+// keeping the screen on, the new version notice).
 import type { ReactNode } from 'react'
 import { LANGS, type Lang } from '@genoffice/i18n'
 import type {
@@ -13,6 +13,7 @@ import { iconPx, SettingsGroup } from '../../ds'
 import { EditorsRows } from './EditorsRows'
 import { HomeKindsRows } from './HomeKindsRows'
 import { KeepScreenOnRow } from './KeepScreenOnRow'
+import { UpdateNoticeRow } from './UpdateNoticeRow'
 
 const LANG_NATIVE_LABELS: Record<Lang, string> = {
   ar: 'العربية',
@@ -117,6 +118,7 @@ export function GeneralSection({ prefs, onUpdatePrefs, children }: GeneralSectio
       <EditorsRows />
       <HomeKindsRows />
       <KeepScreenOnRow />
+      <UpdateNoticeRow />
 
       {children}
     </SettingsGroup>

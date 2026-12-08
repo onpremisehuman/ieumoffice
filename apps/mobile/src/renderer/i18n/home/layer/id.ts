@@ -27,7 +27,7 @@ export const id = {
     'Di iOS, pemindai dokumen Apple memakai kamera. iOS mungkin meminta izin saat Anda memindai untuk pertama kalinya.',
   homeAccessCameraBody: 'Kamera digunakan saat Anda memindai dokumen.',
   homeAccessInternetBody:
-    'Aplikasi terhubung ke internet saat Anda menggunakan AI atau membuka HTML dengan konten daring. Periksa pembaruan di toko aplikasi.',
+    'Aplikasi terhubung ke internet saat Anda menggunakan AI atau membuka HTML dengan konten daring. Aplikasi juga menanyakan versi baru ke toko aplikasi; Anda dapat mematikannya di Pengaturan.',
   homeAccessInternetAndroid:
     'Di Android, Google dapat mengunduh komponen pemindaian dan pengenalan teks serta menerima data penggunaan dan diagnostik. Isi pindai tetap ada di perangkat Anda.',
   homeAccessInternet: 'Internet',

@@ -27,7 +27,7 @@ export const es = {
     'En iOS, el escáner de documentos de Apple usa la cámara. iOS puede pedir permiso la primera vez que escaneas.',
   homeAccessCameraBody: 'La cámara se usa al escanear un documento.',
   homeAccessInternetBody:
-    'La aplicación se conecta al usar la IA o abrir un archivo HTML con contenido en línea. Consulta las actualizaciones en tu tienda de aplicaciones.',
+    'La aplicación se conecta al usar la IA o abrir un archivo HTML con contenido en línea. También pregunta a la tienda de aplicaciones si hay una nueva versión; puedes desactivarlo en Ajustes.',
   homeAccessInternetAndroid:
     'En Android, Google puede descargar componentes de escaneo y reconocimiento de texto, y recibe datos de uso y diagnóstico. El contenido escaneado se queda en tu dispositivo.',
   homeAccessInternet: 'Internet',

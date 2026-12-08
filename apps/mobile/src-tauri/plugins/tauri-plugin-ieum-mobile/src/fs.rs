@@ -1,3 +1,4 @@
+use crate::app_update::PlayUpdateStatus;
 use crate::input_access::InputAccess;
 use serde::{Deserialize, Serialize};
 use std::collections::{BTreeMap, BTreeSet, VecDeque};
@@ -409,6 +410,21 @@ pub trait NativeFileBridge: Send + Sync {
     fn input_access(&self) -> InputAccess {
         InputAccess::UNKNOWN
     }
+    /// Android: whether Google Play has a newer version of this app. Never fails.
+    fn play_update_status(&self) -> PlayUpdateStatus {
+        PlayUpdateStatus::UNKNOWN
+    }
+    /// Android: shows Google Play's full-screen update for this app.
+    fn start_play_update(&self) -> Result<(), NativeHomeError> {
+        Err(NativeHomeError::new(
+            NativeHomeErrorKind::NotSupportedHere,
+            "no store update on this platform",
+        ))
+    }
+    /// iOS: the device's App Store region (two letters, e.g. `KR`), or `None`.
+    fn store_region(&self) -> Option<String> {
+        None
+    }
     /// Opens an `https://` URL in the system browser. Anything else is `InvalidArgument`.
     fn open_external_url(&self, url: &str) -> Result<(), NativeHomeError>;
     /// The app cache directory and the share-out temporary copy directory.
@@ -611,6 +627,9 @@ struct HostFsState {
     keep_screen_on: bool,
     app_theme: String,
     input_access: InputAccess,
+    play_update: PlayUpdateStatus,
+    play_updates_started: usize,
+    store_region: Option<String>,
     opened_urls: Vec<String>,
     last_shared_files: Vec<SharedFile>,
     cache_dir: Option<PathBuf>,
@@ -1062,6 +1081,21 @@ impl HostFileBridge {
     /// What the next `input_access` calls answer (unknown before the first call).
     pub fn set_input_access(&self, state: InputAccess) {
         self.state.lock().unwrap().input_access = state;
+    }
+
+    /// What the next `play_update_status` calls answer (unknown before the first call).
+    pub fn set_play_update_status(&self, status: PlayUpdateStatus) {
+        self.state.lock().unwrap().play_update = status;
+    }
+
+    /// How many times `start_play_update` ran.
+    pub fn play_updates_started(&self) -> usize {
+        self.state.lock().unwrap().play_updates_started
+    }
+
+    /// What `store_region` answers.
+    pub fn set_store_region(&self, region: Option<&str>) {
+        self.state.lock().unwrap().store_region = region.map(str::to_string);
     }
 
     /// Every URL `open_external_url` accepted, oldest first.
@@ -1613,6 +1647,19 @@ impl NativeFileBridge for HostFileBridge {
 
     fn input_access(&self) -> InputAccess {
         self.state.lock().unwrap().input_access
+    }
+
+    fn play_update_status(&self) -> PlayUpdateStatus {
+        self.state.lock().unwrap().play_update
+    }
+
+    fn start_play_update(&self) -> Result<(), NativeHomeError> {
+        self.state.lock().unwrap().play_updates_started += 1;
+        Ok(())
+    }
+
+    fn store_region(&self) -> Option<String> {
+        self.state.lock().unwrap().store_region.clone()
     }
 
     fn open_external_url(&self, url: &str) -> Result<(), NativeHomeError> {

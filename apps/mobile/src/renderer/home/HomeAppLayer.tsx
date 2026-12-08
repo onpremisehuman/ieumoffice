@@ -1,9 +1,10 @@
 // The T6 app layer, drawn once by App above every screen: it puts the home runtime in place, asks
 // before a file opens in an editor that is off, takes files other apps send while the app runs,
 // shows the receive screen, the read-only strip with [Edit a copy], the first-run guide, "what's
-// new" once after an update, and the first-use tips (spec 3.8–3.10, 3.12–3.14).
+// new" once after an update, a newer version in the store, and the first-use tips
+// (spec 3.8–3.10, 3.12–3.14).
 import { useCallback, useEffect, useRef, useState } from 'react'
-import type { IncomingBatch } from '@genoffice/mobile-bridge/home'
+import { checkAppUpdate, type IncomingBatch } from '@genoffice/mobile-bridge/home'
 import type { MobileDocSession } from '@genoffice/mobile-bridge/transport'
 import type { DocumentMode } from '@genoffice/mobile-bridge/view-edit-gate'
 import type { EditorKind } from '../editors/editorKind'
@@ -11,6 +12,7 @@ import { useMobileLocale } from '../i18n'
 import { useAppInfo } from '../settings/sections/settingsHooks'
 import { editorLabel } from '../settings/sections/homeSettingsModel'
 import { HomeConfirmDialog } from './actions'
+import { runAppUpdate, shouldTellOnHome, updateNoticeKey, updateToast } from './appUpdate'
 import { setEditorOffHandler } from './editorGate'
 import {
   markWhatsNewSeen,
@@ -32,7 +34,13 @@ import { FirstRunOverlay } from './layer/FirstRunOverlay'
 import { OpeningOverlay } from './layer/OpeningOverlay'
 import { ReceiveScreen } from './layer/ReceiveScreen'
 import { TipLayer } from './layer/TipLayer'
-import { ensureLoaded, setEditorOn, updateHomePrefs, useHomePrefs } from './prefsStore'
+import {
+  ensureLoaded,
+  getHomePrefs,
+  setEditorOn,
+  updateHomePrefs,
+  useHomePrefs,
+} from './prefsStore'
 import { cancelStaleDocSearchesOnAttach } from '../search/searchStore'
 
 export type HomeAppScreen = 'home' | 'editor' | 'settings'
@@ -210,6 +218,8 @@ export function HomeAppLayer({
   // --- what's new, once on the home after an update (spec 3.12) -------------------------------
   const [whatsNew, setWhatsNew] = useState<readonly WhatsNewEntry[] | null>(null)
   const whatsNewCheckedRef = useRef(false)
+  // Set with the sheet's state in one pass, so what waits for it sees whether the sheet is up.
+  const [whatsNewDecided, setWhatsNewDecided] = useState(false)
   useEffect(() => {
     if (whatsNewCheckedRef.current) return
     if (!homeShown || !loaded || !prefs.firstRunDone) return
@@ -217,15 +227,51 @@ export function HomeAppLayer({
     // a missing field reads as the current version: nothing to show or write
     if (lastSeen === null) {
       whatsNewCheckedRef.current = true
+      setWhatsNewDecided(true)
       return
     }
     if (!info) return
     whatsNewCheckedRef.current = true
+    setWhatsNewDecided(true)
     if (lastSeen === info.version) return
     const entries = whatsNewToShow(lastSeen, info.version, WHATS_NEW_ENTRIES)
     if (entries.length > 0) setWhatsNew(entries)
     void markWhatsNewSeen(info.version, hostRef.current.client).catch(() => {})
   }, [homeShown, loaded, prefs.firstRunDone, prefs.lastSeenVersion, info])
+
+  // --- a newer version in the store, once per run and once per version ------------------------
+  // Waits for the welcome guide and for "what's new" to decide, and holds the toast while that
+  // sheet is open, so the home shows one notice at a time.
+  const updateCheckedRef = useRef(false)
+  const whatsNewOpenRef = useRef(false)
+  whatsNewOpenRef.current = whatsNew !== null
+  const heldUpdateRef = useRef<(() => void) | null>(null)
+  useEffect(() => {
+    if (updateCheckedRef.current) return
+    if (!homeShown || !loaded || !prefs.firstRunDone || showFirstRun || !whatsNewDecided) return
+    updateCheckedRef.current = true
+    if (!prefs.updateNotice) return
+    void (async () => {
+      const check = await checkAppUpdate(hostRef.current.client)
+      if (!shouldTellOnHome(check, getHomePrefs())) return
+      const tell = () => {
+        const host = hostRef.current
+        host.showToast(
+          updateToast(check, t, () => void runAppUpdate(host.client, t, host.showToast)),
+        )
+        const key = updateNoticeKey(check)
+        if (key) void updateHomePrefs({ updateNoticeShown: key }, host.client).catch(() => {})
+      }
+      if (whatsNewOpenRef.current) heldUpdateRef.current = tell
+      else tell()
+    })()
+  }, [homeShown, loaded, prefs.firstRunDone, prefs.updateNotice, showFirstRun, whatsNewDecided, t])
+  useEffect(() => {
+    if (whatsNew !== null || !heldUpdateRef.current) return
+    const tell = heldUpdateRef.current
+    heldUpdateRef.current = null
+    tell()
+  }, [whatsNew])
 
   // --- tips (spec 3.14) -------------------------------------------------------------------
   const tipsActive =

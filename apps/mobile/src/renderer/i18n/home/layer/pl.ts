@@ -26,7 +26,7 @@ export const pl = {
     'W iOS skaner dokumentów Apple korzysta z aparatu. Przy pierwszym skanowaniu iOS może poprosić o zgodę.',
   homeAccessCameraBody: 'Aparat jest używany podczas skanowania dokumentów.',
   homeAccessInternetBody:
-    'Aplikacja łączy się z internetem, gdy korzystasz z AI lub otwierasz plik HTML z treścią online. Aktualizacje sprawdzisz w sklepie z aplikacjami.',
+    'Aplikacja łączy się z internetem, gdy korzystasz z AI lub otwierasz plik HTML z treścią online. Pyta też sklep z aplikacjami o nową wersję; możesz to wyłączyć w ustawieniach.',
   homeAccessInternetAndroid:
     'W Androidzie Google może pobrać składniki do skanowania i rozpoznawania tekstu oraz otrzymuje dane o użytkowaniu i dane diagnostyczne. Zeskanowana treść pozostaje na urządzeniu.',
   homeAccessInternet: 'Internet',

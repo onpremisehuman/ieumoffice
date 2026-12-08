@@ -178,6 +178,8 @@ pub fn run() {
             commands::readers::mobile_readers_set_settings,
 
             // T6 home
+            commands::home::update::mobile_app_update_check,
+            commands::home::update::mobile_app_update_start,
             commands::home::mobile_home_list_folders,
             commands::home::mobile_home_link_folder,
             commands::home::mobile_home_unlink_folder,

@@ -1405,6 +1405,21 @@ public final class IeumFilePlugin: Plugin {
         }
     }
 
+    /// The device's region (two letters), for the App Store lookup the app makes for a newer version.
+    @objc public func storeRegion(_ invoke: Invoke) {
+        let region: String?
+        if #available(iOS 16, *) {
+            region = Locale.current.region?.identifier
+        } else {
+            region = Locale.current.regionCode
+        }
+        var payload: JsonObject = [:]
+        if let region, region.count == 2 {
+            payload["region"] = region
+        }
+        invoke.resolve(payload)
+    }
+
     @objc public func openExternalUrl(_ invoke: Invoke) throws {
         let args = try invoke.parseArgs(UrlArgs.self)
         guard isOpenableExternalUrl(args.url), let url = URL(string: args.url) else {

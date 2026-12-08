@@ -27,7 +27,7 @@ export const cs = {
     'V iOS používá skener dokumentů od Applu fotoaparát. Při prvním skenování vás iOS může požádat o povolení.',
   homeAccessCameraBody: 'Fotoaparát se používá při skenování dokumentů.',
   homeAccessInternetBody:
-    'Aplikace se připojuje k internetu, když používáte AI nebo otevřete HTML s online obsahem. Aktualizace najdete v obchodě s aplikacemi.',
+    'Aplikace se připojuje k internetu, když používáte AI nebo otevřete HTML s online obsahem. Také se ptá obchodu s aplikacemi na novou verzi; to lze vypnout v nastavení.',
   homeAccessInternetAndroid:
     'V Androidu může Google stáhnout součásti pro skenování a rozpoznávání textu a dostává údaje o používání a diagnostice. Naskenovaný obsah zůstává v zařízení.',
   homeAccessInternet: 'Internet',

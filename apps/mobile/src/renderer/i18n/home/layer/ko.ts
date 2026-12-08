@@ -25,7 +25,7 @@ export const ko = {
     'iOS에서는 Apple 스캐너가 카메라를 써요. 처음 스캔할 때 iOS가 카메라 허용을 물을 수 있어요.',
   homeAccessCameraBody: '문서를 스캔할 때 카메라를 써요.',
   homeAccessInternetBody:
-    'AI를 쓰거나 인터넷 자료가 든 HTML을 열 때 인터넷에 연결해요. 업데이트는 앱 스토어에서 확인할 수 있어요.',
+    'AI를 쓰거나 인터넷 자료가 든 HTML을 열 때 인터넷에 연결해요. 새 버전이 나왔는지 앱 스토어에 물어보기도 해요. 설정에서 끌 수 있어요.',
   homeAccessInternetAndroid:
     'Android에서는 Google이 스캔·글자 인식에 필요한 파일을 내려받을 수 있고, 사용 기록과 진단 정보를 받아요. 스캔한 내용은 기기에 남아요.',
   homeAccessInternet: '인터넷',

@@ -1,3 +1,4 @@
+pub mod app_update;
 pub mod auth;
 pub mod fs;
 pub mod input_access;
@@ -25,6 +26,8 @@ mod mobile_bridge {
         NativeWalkedFile, PickedFile, PickedFolder, WRITE_WORK_RELATIVE_DIR,
         is_openable_external_url, unique_work_path, write_uri_from_file,
     };
+    #[cfg(target_os = "android")]
+    use crate::app_update::PlayUpdateStatus;
     use crate::input_access::InputAccess;
     use crate::scan::{
         NativeOcrLine, NativeScanBridge, NativeScanError, NativeScanErrorKind, ScanCapability,
@@ -518,6 +521,34 @@ mod mobile_bridge {
             self.handle
                 .run_mobile_plugin("inputAccess", ())
                 .unwrap_or_default()
+        }
+
+        #[cfg(target_os = "android")]
+        fn play_update_status(&self) -> PlayUpdateStatus {
+            self.handle
+                .run_mobile_plugin("playUpdateStatus", ())
+                .unwrap_or_default()
+        }
+
+        #[cfg(target_os = "android")]
+        fn start_play_update(&self) -> Result<(), NativeHomeError> {
+            let _: serde_json::Value = self
+                .handle
+                .run_mobile_plugin("startPlayUpdate", ())
+                .map_err(map_home_invoke_err)?;
+            Ok(())
+        }
+
+        #[cfg(target_os = "ios")]
+        fn store_region(&self) -> Option<String> {
+            #[derive(Deserialize)]
+            struct Region {
+                region: Option<String>,
+            }
+            self.handle
+                .run_mobile_plugin::<Region>("storeRegion", ())
+                .ok()
+                .and_then(|r| r.region)
         }
 
         fn clipboard_text(&self, text: Option<&str>) -> Result<String, String> {

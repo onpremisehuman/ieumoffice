@@ -26,7 +26,7 @@ export const en = {
     "On iOS, Apple's document scanner uses the camera. iOS may ask for permission the first time you scan.",
   homeAccessCameraBody: 'The camera is used when you scan a document.',
   homeAccessInternetBody:
-    'The app connects when you use AI or open HTML with online content. Check for updates in your app store.',
+    'The app connects when you use AI or open HTML with online content. It also asks your app store whether a new version is out; you can turn that off in Settings.',
   homeAccessInternetAndroid:
     'On Android, Google may download scan and text recognition components and receives usage and diagnostic data. Scanned content stays on your device.',
   homeAccessInternet: 'Internet',

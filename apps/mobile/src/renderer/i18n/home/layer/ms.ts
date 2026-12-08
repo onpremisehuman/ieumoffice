@@ -27,7 +27,7 @@ export const ms = {
     'Pada iOS, pengimbas dokumen Apple menggunakan kamera. iOS mungkin meminta kebenaran pada imbasan pertama.',
   homeAccessCameraBody: 'Kamera digunakan apabila anda mengimbas dokumen.',
   homeAccessInternetBody:
-    'Apl menyambung ke internet apabila anda menggunakan AI atau membuka HTML dengan kandungan dalam talian. Semak kemas kini di gedung apl anda.',
+    'Apl menyambung ke internet apabila anda menggunakan AI atau membuka HTML dengan kandungan dalam talian. Apl juga bertanya kepada gedung apl jika ada versi baharu; anda boleh mematikannya dalam Tetapan.',
   homeAccessInternetAndroid:
     'Pada Android, Google mungkin memuat turun komponen imbasan dan pengecaman teks serta menerima data penggunaan dan diagnostik. Kandungan imbasan kekal pada peranti anda.',
   homeAccessInternet: 'Internet',

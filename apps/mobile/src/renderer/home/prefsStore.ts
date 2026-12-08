@@ -44,6 +44,10 @@ export interface HomePrefs {
    * current version, so "what's new" does not show.
    */
   readonly lastSeenVersion: string | null
+  /** Tell on the home when the store has a newer version (missing: on). */
+  readonly updateNotice: boolean
+  /** Store version (`play` on Android) the home already told about; '' none. */
+  readonly updateNoticeShown: string
 }
 
 export interface HomePrefsView {
@@ -88,6 +92,8 @@ export function normalizeHomePrefs(raw: unknown): HomePrefs {
     firstRunDone: typeof record.firstRunDone === 'boolean' ? record.firstRunDone : true,
     tipsSeen: stringList(record.tipsSeen) ?? [...HOME_TIP_IDS],
     lastSeenVersion: typeof record.lastSeenVersion === 'string' ? record.lastSeenVersion : null,
+    updateNotice: typeof record.updateNotice === 'boolean' ? record.updateNotice : true,
+    updateNoticeShown: typeof record.updateNoticeShown === 'string' ? record.updateNoticeShown : '',
   }
 }
 

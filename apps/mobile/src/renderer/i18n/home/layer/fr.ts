@@ -27,7 +27,7 @@ export const fr = {
     'Sur iOS, le scanner de documents d’Apple utilise la caméra. iOS peut demander votre autorisation à la première numérisation.',
   homeAccessCameraBody: 'La caméra est utilisée pour numériser un document.',
   homeAccessInternetBody:
-    'L’application se connecte lorsque vous utilisez l’IA ou ouvrez un fichier HTML avec du contenu en ligne. Vérifiez les mises à jour dans votre boutique d’applications.',
+    'L’application se connecte lorsque vous utilisez l’IA ou ouvrez un fichier HTML avec du contenu en ligne. Elle demande aussi à la boutique d’applications si une nouvelle version existe ; vous pouvez le désactiver dans les réglages.',
   homeAccessInternetAndroid:
     'Sur Android, Google peut télécharger des composants de numérisation et de reconnaissance du texte et reçoit des données d’utilisation et de diagnostic. Le contenu numérisé reste sur votre appareil.',
   homeAccessInternet: 'Internet',

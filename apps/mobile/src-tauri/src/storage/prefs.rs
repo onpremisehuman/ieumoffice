@@ -33,6 +33,12 @@ pub struct MobileAppPrefs {
     /// App version whose "what's new" was last seen; empty means none recorded.
     #[serde(default)]
     pub last_seen_version: String,
+    /// Tell on the home when the store has a newer version (Settings > General).
+    #[serde(default = "default_true")]
+    pub update_notice: bool,
+    /// Store version (or `play` on Android) the home already told about; empty means none.
+    #[serde(default)]
+    pub update_notice_shown: String,
 }
 
 fn default_true() -> bool {
@@ -56,6 +62,8 @@ impl Default for MobileAppPrefs {
             first_run_done: false,
             tips_seen: Vec::new(),
             last_seen_version: String::new(),
+            update_notice: true,
+            update_notice_shown: String::new(),
         }
     }
 }
@@ -81,6 +89,8 @@ pub struct MobileHomePrefsPatch {
     pub first_run_done: Option<bool>,
     pub tips_seen: Option<Vec<String>>,
     pub last_seen_version: Option<String>,
+    pub update_notice: Option<bool>,
+    pub update_notice_shown: Option<String>,
 }
 
 impl MobileHomePrefsPatch {
@@ -105,6 +115,12 @@ impl MobileHomePrefsPatch {
         }
         if let Some(version) = self.last_seen_version {
             prefs.last_seen_version = version;
+        }
+        if let Some(on) = self.update_notice {
+            prefs.update_notice = on;
+        }
+        if let Some(version) = self.update_notice_shown {
+            prefs.update_notice_shown = version;
         }
     }
 }
@@ -240,6 +256,9 @@ mod tests {
         assert!(!prefs.first_run_done);
         assert!(prefs.tips_seen.is_empty());
         assert_eq!(prefs.last_seen_version, "");
+        // the update notice starts on for people who had the app before it
+        assert!(prefs.update_notice);
+        assert_eq!(prefs.update_notice_shown, "");
     }
 
     #[test]
@@ -263,6 +282,8 @@ mod tests {
             "\"firstRunDone\"",
             "\"tipsSeen\"",
             "\"lastSeenVersion\"",
+            "\"updateNotice\"",
+            "\"updateNoticeShown\"",
         ] {
             assert!(text.contains(key), "{key} missing from {text}");
         }
@@ -282,6 +303,8 @@ mod tests {
                     first_run_done: Some(true),
                     tips_seen: Some(strings(&["editButton", "flowView"])),
                     last_seen_version: Some("0.2.0".to_string()),
+                    update_notice: Some(false),
+                    update_notice_shown: Some("1.0.1".to_string()),
                 },
             )
             .unwrap();
@@ -294,6 +317,8 @@ mod tests {
         assert!(reread.first_run_done);
         assert_eq!(reread.tips_seen, strings(&["editButton", "flowView"]));
         assert_eq!(reread.last_seen_version, "0.2.0");
+        assert!(!reread.update_notice);
+        assert_eq!(reread.update_notice_shown, "1.0.1");
         // the four older fields keep their values
         assert_eq!(reread.lang, "");
         assert_eq!(reread.hwp_default_format, MobileDocFormat::Hwpx);

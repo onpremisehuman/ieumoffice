@@ -331,6 +331,49 @@ export function openExternalUrl(client: MobileClient, url: string): Promise<Home
   return call(client, 'mobile_home_open_external_url', { url })
 }
 
+// A newer version in the store that installed the app
+
+/** `available` · `none` (this is the newest) · `unknown` (cannot tell: no store, offline, test). */
+export type AppUpdateState = 'available' | 'none' | 'unknown'
+
+export interface AppUpdateCheck {
+  readonly state: AppUpdateState
+  /** The store's version when the store tells it (App Store); Google Play does not. */
+  readonly version?: string
+  /** Google Play's offered version code. */
+  readonly build?: number
+}
+
+/**
+ * Asks Google Play (Android) or the App Store lookup (iOS) whether a newer version is out. Never
+ * rejects: anything that is not a clear answer is `unknown`.
+ */
+export async function checkAppUpdate(client: MobileClient): Promise<AppUpdateCheck> {
+  let res: unknown
+  try {
+    res = await call<unknown>(client, 'mobile_app_update_check')
+  } catch {
+    return { state: 'unknown' }
+  }
+  const record = res && typeof res === 'object' ? (res as Record<string, unknown>) : {}
+  const state = record.state
+  if (state !== 'available' && state !== 'none') return { state: 'unknown' }
+  return {
+    state,
+    ...(typeof record.version === 'string' && record.version.length > 0
+      ? { version: record.version }
+      : {}),
+    ...(typeof record.build === 'number' && Number.isFinite(record.build)
+      ? { build: record.build }
+      : {}),
+  }
+}
+
+/** Shows Google Play's update screen (Android) or opens the app's App Store page (iOS). */
+export async function startAppUpdate(client: MobileClient): Promise<void> {
+  await call<unknown>(client, 'mobile_app_update_start')
+}
+
 // Document thumbnails
 
 function isThumbnailPayload(value: unknown): value is ThumbnailPayload {

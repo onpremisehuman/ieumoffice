@@ -27,6 +27,8 @@ pub fn mobile_set_app_prefs(
     first_run_done: Option<bool>,
     tips_seen: Option<Vec<String>>,
     last_seen_version: Option<String>,
+    update_notice: Option<bool>,
+    update_notice_shown: Option<String>,
 ) -> MobileResult<MobileAppPrefs> {
     state.set_app_prefs_with_home(
         MobileAppPrefsPatch {
@@ -43,6 +45,8 @@ pub fn mobile_set_app_prefs(
             first_run_done,
             tips_seen,
             last_seen_version,
+            update_notice,
+            update_notice_shown,
         },
     )
 }

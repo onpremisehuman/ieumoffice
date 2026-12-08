@@ -1,6 +1,8 @@
 //! Track T6 (home) Tauri commands (spec 3.20). Arguments arrive under the camelCase names the
 //! bridge wrappers in `@genoffice/mobile-bridge/home` send (`fileRef`, `folderId`, ...).
 
+pub mod update;
+
 use crate::error::{MobileError, MobileErrorCode, MobileResult};
 use crate::search::DocSearchService;
 use crate::storage::{MobileDocSession, ThumbnailPayload};

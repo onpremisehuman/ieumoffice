@@ -77,6 +77,8 @@ interface MockOptions {
   readonly savedDocument?: MobileDocSession
   readonly docBytes?: Uint8Array
   readonly interruptedSafWrite?: boolean
+  /** What `mobile_app_update_check` answers (default: no answer, read as unknown). */
+  readonly updateCheck?: unknown
 }
 
 function makeMockTransport(options: MockOptions = {}): {
@@ -143,6 +145,8 @@ function makeMockTransport(options: MockOptions = {}): {
         }
         case 'mobile_home_app_info':
           return (options.appInfo ?? { ok: true }) as T
+        case 'mobile_app_update_check':
+          return (options.updateCheck ?? { ok: true }) as T
         case 'mobile_home_device_docs_access':
           return (options.deviceDocs ?? { ok: true }) as T
         case 'mobile_home_request_device_docs_access':
@@ -1095,5 +1099,62 @@ describe('first-use tips', () => {
     await pointerDown()
     expect(q(document.body, 'home-run-tip')).toBeNull()
     expect(document.documentElement.style.getPropertyValue('--m-tip-inset-top')).toBe('')
+  })
+})
+
+describe('new version in the store', () => {
+  const available = { state: 'available', version: '1.0.1' }
+
+  function toast(div: HTMLElement): HTMLElement | null {
+    return document.querySelector('[data-testid="mobile-toast"]') ?? q(div, 'mobile-toast')
+  }
+
+  it('tells once on the home with [Update], and remembers the version', async () => {
+    const { div, calls } = await renderApp({
+      prefs: { firstRunDone: true, updateNotice: true, updateNoticeShown: '' },
+      updateCheck: available,
+    })
+    expect(calls.filter((c) => c.command === 'mobile_app_update_check')).toHaveLength(1)
+    expect(toast(div)?.textContent).toContain('새 버전(1.0.1)이 나왔습니다.')
+    expect(prefWrites(calls, 'updateNoticeShown')).toEqual(['1.0.1'])
+    await click(toast(div)?.querySelector('.mobile-toast-action') ?? null)
+    expect(calls.filter((c) => c.command === 'mobile_app_update_start')).toHaveLength(1)
+  })
+
+  it('stays quiet for a version it already told about', async () => {
+    const { div, calls } = await renderApp({
+      prefs: { firstRunDone: true, updateNoticeShown: '1.0.1' },
+      updateCheck: available,
+    })
+    expect(toast(div)).toBeNull()
+    expect(prefWrites(calls, 'updateNoticeShown')).toEqual([])
+  })
+
+  it('does not ask the store when the notice is off', async () => {
+    const { div, calls } = await renderApp({
+      prefs: { firstRunDone: true, updateNotice: false },
+      updateCheck: available,
+    })
+    expect(calls.filter((c) => c.command === 'mobile_app_update_check')).toHaveLength(0)
+    expect(toast(div)).toBeNull()
+  })
+
+  it('waits for the welcome guide', async () => {
+    const { calls } = await renderApp({ prefs: { firstRunDone: false }, updateCheck: available })
+    expect(calls.filter((c) => c.command === 'mobile_app_update_check')).toHaveLength(0)
+  })
+
+  it("holds the toast until what's new closes", async () => {
+    const { div } = await renderApp({
+      prefs: { firstRunDone: true, lastSeenVersion: '0.0.9' },
+      appInfo: { version: '0.1.0', platform: 'android', osVersion: '14' },
+      updateCheck: { state: 'available', build: 1234 },
+    })
+    expect(q(div, 'home-help-whats-new-sheet')).not.toBeNull()
+    expect(toast(div)).toBeNull()
+    await click(
+      q(div, 'home-help-whats-new-sheet')?.querySelector('.mobile-sheet-header button') ?? null,
+    )
+    expect(toast(div)?.textContent).toContain('새 버전이 나왔습니다.')
   })
 })
