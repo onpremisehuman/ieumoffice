@@ -21,6 +21,7 @@ import {
   MAX_DROP_PATH_CHARS,
   MAX_RESOLVED_DROP_PATHS,
   OPENABLE_DOC_RE,
+  SKILL_DROP_RE,
   installDropOpenBridge,
 } from '@genoffice/electron-utils/drop-open'
 import { splitPaneBridge } from '@genoffice/electron-utils/split-pane-bridge'
@@ -218,7 +219,13 @@ const api: PdfApi = {
         // not a file on disk
       }
       if (!path || path.length > MAX_DROP_PATH_CHARS) continue
-      if (OPENABLE_DOC_RE.test(path) || KNOWN_UNSUPPORTED_DOC_RE.test(path)) paths.push(path)
+      // the same files the drop-open bridge forwards, skill files included
+      if (
+        OPENABLE_DOC_RE.test(path) ||
+        KNOWN_UNSUPPORTED_DOC_RE.test(path) ||
+        SKILL_DROP_RE.test(path)
+      )
+        paths.push(path)
     }
     if (paths.length === 0) return false
     ipcRenderer.send(DROP_OPEN_CHANNEL, paths)

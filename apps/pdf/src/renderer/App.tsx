@@ -12475,10 +12475,10 @@ export default function App() {
                 }}
                 onDrop={(e) => {
                   thumbDragScroll.stop()
-                  const files = droppedFiles(e.dataTransfer)
+                  const sorted = sortDroppedFiles(droppedFiles(e.dataTransfer))
                   // a drop holding a PDF takes the PDF path, even on a read-only document:
                   // it says why nothing went in instead of opening the file
-                  const kinds = sortDroppedFiles(files).map((f) => f.kind)
+                  const kinds = sorted.map((f) => f.kind)
                   const withPdf = pdfDropAllowed(e) && kinds.includes('pdf')
                   // nothing here becomes a page (a document with no type): the bridge opens it
                   const withPicture = imageDropAllowed(e) && kinds.includes('image')
@@ -12491,6 +12491,10 @@ export default function App() {
                   const slot = thumbSlotAt(e.currentTarget, e.clientY)
                   setImageDropSlot(null)
                   const anchor = slot > 0 ? (visList[slot - 1] ?? -1) : -1
+                  // other documents dropped along with the pages open in tabs, as they would alone
+                  const docs = sorted.filter((f) => f.kind === 'other').map((f) => f.file)
+                  if (docs.length > 0) window.pdfApi.openDroppedDocuments?.(docs)
+                  const files = sorted.filter((f) => f.kind !== 'other').map((f) => f.file)
                   void runPageDrop(() =>
                     withPdf ? insertDroppedFiles(anchor, files) : insertImagePages(anchor, files),
                   )
