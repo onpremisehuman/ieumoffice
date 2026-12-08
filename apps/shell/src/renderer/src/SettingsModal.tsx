@@ -56,6 +56,7 @@ import type {
   AiSubscriptionStatuses,
 } from '@genoffice/ai-provider'
 import { useI18n } from './locale'
+import { MobileStoreAboutRow } from './MobileStore'
 import type { StringKey, TFunc } from './locale'
 import type { AiCatalogEntry, DocTheme, UiTheme } from '../../shared/home-api'
 import { ProviderLogo } from './provider-logos'
@@ -2413,6 +2414,7 @@ export function SettingsModal({
                     }}
                   />
                 </div>
+                <MobileStoreAboutRow />
                 <Field
                   label={t('setGithub')}
                   value={`github.com/${PRODUCT_REPO_SLUG}`}

@@ -132,6 +132,7 @@ import {
   writeAppSettings,
   writeAppSettingThen,
 } from './app-settings'
+import { registerMobileStoreIpc } from './mobile-store'
 import {
   builtinSkillsDirFor,
   createTemplateTabs,
@@ -8125,6 +8126,8 @@ function registerHomeIpc(): void {
   })
 
   ipcMain.handle(HOME_CHANNELS.getHwpDefaultFormat, () => readHwpDefaultFormat(app))
+
+  registerMobileStoreIpc({ settingsPath: APP_SETTINGS_PATH, lang: currentLang })
 
   ipcMain.handle(HOME_KINDS_CHANNELS.get, () => readHomeKinds())
 

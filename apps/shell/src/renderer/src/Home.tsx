@@ -69,6 +69,7 @@ import { onFilesChanged } from './file-events'
 import { firstConnectionNoticeShown, useAiFeaturesOn } from './ai-features'
 import { FirstConnectionDialog } from './FirstConnectionNotice'
 import { LaunchRecoveryList } from './RecoveryList'
+import { MobileStoreHomeCard } from './MobileStore'
 import { OneTimeEditorPick } from './editor-choice/OneTimeEditorPick'
 import type { SubscriptionConnection } from './subscription-client'
 import { homeAiEntry } from './subscription-status'
@@ -3248,6 +3249,7 @@ export function Home({
             <h1 className="hero-title">{t(greetAskKey)}</h1>
           </div>
           {renderQuickCards()}
+          <MobileStoreHomeCard />
         </section>
 
         <section

@@ -99,6 +99,11 @@ import {
   type HomeKindsApi,
   type HomeKindsSettings,
 } from '../shared/home-kinds'
+import {
+  MOBILE_STORE_CHANNELS,
+  normalizeMobileStoreState,
+  type MobileStoreApi,
+} from '../shared/mobile-store'
 import type { SubscriptionApi } from '../shared/subscription-api'
 import {
   SHELL_SUBSCRIPTION_CHANNELS,
@@ -1172,6 +1177,20 @@ const homeKindsApi: HomeKindsApi = {
   },
 }
 contextBridge.exposeInMainWorld('aiOfficeHomeKinds', homeKindsApi)
+
+// Where to get the phone app (decision 0231): home card and Settings → About row
+const mobileStoreApi: MobileStoreApi = {
+  async get() {
+    return normalizeMobileStoreState(await ipcRenderer.invoke(MOBILE_STORE_CHANNELS.get))
+  },
+  async open() {
+    await ipcRenderer.invoke(MOBILE_STORE_CHANNELS.open)
+  },
+  async dismiss() {
+    await ipcRenderer.invoke(MOBILE_STORE_CHANNELS.dismiss)
+  },
+}
+contextBridge.exposeInMainWorld('aiOfficeMobileStore', mobileStoreApi)
 
 // Which editors are on and whether AI is on; the running AI job count and "stop all"
 // (EditorChoiceApi in ../shared/editor-choice)
