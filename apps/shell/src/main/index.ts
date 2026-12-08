@@ -622,6 +622,15 @@ import {
   type HeadlessExporters,
 } from './headless-export'
 import {
+  parseHeadlessRenderPagesArgv,
+  RENDER_PROFILE_PREFIX,
+  renderPagesStderrLine,
+  renderPagesStdoutLine,
+  rhwpOpenForRender,
+  runHeadlessRenderPages,
+  sweepStaleRenderProfiles,
+} from './headless-render-pages'
+import {
   TabManager,
   canonicalPath,
   createTargetedWorkbookNudger,
@@ -825,6 +834,57 @@ const headlessArgv = parseHeadlessExportArgv(process.argv)
 if (headlessArgv.kind !== 'none') {
   setHeadlessMode(true)
   app.dock?.hide()
+}
+
+/**
+ * `--headless-render-pages <in.hwpx> <outdir>`: page SVGs of a Hangul document
+ * by the app's own engine, for external tools (headless-render-pages.ts). No
+ * window, no lock, and a throwaway profile so the run needs nothing but read
+ * access to the install folder and write access to temp. Chromium rewrites the
+ * profile while it shuts down, so each run removes those earlier runs left.
+ */
+const renderPagesArgv = parseHeadlessRenderPagesArgv(process.argv)
+let renderPagesProfile: string | null = null
+if (renderPagesArgv.kind !== 'none') {
+  setHeadlessMode(true)
+  app.dock?.hide()
+  try {
+    renderPagesProfile = mkdtempSync(join(tmpdir(), RENDER_PROFILE_PREFIX))
+    app.setPath('userData', renderPagesProfile)
+  } catch {
+    // an unwritable temp still renders: the profile only matters to Chromium
+  }
+  sweepStaleRenderProfiles(tmpdir(), renderPagesProfile)
+}
+
+/** Writes one line and waits for the pipe to take it (app.exit would cut it off), at most 2s. */
+function writeLineAndFlush(stream: NodeJS.WriteStream, line: string): Promise<void> {
+  return new Promise<void>((resolve) => {
+    const bail = setTimeout(resolve, 2000)
+    stream.write(line, () => {
+      clearTimeout(bail)
+      resolve()
+    })
+  })
+}
+
+/** The whole `--headless-render-pages` run: one stdout line `pages N` or one stderr line, then exit. */
+async function runHeadlessRenderPagesEntry(
+  parsed: Exclude<typeof renderPagesArgv, { kind: 'none' }>,
+): Promise<void> {
+  if (parsed.kind === 'error') {
+    await writeLineAndFlush(process.stderr, renderPagesStderrLine(parsed.message))
+    app.exit(HEADLESS_EXIT.badArgs)
+    return
+  }
+  const outcome = await runHeadlessRenderPages(parsed, rhwpOpenForRender())
+  if (outcome.ok) {
+    await writeLineAndFlush(process.stdout, renderPagesStdoutLine(outcome.pages))
+    app.exit(0)
+  } else {
+    await writeLineAndFlush(process.stderr, renderPagesStderrLine(outcome.message))
+    app.exit(outcome.code)
+  }
 }
 
 /**
@@ -11172,6 +11232,10 @@ async function runHeadlessExportEntry(
 }
 
 app.whenReady().then(async () => {
+  if (renderPagesArgv.kind !== 'none') {
+    await runHeadlessRenderPagesEntry(renderPagesArgv)
+    return
+  }
   // safeStorage works only once the app is ready: keys read before this read as empty
   const secretCodec = safeStorageCodec(safeStorage, process.platform, () =>
     sealingKeyOnDisk(join(app.getPath('userData'), 'Local State')),
@@ -11925,7 +11989,7 @@ app.whenReady().then(async () => {
 app.on('window-all-closed', () => {
   // A headless export destroys its hidden window between documents; only
   // runHeadlessExportEntry decides when that run is over.
-  if (headlessArgv.kind !== 'none') return
+  if (headlessArgv.kind !== 'none' || renderPagesArgv.kind !== 'none') return
   if (shouldKeepQuickLookInTray()) return
   if (process.platform !== 'darwin') app.quit()
 })

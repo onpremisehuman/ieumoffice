@@ -85,6 +85,7 @@ it.each([
       sealingKeyOnDisk: () => false,
       setAiSecretCodec: () => {},
       revealSecretsRun: false,
+      renderPagesArgv: { kind: 'none' },
       APP_SETTINGS_PATH: () => settings,
       readAppSettings,
       isLang,
