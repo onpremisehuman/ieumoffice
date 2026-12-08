@@ -8391,6 +8391,18 @@ export default function App() {
     )
 
   /** Insert the dropped pictures, one page each, after a page (original index); -1 = front */
+  /** A page drop still reading, asking or writing: another drop would race its read-then-write */
+  const pageDropBusyRef = useRef(false)
+  const runPageDrop = async (work: () => Promise<void>): Promise<void> => {
+    if (pageDropBusyRef.current) return
+    pageDropBusyRef.current = true
+    try {
+      await work()
+    } finally {
+      pageDropBusyRef.current = false
+    }
+  }
+
   const insertImagePages = async (afterOrigIdx: number, files: File[]): Promise<void> => {
     const insert = window.pdfApi.insertImagePages
     if (!filePath || !insert) return
@@ -8457,6 +8469,8 @@ export default function App() {
   /** Ask for a dropped PDF's password; null = the person cancelled */
   const askDropPassword = (name: string, wrong: boolean): Promise<string | null> =>
     new Promise((resolve) => {
+      // a prompt left open must not wait forever behind a new one
+      dropPwResolveRef.current?.(null)
       dropPwResolveRef.current = resolve
       setDropPw({ name, value: '', wrong })
     })
@@ -12464,9 +12478,11 @@ export default function App() {
                   const files = droppedFiles(e.dataTransfer)
                   // a drop holding a PDF takes the PDF path, even on a read-only document:
                   // it says why nothing went in instead of opening the file
-                  const withPdf =
-                    pdfDropAllowed(e) && sortDroppedFiles(files).some((f) => f.kind === 'pdf')
-                  if (dragFrom !== null || (!withPdf && !imageDropAllowed(e))) {
+                  const kinds = sortDroppedFiles(files).map((f) => f.kind)
+                  const withPdf = pdfDropAllowed(e) && kinds.includes('pdf')
+                  // nothing here becomes a page (a document with no type): the bridge opens it
+                  const withPicture = imageDropAllowed(e) && kinds.includes('image')
+                  if (dragFrom !== null || (!withPdf && !withPicture)) {
                     setImageDropSlot(null)
                     return
                   }
@@ -12475,9 +12491,9 @@ export default function App() {
                   const slot = thumbSlotAt(e.currentTarget, e.clientY)
                   setImageDropSlot(null)
                   const anchor = slot > 0 ? (visList[slot - 1] ?? -1) : -1
-                  void (withPdf
-                    ? insertDroppedFiles(anchor, files)
-                    : insertImagePages(anchor, files))
+                  void runPageDrop(() =>
+                    withPdf ? insertDroppedFiles(anchor, files) : insertImagePages(anchor, files),
+                  )
                 }}
                 onDragEnd={thumbDragScroll.stop}
                 onContextMenu={(e) => {
@@ -12727,15 +12743,17 @@ export default function App() {
                 if (!imageDropAllowed(e)) return
                 const at = pageDropAt(e)
                 if (!at) return
+                const files = droppedFiles(e.dataTransfer)
+                // no picture after all (a document with no type): the bridge opens it
+                if (!files.some(isPictureFile)) return
                 // claimed here, so the open-dropped-files bridge stays out of it
                 e.preventDefault()
                 const v = visList.indexOf(at.origIdx)
                 const anchor = at.after ? at.origIdx : v > 0 ? (visList[v - 1] ?? -1) : -1
-                const files = droppedFiles(e.dataTransfer)
                 // documents dropped along with the pictures open in tabs, as they would alone
                 const docs = files.filter((f) => !isPictureFile(f))
                 if (docs.length > 0) window.pdfApi.openDroppedDocuments?.(docs)
-                void insertImagePages(anchor, files)
+                void runPageDrop(() => insertImagePages(anchor, files))
               }}
               onScroll={() => {
                 handleScroll()
