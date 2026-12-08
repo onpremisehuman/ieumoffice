@@ -225,3 +225,6 @@
 | [0229](0229-mobile-pdf-annotate-ux.md)                        | 모바일 PDF 주석은 끌면 바로 칠하고(펜 4칸), 도구 설정은 아래 막대와 작은 창에서, 도구가 문서를 움직이지 않게 한다 | 2026-12-07 |
 | [0230](0230-mobile-store-update-notice.md)                    | 모바일 새 버전 알림은 설치한 스토어(Google Play 앱 내 업데이트, App Store 공개 조회)에 묻고 홈에서 한 번 알린다   | 2026-12-08 |
 | [0231](0231-pc-mobile-app-store-notice.md)                    | PC 앱의 모바일 앱 안내는 앱 안에 넣어 보낸 홈 카드·설정 정보 줄로, App Store가 파는 곳(한국)에서만 보인다         | 2026-12-08 |
+| [0232](0232-bundled-shared-python.md)                         | 설치본에 공용 Python 하나를 싣고, 에이전트 창에서는 그것을 먼저 쓴다(0131의 Python 규칙을 바꿈)                   | 2026-12-08 |
+| [0233](0233-hangeul-gosu-builtin-and-hwp-skill-tidy.md)       | 한글 고수를 기본 스킬로 싣고, 겹치는 한글 스킬은 내장 Python이 없을 때의 대체용으로 물린다                        | 2026-12-08 |
+| [0234](0234-basic-window-gosu-build-and-page-render.md)       | 일반 AI 창에서 앱이 한글 고수로 새 문서를 만들고(고정 명령), 쪽 그리기는 앱이 Node 모드로 맡는다                  | 2026-12-08 |

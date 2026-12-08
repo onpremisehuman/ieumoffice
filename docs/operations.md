@@ -83,6 +83,8 @@ cd apps/shell && npx vitest run tests/<파일>.test.ts   # 파일 하나만
 | `GENOFFICE_PRINT_LAYOUT_RUST`                                   | `0` 또는 `off`면 고급 인쇄 배치의 Rust WASM을 끄고 기존 JS(`pdf-lib`·`node:zlib`) 경로로 내린다                    | `packages/print-layout`                                                                                           |
 | `GENOFFICE_PRINT_LAYOUT_WASM_PATH`                              | `print_layout_bg.wasm` 파일의 경로를 직접 지정한다(시험·개발용)                                                    | `packages/print-layout`                                                                                           |
 | `GENOFFICE_WHITEBOARD_WASM_PATH`                                | `whiteboard_engine_bg.wasm` 파일의 경로를 직접 지정한다(시험·개발용)                                               | `packages/whiteboard-engine`                                                                                      |
+| `IEUM_BUNDLED_PYTHON_OFF`                                       | `1`이면 내장 Python을 "쓸 수 없음"으로 본다(결정 0232). 한글 고수가 빠지고 대체 스킬이 돌아온다. 시험용            | 앱                                                                                                                |
+| `IEUM_ALLOW_NO_PYTHON`                                          | `1`이면 Windows 설치본을 내장 Python 없이 만든다. 없으면 Python 준비가 실패할 때 패키징이 멈춘다                   | 빌드(`dist:win`)                                                                                                  |
 | `HTTPS_PROXY` / `HTTP_PROXY` / `ALL_PROXY`                      | 프록시                                                                                                             | 앱이 직접 보내는 요청, 명령어. 구독 프로그램에는 이 변수가 그대로 전달된다(프로그램이 따르는지는 확인하지 않았다) |
 
 이름에 `GENOFFICE_`가 남아 있는 것은 일부러다. 내부 이름은 원본과 같게 둔다.
@@ -139,6 +141,7 @@ npm run dist:win -- -- --publish never
 - `--publish never`를 빼면 빌드 도구가 GitHub에 올리려 한다.
 - 스캔 문서 글자 인식 도우미(`win-ocr.exe`)가 이 과정에서 컴파일된다. Windows SDK가 없으면 여기서 멈춘다.
 - 설치 파일에는 서명이 없다. 설치할 때 Windows가 "알 수 없는 게시자" 경고를 띄운다.
+- 패키징이 내장 Python을 준비한다(아래 "내장 Python"). 대상마다 처음 한 번은 인터넷이 있어야 한다. 준비가 실패하면 Windows 패키징은 멈춘다.
 
 ## 성장 기록
 
@@ -190,6 +193,23 @@ GitHub Actions에서 만든다.
 - 비밀 값을 쓰지 않는다. **release_tag**를 적고 `main`에서 실행하면, 빌드가 통과한 뒤 그 태그의 이미 공개된 릴리스에 AppImage, deb, rpm, `latest-linux.yml`을 붙인다(빌드한 버전과 태그가 같을 때만). 비워 두면 결과물만 남는다. 순서는 `docs/releasing.ko.md`의 "Linux 설치 파일"이다.
 - Linux(x64)에서 직접 만들 때(`rpm` 패키지가 설치되어 있어야 한다): `npm ci`, `npm run build:all`, `npm run dist:linux -w @genoffice/shell -- --publish never`.
 
+## 내장 Python (결정 0232)
+
+설치본에 싣는 Python과 꾸러미는 `apps/shell/build/bundled-python.lock.json` 하나가 정한다. 런타임 묶음(python-build-standalone)의 주소와 SHA-256, 꾸러미마다 판과 해시, 자체 점검에서 import할 모듈(`selfCheck`)이 들어 있다. 기대는 꾸러미까지 모두 적는다. pip는 `--no-deps --require-hashes --only-binary`로 돈다.
+
+- **준비.** 패키징(`electron-builder`의 `beforePack`)이 대상마다 `node tools/prepare-bundled-python.mjs --platform <운영체제> --arch <CPU>`를 돌린다. 결과는 `apps/shell/python-runtime/<운영체제>-<CPU>`(git에 넣지 않음)이고, 설치본의 `resources/python`으로 복사된다. 손으로 미리 돌려 둘 수도 있다.
+- **처음 한 번은 인터넷이 필요하다.** 런타임 묶음과 꾸러미를 받는다. 받은 것은 `apps/shell/python-runtime/.cache`에 두고, 같은 고정 파일로 다시 돌리면 아무것도 받지 않는다. 다른 운영체제·CPU 판을 만들 때는 이 PC용 런타임을 먼저 받아 pip를 돌린다.
+- **실패하면.** Windows는 패키징이 멈춘다(`IEUM_ALLOW_NO_PYTHON=1`이면 Python 없이 만든다). macOS·Linux는 경고를 내고 Python 없이 만든다. 그 판은 대체 스킬로 돈다. 빌드 기록에서 `WARNING: the bundled Python runtime`을 찾아본다.
+- **macOS 서명.** 서명 뒤 검사가 Python의 모든 Mach-O 파일을 `codesign --verify --strict`로 본다. 배포판(`GENOFFICE_MAC_SIGN=1`)은 Developer ID와 강화 런타임까지 본다. Mac 빌드 워크플로는 Python의 CPU 종류도 확인한다.
+- **판 올리기.**
+  1. `bundled-python.lock.json`의 `python`·`release`와 런타임 주소·SHA-256, 꾸러미의 `version`을 고친다. 꾸러미를 더하면 그것이 기대는 꾸러미도 함께 적는다.
+  2. `node tools/prepare-bundled-python.mjs --lock`으로 꾸러미 해시를 PyPI에서 다시 받는다.
+  3. `node tools/prepare-bundled-python.mjs`로 이 PC용을 만들어 자체 점검이 통과하는지 본다.
+  4. `selfCheck`를 바꿨으면 `apps/shell/src/main/bundled-python/bundled-python.ts`의 `SELF_CHECK_MODULES`도 같게 고친다(시험이 둘을 맞춰 본다).
+  5. `NOTICE`의 "Bundled Python runtime"에 판과 라이선스를 고친다.
+  6. 설치본 크기 변화를 기록한다(지금 Windows 압축 약 34MB).
+- pypdfium2는 macOS 13 이상용 휠만 있어 macOS 판은 `macosx_13_0`을 기준으로 받는다. macOS 12에서는 그 꾸러미가 뜨지 않을 수 있다(`docs/tracking/status.md`).
+
 ## 새 버전 내기
 
 순서:
@@ -223,6 +243,19 @@ npm run typecheck
 - `packages/pptx-engine`·`packages/pptx-ops`에도 원본과 다른 동작이 있다(결정 0094: 강조 색·문자 간격 쓰기, 도형 숨기기·이름). 두 패키지의 `AGENTS.md` "원본과 다른 점"의 시험으로 같은 확인을 한다.
 - HTML·슬라이드 편집기의 옛 질문 도구 `ask_clarification`과 그 카드(`ClarifyCard`, 슬라이드 `question-card-adapter.ts`)는 이 프로젝트에서 없앴다(결정 0164). 원본에는 남아 있으니, 원본의 AI 쪽 변경이 그 도구를 다시 들고 오면 받지 않는다. 질문은 공용 `ask_questions`(A2UI v1.0 카드) 하나로 한다.
 - `packages/xlsx-gateway`에도 원본과 다른 동작이 있다(결정 0112: 한셀 `styles.xml`의 호환 블록 보존). 같은 방식으로 그 패키지 `AGENTS.md` "원본과 다른 점"의 시험을 돌린다.
+
+## 한글 고수 사본 다시 맞추기 (결정 0233)
+
+기본 스킬 `hangeul-gosu`(`apps/shell/resources/builtin-skills/hangeul-gosu`)는 원 저장소(`yoorrard/hangeul-gosu`) 커밋 `c048840`에 이음오피스의 변경을 얹은 사본이다. 변경은 원 저장소에 주제별 PR 다섯으로 냈고, 다섯을 모두 합친 작업 가지가 `ieum/combined`다.
+
+1. 원 저장소가 PR을 받으면 그 커밋을, 아니면 `ieum/combined`를 새 바탕에 다시 얹은 커밋을 고른다.
+2. 그 커밋의 저장소 파일을 줄바꿈 변환 없이 사본 폴더에 덮어쓴다. 다음은 빼고 둔다: `docs/images`, `tools/rhwp_www`, `install.*`, `tools/setup_renderer.sh`, `requirements.txt`, `.claude-plugin/`, `gemini-extension.json`, `.github/`, `.gitignore`, `samples/images`(다른 회사 AI 그림 서비스의 약관을 따르는 그림).
+3. 이음오피스 쪽 파일을 지킨다. `SKILL.md` 앞머리의 `metadata.ieum-editors: hwp`와 그 바로 뒤의 "이음오피스에서" 절, `ieumoffice-basic.md`다. 원 저장소가 받지 않은 변경이 있으면 그것도 남긴다.
+4. 꾸러미가 바뀌었으면(`requirements.txt`) 위 "내장 Python"의 판 올리기를 한다.
+5. `builtin-skills.json`의 `commit`과 `NOTICE`의 바탕 커밋·고친 내용을 고친다. 원 저장소가 모든 변경을 받아 이음오피스 쪽 파일만 다르면 `NOTICE`의 고친 내용을 그만큼 줄인다.
+6. `apps/shell/tests/user-skills-gosu-builtin.test.ts`, `apps/shell/tests/gosu-build.test.ts`, `e2e/hwp-build-document.spec.ts`를 돌린다.
+
+`.prettierignore`가 이 폴더의 서식 변경을 막는다.
 
 ## 한글 엔진(rhwp) 다시 빌드하기
 
