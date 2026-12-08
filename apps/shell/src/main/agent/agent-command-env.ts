@@ -2,7 +2,9 @@
  * What an agent session's program gets on top of its sanitised environment so
  * the commands it runs can use the app's own tools: the bundled Python first
  * on PATH (with its byte-code switch) and the app's window-less page render
- * (`GOSU_RENDER_CMD`, see headless-render-pages.ts). Nothing at all is added
+ * (`GOSU_RENDER_CMD`: the object form `{"cmd": [...], "env": {...}}` of
+ * nodeRenderPagesCommand in headless-render-pages.ts, the app binary run as
+ * Node on Resources/render-pages, which starts inside Codex's sandbox). Nothing at all is added
  * when the bundled Python did not pass its self-check. No Electron import, so
  * the decision is testable.
  */
@@ -25,8 +27,9 @@ export interface AppInstallHost {
 /**
  * The folders the render command has to read and run from: a packaged app's
  * install folder (on macOS the bundle's `Contents`, which holds the binary,
- * its frameworks and resources), or in a dev run the electron binary's folder
- * and the app folder it was started with.
+ * its frameworks and resources: Resources/render-pages and Resources/wasm are
+ * inside), or in a dev run the electron binary's folder and the app folder it
+ * was started with (out/render-pages holds the script and a wasm copy).
  */
 export function appInstallDirs(host: AppInstallHost): string[] {
   const binaryHome =

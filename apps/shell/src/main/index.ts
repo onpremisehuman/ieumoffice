@@ -190,6 +190,7 @@ import {
   attachableMaxBytes,
   diagramPictureExtOfName,
   parseFileToText,
+  rhwpWasmPath,
   stopParseSidecar,
 } from '@genoffice/file-parse'
 import { createDocList } from './doc-picker/doc-list'
@@ -622,7 +623,7 @@ import {
   type HeadlessExporters,
 } from './headless-export'
 import {
-  headlessRenderPagesCommand,
+  nodeRenderPagesCommand,
   parseHeadlessRenderPagesArgv,
   RENDER_PROFILE_PREFIX,
   renderPagesStderrLine,
@@ -880,7 +881,7 @@ async function runHeadlessRenderPagesEntry(
     app.exit(HEADLESS_EXIT.badArgs)
     return
   }
-  const outcome = await runHeadlessRenderPages(parsed, rhwpOpenForRender())
+  const outcome = await runHeadlessRenderPages(parsed, rhwpOpenForRender(rhwpWasmPath))
   if (outcome.ok) {
     await writeLineAndFlush(process.stdout, renderPagesStdoutLine(outcome.pages))
     app.exit(0)
@@ -11800,18 +11801,20 @@ app.whenReady().then(async () => {
     openDocuments: () => [...(tabManager?.openFilePaths() ?? []), ...detachedFilePaths()],
     projectRoots: () => readProjectsSettings(APP_SETTINGS_PATH()).list.map(({ path }) => path),
     userData: app.getPath('userData'),
-    // the bundled Python first on the commands' PATH and the page render command, once the
-    // Python's self-check passed; nothing added otherwise
+    // the bundled Python first on the commands' PATH and the page render command (the app
+    // binary as Node on Resources/render-pages, which starts inside Codex's sandbox), once
+    // the Python's self-check passed; nothing added otherwise
     commandEnv: async () => {
       const host = {
         isPackaged: app.isPackaged,
         execPath: process.execPath,
         appPath: app.getAppPath(),
+        resourcesPath: process.resourcesPath,
         platform: process.platform,
       }
       return agentCommandEnvOf(
         await bundledPythonStatus(),
-        headlessRenderPagesCommand(host).json,
+        nodeRenderPagesCommand(host).json,
         appInstallDirs(host),
       )
     },

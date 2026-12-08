@@ -1,10 +1,11 @@
 import { describe, expect, it } from 'vitest'
-import { dirname, join, resolve } from 'node:path'
+import { dirname, isAbsolute, join, relative, resolve } from 'node:path'
 import {
   RENDER_COMMAND_ENV,
   agentCommandEnvOf,
   appInstallDirs,
 } from '../../src/main/agent/agent-command-env'
+import { nodeRenderPagesCommand } from '../../src/main/headless-render-pages'
 
 const AVAILABLE = {
   available: true,
@@ -56,5 +57,47 @@ describe('the app runtime for agent sessions', () => {
         platform: 'linux',
       }),
     ).toEqual([dirname('/repo/node_modules/electron/dist/electron'), '/repo/apps/shell'])
+  })
+
+  it('carries the Node-mode render command, whose script and wasm the sandbox can read', () => {
+    const layouts = [
+      {
+        isPackaged: true,
+        execPath: String.raw`C:\Program Files\IeumOffice\IeumOffice.exe`,
+        appPath: String.raw`C:\Program Files\IeumOffice\resources\app.asar`,
+        resourcesPath: String.raw`C:\Program Files\IeumOffice\resources`,
+        platform: 'win32' as const,
+      },
+      {
+        isPackaged: true,
+        execPath: '/Applications/IeumOffice.app/Contents/MacOS/IeumOffice',
+        appPath: '/Applications/IeumOffice.app/Contents/Resources/app.asar',
+        resourcesPath: '/Applications/IeumOffice.app/Contents/Resources',
+        platform: 'darwin' as const,
+      },
+      {
+        isPackaged: false,
+        execPath: '/repo/node_modules/electron/dist/electron',
+        appPath: '/repo/apps/shell',
+        resourcesPath: '/repo/node_modules/electron/dist/resources',
+        platform: 'linux' as const,
+      },
+    ]
+    for (const host of layouts) {
+      const { spec, json } = nodeRenderPagesCommand(host)
+      const env = agentCommandEnvOf(AVAILABLE, json, appInstallDirs(host))
+      expect(JSON.parse(env?.vars[RENDER_COMMAND_ENV] ?? '')).toEqual(spec)
+      const script = resolve(spec.cmd.at(-1) ?? '')
+      const wasm = host.isPackaged
+        ? resolve(host.resourcesPath, 'wasm', 'rhwp_bg.wasm')
+        : resolve(dirname(script), 'rhwp_bg.wasm')
+      for (const file of [resolve(host.execPath), script, wasm]) {
+        const inside = (dir: string) => {
+          const rel = relative(resolve(dir), file)
+          return rel !== '' && !rel.startsWith('..') && !isAbsolute(rel)
+        }
+        expect(env?.readableDirs.some(inside), file).toBe(true)
+      }
+    }
   })
 })

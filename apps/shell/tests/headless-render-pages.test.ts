@@ -22,7 +22,12 @@ import { HEADLESS_EXIT } from '@genoffice/electron-utils'
 import {
   HEADLESS_RENDER_PAGES_FLAG,
   headlessRenderPagesCommand,
+  nodeRenderPagesCommand,
   parseHeadlessRenderPagesArgv,
+  parseRenderPagesOperands,
+  renderPagesScriptPath,
+  renderScriptWasmPath,
+  runRenderPagesScript,
   renderPagesStderrLine,
   renderPagesStdoutLine,
   renderedPageName,
@@ -228,6 +233,115 @@ describe('headlessRenderPagesCommand', () => {
       '--headless-render-pages',
     ])
     expect(JSON.parse(cmd.json)).toEqual(cmd.argv)
+  })
+})
+
+describe('nodeRenderPagesCommand (GOSU_RENDER_CMD for agent sessions)', () => {
+  const NODE_FLAGS = ['--preserve-symlinks-main', '--preserve-symlinks']
+
+  it('runs the packaged binary as Node on Resources/render-pages', () => {
+    const host = {
+      isPackaged: true,
+      execPath: 'C:\\Program Files\\IeumOffice\\IeumOffice.exe',
+      appPath: 'C:\\Program Files\\IeumOffice\\resources\\app.asar',
+      resourcesPath: 'C:\\Program Files\\IeumOffice\\resources',
+    }
+    const script = join(host.resourcesPath, 'render-pages', 'render-pages.cjs')
+    expect(renderPagesScriptPath(host)).toBe(script)
+    const { spec, json } = nodeRenderPagesCommand(host)
+    expect(spec).toEqual({
+      cmd: [host.execPath, ...NODE_FLAGS, script],
+      env: { ELECTRON_RUN_AS_NODE: '1' },
+    })
+    expect(JSON.parse(json)).toEqual(spec)
+    expect(Object.keys(JSON.parse(json))).toEqual(['cmd', 'env'])
+  })
+
+  it('uses the build output under the app folder in a dev run', () => {
+    const host = {
+      isPackaged: false,
+      execPath: 'E:\\repo\\node_modules\\electron\\dist\\electron.exe',
+      appPath: 'E:\\repo\\apps\\shell',
+      resourcesPath: 'E:\\repo\\node_modules\\electron\\dist\\resources',
+    }
+    const script = join(host.appPath, 'out', 'render-pages', 'render-pages.cjs')
+    expect(nodeRenderPagesCommand(host).spec).toEqual({
+      cmd: [host.execPath, ...NODE_FLAGS, script],
+      env: { ELECTRON_RUN_AS_NODE: '1' },
+    })
+  })
+
+  it('finds the wasm from the env, beside the script, then in Resources/wasm', () => {
+    const packaged = join('/app', 'resources', 'render-pages')
+    expect(renderScriptWasmPath(packaged, {}, () => false)).toBe(
+      join('/app', 'resources', 'wasm', 'rhwp_bg.wasm'),
+    )
+    const dev = join('/repo', 'apps', 'shell', 'out', 'render-pages')
+    expect(renderScriptWasmPath(dev, {}, (p) => p === join(dev, 'rhwp_bg.wasm'))).toBe(
+      join(dev, 'rhwp_bg.wasm'),
+    )
+    expect(renderScriptWasmPath(dev, { GENOFFICE_RHWP_WASM: '/x/r.wasm' }, () => true)).toBe(
+      '/x/r.wasm',
+    )
+  })
+})
+
+describe('runRenderPagesScript (the Node-mode entry)', () => {
+  const lines = () => {
+    const out: string[] = []
+    const err: string[] = []
+    return {
+      out,
+      err,
+      write: { stdout: (l: string) => out.push(l), stderr: (l: string) => err.push(l) },
+    }
+  }
+
+  it('takes exactly two operands, like the app flag', () => {
+    expect(parseRenderPagesOperands(['a.hwpx', 'out'])).toEqual({
+      kind: 'run',
+      input: 'a.hwpx',
+      outDir: 'out',
+    })
+    expect(parseRenderPagesOperands(['a.hwpx']).kind).toBe('error')
+    expect(parseRenderPagesOperands(['a.hwpx', '--x']).kind).toBe('error')
+  })
+
+  it('prints one stdout line and returns 0 on success', async () => {
+    const { fs, store } = memoryFs({ 'in/a.hwpx': 'x', 'out/r07.svg': 'old' }, ['in', 'out'])
+    const io = lines()
+    const code = await runRenderPagesScript(
+      ['in/a.hwpx', 'out'],
+      async () => fakeDoc(2),
+      io.write,
+      fs,
+    )
+    expect(code).toBe(0)
+    expect(io.out).toEqual(['pages 2\n'])
+    expect(io.err).toEqual([])
+    expect([...store.keys()].filter((k) => k.endsWith('.svg')).sort()).toEqual([
+      resolve('out/r00.svg'),
+      resolve('out/r01.svg'),
+    ])
+  })
+
+  it('prints one stderr line and returns the headless codes on failure', async () => {
+    const run = async (operands: string[], open = async () => fakeDoc(1)) => {
+      const { fs } = memoryFs({ 'in/a.hwpx': 'x' }, ['in'])
+      const io = lines()
+      const code = await runRenderPagesScript(operands, open, io.write, fs)
+      expect(io.out).toEqual([])
+      expect(io.err).toHaveLength(1)
+      expect(io.err[0]).toMatch(/^--headless-render-pages: .+\n$/)
+      return code
+    }
+    expect(await run(['in/a.hwpx'])).toBe(HEADLESS_EXIT.badArgs)
+    expect(await run(['in/missing.hwpx', 'out'])).toBe(HEADLESS_EXIT.inputError)
+    expect(
+      await run(['in/a.hwpx', 'out'], async () => {
+        throw 'broken'
+      }),
+    ).toBe(HEADLESS_EXIT.conversionFailure)
   })
 })
 

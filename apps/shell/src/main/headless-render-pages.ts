@@ -15,6 +15,18 @@
  * The renderer is the vendored rhwp core the HWP editor and file reading use;
  * nothing here changes the engine. This file has no Electron import so the
  * whole run is testable; index.ts supplies the engine and does the exit.
+ *
+ * The same run also ships as a plain Node script (render-pages-node.ts, built
+ * to render-pages.cjs) that the app binary runs with ELECTRON_RUN_AS_NODE=1:
+ *
+ *   ELECTRON_RUN_AS_NODE=1 <app binary> --preserve-symlinks-main
+ *     --preserve-symlinks <render-pages.cjs> <in.hwpx> <outdir>
+ *
+ * with the same output contract. Electron in app mode cannot start inside
+ * Codex's Windows sandbox (the agent window), Node mode can; the two symlink
+ * flags stop Node from resolving the script's real path, which would lstat the
+ * drive root the sandbox denies. That script bundles this file, so nothing
+ * imported here may import Electron or a package barrel that does.
  */
 import {
   existsSync,
@@ -26,10 +38,9 @@ import {
   unlinkSync,
   writeFileSync,
 } from 'node:fs'
-import { join, resolve } from 'node:path'
+import { dirname, join, resolve } from 'node:path'
 
-import { HEADLESS_EXIT } from '@genoffice/electron-utils'
-import { rhwpWasmPath } from '@genoffice/file-parse'
+import { HEADLESS_EXIT } from '@genoffice/electron-utils/headless-export'
 
 export const HEADLESS_RENDER_PAGES_FLAG = '--headless-render-pages'
 
@@ -47,7 +58,13 @@ export type RenderPagesArgv =
 export function parseHeadlessRenderPagesArgv(argv: readonly string[]): RenderPagesArgv {
   const at = argv.indexOf(HEADLESS_RENDER_PAGES_FLAG)
   if (at < 0) return { kind: 'none' }
-  const rest = argv.slice(at + 1)
+  return parseRenderPagesOperands(argv.slice(at + 1))
+}
+
+/** The two operands `<in.hwpx> <outdir>`, shared by the app flag and the Node script. */
+export function parseRenderPagesOperands(
+  rest: readonly string[],
+): Exclude<RenderPagesArgv, { kind: 'none' }> {
   const usage = `usage: ${HEADLESS_RENDER_PAGES_FLAG} <input.hwpx> <outdir>`
   if (rest.length !== 2) {
     return { kind: 'error', message: `expected 2 arguments, got ${rest.length}; ${usage}` }
@@ -77,10 +94,10 @@ export interface RenderablePages {
 export type OpenForRender = (bytes: Uint8Array) => Promise<RenderablePages>
 
 /**
- * The real opener: the vendored rhwp core with its wasm found the way file
- * reading finds it (node_modules in dev, Resources/wasm when packaged).
+ * The real opener: the vendored rhwp core with its wasm at `wasmPath()` (the app
+ * passes file reading's `rhwpWasmPath`, the Node script `renderScriptWasmPath`).
  */
-export function rhwpOpenForRender(wasmPath: () => string = rhwpWasmPath): OpenForRender {
+export function rhwpOpenForRender(wasmPath: () => string): OpenForRender {
   let ready: Promise<typeof import('@rhwp/core')> | null = null
   return async (bytes) => {
     ready ??= (async () => {
@@ -240,6 +257,100 @@ export function headlessRenderPagesCommand(host: RenderCommandHost): {
     ? [host.execPath, HEADLESS_RENDER_PAGES_FLAG]
     : [host.execPath, host.appPath, HEADLESS_RENDER_PAGES_FLAG]
   return { argv, json: JSON.stringify(argv) }
+}
+
+/** The Node-mode render script's file name, and its folder under Resources when packaged */
+export const RENDER_PAGES_SCRIPT = 'render-pages.cjs'
+export const RENDER_PAGES_SCRIPT_DIR = 'render-pages'
+/** where a dev build writes the script, relative to the app folder (electron.vite.config.ts) */
+export const RENDER_PAGES_SCRIPT_DEV_DIR = join('out', RENDER_PAGES_SCRIPT_DIR)
+/** the engine's wasm file name: copied beside the script in a dev build, Resources/wasm when packaged */
+export const RENDER_WASM_FILE = 'rhwp_bg.wasm'
+
+export interface NodeRenderCommandHost extends RenderCommandHost {
+  /** process.resourcesPath */
+  resourcesPath: string
+}
+
+/** Where the Node-mode render script lives: Resources/render-pages when packaged, the build output in dev. */
+export function renderPagesScriptPath(host: NodeRenderCommandHost): string {
+  return host.isPackaged
+    ? join(host.resourcesPath, RENDER_PAGES_SCRIPT_DIR, RENDER_PAGES_SCRIPT)
+    : join(host.appPath, RENDER_PAGES_SCRIPT_DEV_DIR, RENDER_PAGES_SCRIPT)
+}
+
+/** The object form of GOSU_RENDER_CMD: argv prefix plus the variables to add to the environment. */
+export interface RenderCommandSpec {
+  cmd: string[]
+  env: Record<string, string>
+}
+
+/**
+ * The command GOSU_RENDER_CMD holds for agent sessions: the app binary run as
+ * Node on the render script, so it starts inside Codex's sandbox where the app
+ * mode cannot. The caller appends `<in.hwpx> <outdir>`, adds `env` to its own
+ * environment and runs it without a shell.
+ */
+export function nodeRenderPagesCommand(host: NodeRenderCommandHost): {
+  spec: RenderCommandSpec
+  json: string
+} {
+  const spec: RenderCommandSpec = {
+    cmd: [
+      host.execPath,
+      '--preserve-symlinks-main',
+      '--preserve-symlinks',
+      renderPagesScriptPath(host),
+    ],
+    env: { ELECTRON_RUN_AS_NODE: '1' },
+  }
+  return { spec, json: JSON.stringify(spec) }
+}
+
+/**
+ * The wasm the Node script loads: GENOFFICE_RHWP_WASM if set (as file reading
+ * honours it), else beside the script (a dev build), else Resources/wasm
+ * (the script sits in Resources/render-pages when packaged).
+ */
+export function renderScriptWasmPath(
+  scriptDir: string,
+  env: NodeJS.ProcessEnv,
+  exists: (path: string) => boolean = existsSync,
+): string {
+  const fromEnv = env.GENOFFICE_RHWP_WASM
+  if (fromEnv) return fromEnv
+  const beside = join(scriptDir, RENDER_WASM_FILE)
+  if (exists(beside)) return beside
+  return join(dirname(scriptDir), 'wasm', RENDER_WASM_FILE)
+}
+
+/**
+ * The whole Node-script run: operands in, one stdout line or one stderr line
+ * out, and the exit code to end with.
+ */
+export async function runRenderPagesScript(
+  operands: readonly string[],
+  open: OpenForRender,
+  write: { stdout(line: string): void; stderr(line: string): void },
+  fs: RenderPagesFs = realFs,
+): Promise<number> {
+  const parsed = parseRenderPagesOperands(operands)
+  if (parsed.kind === 'error') {
+    write.stderr(renderPagesStderrLine(parsed.message))
+    return HEADLESS_EXIT.badArgs
+  }
+  let outcome: RenderPagesOutcome
+  try {
+    outcome = await runHeadlessRenderPages(parsed, open, fs)
+  } catch (err) {
+    outcome = { ok: false, code: HEADLESS_EXIT.conversionFailure, message: engineMessage(err) }
+  }
+  if (outcome.ok) {
+    write.stdout(renderPagesStdoutLine(outcome.pages))
+    return 0
+  }
+  write.stderr(renderPagesStderrLine(outcome.message))
+  return outcome.code
 }
 
 /** Name prefix of the throwaway Chromium profile each run makes in temp. */

@@ -294,6 +294,21 @@ function assertPdfStructureProcessBuilt() {
   }
 }
 
+// The Node-mode page render script (src/render-pages/render-pages-node.ts,
+// with the rhwp core JS bundled in) that agent sessions run as
+// GOSU_RENDER_CMD under ELECTRON_RUN_AS_NODE. It ships outside app.asar in
+// Resources/render-pages and loads Resources/wasm/rhwp_bg.wasm; a build that
+// lost it would leave the agent's page rendering dead while the app works.
+const RENDER_PAGES_SCRIPT_REL = 'out/render-pages/render-pages.cjs'
+
+function assertRenderPagesScriptBuilt() {
+  if (!existsSync(join(__dirname, RENDER_PAGES_SCRIPT_REL))) {
+    throw new Error(
+      `${RENDER_PAGES_SCRIPT_REL} missing (run "npm run build -w @genoffice/shell" first)`,
+    )
+  }
+}
+
 const CLI_BUNDLE_REL = '../../packages/cli/dist/genoffice.cjs'
 const CLI_BUILD_REL = '../../packages/cli/build.mjs'
 const CLI_VERSION_ENV = 'GENOFFICE_APP_VERSION'
@@ -767,7 +782,8 @@ const config = {
   directories: {
     output: process.env.BUILD_DIR || 'release',
   },
-  files: ['out/**'],
+  // the render script ships once, in Resources/render-pages (extraResources)
+  files: ['out/**', '!out/render-pages/**'],
   extraResources: [
     // Apache-2.0 §4(a)/(d): every copy carries the license and the NOTICE of
     // the work; NOTICE refers to LICENSE-UNICODE.txt for the Unicode data
@@ -860,6 +876,12 @@ const config = {
     {
       from: '../../node_modules/@rhwp/core/rhwp_bg.wasm',
       to: 'wasm/rhwp_bg.wasm',
+    },
+    // window-less page render for agent sessions (GOSU_RENDER_CMD): run by the
+    // app binary as Node, reads wasm/rhwp_bg.wasm above (headless-render-pages.ts)
+    {
+      from: RENDER_PAGES_SCRIPT_REL,
+      to: 'render-pages/render-pages.cjs',
     },
     // HWP 5 OLE2/CFB container helper (section tails, tab widths, field kinds,
     // save preview, tracked changes): packages/hwp5-wasm
@@ -1240,6 +1262,7 @@ const config = {
     ensureThirdPartyNotices()
     assertModuleTreesPresent()
     assertPdfStructureProcessBuilt()
+    assertRenderPagesScriptBuilt()
     ensureCliBundleCarriesAppVersion()
     if (context.electronPlatformName === 'darwin') {
       if (includeMacX64) {
