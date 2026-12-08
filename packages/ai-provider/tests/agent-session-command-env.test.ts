@@ -35,7 +35,9 @@ describe('the app additions to a session environment', () => {
       pathPrepend: spawnEnv.pathPrepend,
     })
     expect(env.Path!.startsWith('C:\\py;')).toBe(true)
-    expect(env.Path).toContain('C:\\fake')
+    // the program folder is put on PATH with the host's path rules, so a
+    // Windows path is only split into a folder on a Windows host
+    if (process.platform === 'win32') expect(env.Path).toContain('C:\\fake')
     expect(env.Path).toContain('C:\\Windows')
     expect(env.PATH).toBeUndefined()
     expect(env.OPENAI_API_KEY).toBeUndefined()
