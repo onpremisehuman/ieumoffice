@@ -44,4 +44,9 @@ export const ru = {
   homeSetStorageClearAction: 'Удалить',
   homeSetStorageCleared: 'Освобождено {size}.',
   homeSetFailed: 'Не получилось. Попробуйте ещё раз чуть позже.',
+  homeRecentReceived: 'Полученный файл',
+  homeSetStorageReceived: 'Копии полученных файлов',
+  homeSetStorageClearReceived: 'Удалить копии полученных файлов',
+  homeSetStorageClearReceivedTitle: 'Удалить копии полученных файлов?',
+  homeSetStorageClearReceivedBody: 'Они исчезнут из списка недавних. Оригиналы останутся в приложении, которое их отправило. Открытый сейчас документ сохранится.',
 } as const satisfies Record<keyof typeof zh, string>

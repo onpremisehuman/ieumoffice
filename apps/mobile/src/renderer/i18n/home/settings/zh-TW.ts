@@ -38,4 +38,9 @@ export const zhTW = {
   homeSetStorageClearAction: '清除',
   homeSetStorageCleared: '已釋放 {size}。',
   homeSetFailed: '無法完成。請稍後再試。',
+  homeRecentReceived: '收到的檔案',
+  homeSetStorageReceived: '收到的檔案副本',
+  homeSetStorageClearReceived: '清除收到的檔案副本',
+  homeSetStorageClearReceivedTitle: '要清除收到的檔案副本嗎？',
+  homeSetStorageClearReceivedBody: '這些檔案會從最近清單中移除。傳送它們的應用程式中的原始檔不受影響。目前開啟的文件會保留。',
 } as const satisfies Record<keyof typeof zh, string>

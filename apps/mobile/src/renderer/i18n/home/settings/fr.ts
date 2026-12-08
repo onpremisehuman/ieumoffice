@@ -44,4 +44,9 @@ export const fr = {
   homeSetStorageClearAction: 'Effacer',
   homeSetStorageCleared: '{size} libérés.',
   homeSetFailed: "L'opération a échoué. Réessayez dans un instant.",
+  homeRecentReceived: 'Fichier reçu',
+  homeSetStorageReceived: 'Copies des fichiers reçus',
+  homeSetStorageClearReceived: 'Effacer les copies des fichiers reçus',
+  homeSetStorageClearReceivedTitle: 'Effacer les copies des fichiers reçus ?',
+  homeSetStorageClearReceivedBody: 'Elles quittent la liste des récents. Les originaux restent dans l’app qui les a envoyés. Le document ouvert est conservé.',
 } as const satisfies Record<keyof typeof zh, string>

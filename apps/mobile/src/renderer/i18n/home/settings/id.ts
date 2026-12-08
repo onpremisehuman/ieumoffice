@@ -44,4 +44,9 @@ export const id = {
   homeSetStorageClearAction: 'Hapus',
   homeSetStorageCleared: '{size} dikosongkan.',
   homeSetFailed: 'Tidak berhasil. Coba lagi sebentar lagi.',
+  homeRecentReceived: 'File diterima',
+  homeSetStorageReceived: 'Salinan file diterima',
+  homeSetStorageClearReceived: 'Hapus salinan file diterima',
+  homeSetStorageClearReceivedTitle: 'Hapus salinan file diterima?',
+  homeSetStorageClearReceivedBody: 'File akan hilang dari daftar terbaru. File asli di aplikasi pengirim tetap ada. Dokumen yang sedang terbuka tetap disimpan.',
 } as const satisfies Record<keyof typeof zh, string>

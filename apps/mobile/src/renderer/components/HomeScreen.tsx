@@ -172,13 +172,15 @@ export function HomeScreen({
     () =>
       shownRecent.map((entry) => {
         const favorite = favoriteByDocKey.get(entry.docKey)
+        const received = data.receivedIds.has(entry.id)
         return recentFileItem(entry, {
           favorite: favorite !== undefined,
           groupId: favorite?.groupId ?? null,
-          location: data.recentLocation.get(entry.id),
+          location: received ? t('homeRecentReceived') : data.recentLocation.get(entry.id),
+          received,
         })
       }),
-    [shownRecent, favoriteByDocKey, data.recentLocation],
+    [shownRecent, favoriteByDocKey, data.recentLocation, data.receivedIds, t],
   )
   const shownFavorites = useMemo(
     () =>

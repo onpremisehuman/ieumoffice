@@ -44,4 +44,9 @@ export const nl = {
   homeSetStorageClearAction: 'Wissen',
   homeSetStorageCleared: '{size} vrijgemaakt.',
   homeSetFailed: 'Dat is niet gelukt. Probeer het zo opnieuw.',
+  homeRecentReceived: 'Ontvangen bestand',
+  homeSetStorageReceived: 'Kopieën van ontvangen bestanden',
+  homeSetStorageClearReceived: 'Kopieën van ontvangen bestanden wissen',
+  homeSetStorageClearReceivedTitle: 'Kopieën van ontvangen bestanden wissen?',
+  homeSetStorageClearReceivedBody: 'Ze verdwijnen uit de lijst met recente bestanden. De originelen blijven in de app die ze stuurde. Het geopende document blijft bewaard.',
 } as const satisfies Record<keyof typeof zh, string>

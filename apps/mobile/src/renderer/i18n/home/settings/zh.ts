@@ -37,4 +37,9 @@ export const zh = {
   homeSetStorageClearAction: '清除',
   homeSetStorageCleared: '已释放 {size}。',
   homeSetFailed: '操作未完成。请稍后再试。',
+  homeRecentReceived: '收到的文件',
+  homeSetStorageReceived: '收到的文件副本',
+  homeSetStorageClearReceived: '清除收到的文件副本',
+  homeSetStorageClearReceivedTitle: '清除收到的文件副本？',
+  homeSetStorageClearReceivedBody: '这些文件将从最近列表中移除。发送它们的应用中的原件不受影响。当前打开的文档会保留。',
 } as const

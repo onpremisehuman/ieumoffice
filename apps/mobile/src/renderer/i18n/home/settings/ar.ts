@@ -42,4 +42,9 @@ export const ar = {
   homeSetStorageClearAction: 'مسح',
   homeSetStorageCleared: 'تم تحرير {size}.',
   homeSetFailed: 'تعذّر إتمام ذلك. حاول مرة أخرى بعد قليل.',
+  homeRecentReceived: 'ملف مستلَم',
+  homeSetStorageReceived: 'نسخ الملفات المستلمة',
+  homeSetStorageClearReceived: 'مسح نسخ الملفات المستلمة',
+  homeSetStorageClearReceivedTitle: 'هل تريد مسح نسخ الملفات المستلمة؟',
+  homeSetStorageClearReceivedBody: 'ستُزال من قائمة الملفات الأخيرة. تبقى الملفات الأصلية في التطبيق الذي أرسلها. ويبقى المستند المفتوح الآن.',
 } as const satisfies Record<keyof typeof zh, string>

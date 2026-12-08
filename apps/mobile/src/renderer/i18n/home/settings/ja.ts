@@ -43,4 +43,9 @@ export const ja = {
   homeSetStorageClearAction: '削除',
   homeSetStorageCleared: '{size}を空けました。',
   homeSetFailed: '処理できませんでした。少し待ってからもう一度お試しください。',
+  homeRecentReceived: '受け取ったファイル',
+  homeSetStorageReceived: '受け取ったファイルのコピー',
+  homeSetStorageClearReceived: '受け取ったファイルのコピーを削除',
+  homeSetStorageClearReceivedTitle: '受け取ったファイルのコピーを削除しますか？',
+  homeSetStorageClearReceivedBody: '最近のリストから消えます。送ってきたアプリにある元のファイルはそのままです。いま開いている文書は残ります。',
 } as const satisfies Record<keyof typeof zh, string>

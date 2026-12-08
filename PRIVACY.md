@@ -671,6 +671,13 @@ Nothing in this list is uploaded by the app.
   (`prefs.json`), recent file list (`recent.json`), linked folder grants
   (`folders.json`), favorites and groups (`favorites.json`), and EPUB/PowerPoint
   reading positions (`readers.json`).
+- **Copies of received documents** (`received/` in the app's private data
+  directory): when another app hands a document over with **Open with** or
+  **Share** (for example a messenger or a cloud drive), the app keeps a copy so
+  it can be opened again from the recent list, because the sending app's access
+  ends when the document is closed. Removing the row from the recent list
+  deletes the copy; **Settings → Storage** shows their size and clears them. The
+  original stays in the app that sent it.
 - **Recovery copies and HWP backups**: unsaved document recovery copies
   (`recovery/`, never written for password-protected HWP, Excel, or PDF files)
   and up to 20 original HWP/HWPX backups created before first overwrite

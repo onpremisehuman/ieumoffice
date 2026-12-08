@@ -43,4 +43,9 @@ export const vi = {
   homeSetStorageClearAction: 'Xóa',
   homeSetStorageCleared: 'Đã giải phóng {size}.',
   homeSetFailed: 'Không thực hiện được. Hãy thử lại sau giây lát.',
+  homeRecentReceived: 'Tệp đã nhận',
+  homeSetStorageReceived: 'Bản sao tệp đã nhận',
+  homeSetStorageClearReceived: 'Xóa bản sao tệp đã nhận',
+  homeSetStorageClearReceivedTitle: 'Xóa bản sao tệp đã nhận?',
+  homeSetStorageClearReceivedBody: 'Chúng sẽ biến mất khỏi danh sách gần đây. Bản gốc vẫn nằm trong ứng dụng đã gửi. Tài liệu đang mở được giữ lại.',
 } as const satisfies Record<keyof typeof zh, string>

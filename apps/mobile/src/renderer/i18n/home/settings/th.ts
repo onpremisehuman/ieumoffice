@@ -41,4 +41,9 @@ export const th = {
   homeSetStorageClearAction: 'ล้าง',
   homeSetStorageCleared: 'เพิ่มพื้นที่ว่าง {size} แล้ว',
   homeSetFailed: 'ทำไม่สำเร็จ ลองอีกครั้งในอีกสักครู่',
+  homeRecentReceived: 'ไฟล์ที่ได้รับ',
+  homeSetStorageReceived: 'สำเนาไฟล์ที่ได้รับ',
+  homeSetStorageClearReceived: 'ล้างสำเนาไฟล์ที่ได้รับ',
+  homeSetStorageClearReceivedTitle: 'ล้างสำเนาไฟล์ที่ได้รับหรือไม่',
+  homeSetStorageClearReceivedBody: 'ไฟล์จะหายจากรายการล่าสุด ต้นฉบับในแอปที่ส่งมายังอยู่ เอกสารที่เปิดอยู่จะยังคงอยู่',
 } as const satisfies Record<keyof typeof zh, string>

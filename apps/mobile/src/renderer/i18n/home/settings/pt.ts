@@ -44,4 +44,9 @@ export const pt = {
   homeSetStorageClearAction: 'Limpar',
   homeSetStorageCleared: '{size} liberados.',
   homeSetFailed: 'Não foi possível concluir. Tente de novo daqui a pouco.',
+  homeRecentReceived: 'Arquivo recebido',
+  homeSetStorageReceived: 'Cópias de arquivos recebidos',
+  homeSetStorageClearReceived: 'Limpar cópias de arquivos recebidos',
+  homeSetStorageClearReceivedTitle: 'Limpar as cópias de arquivos recebidos?',
+  homeSetStorageClearReceivedBody: 'Elas saem da lista de recentes. Os originais continuam no app que os enviou. O documento aberto agora é mantido.',
 } as const satisfies Record<keyof typeof zh, string>

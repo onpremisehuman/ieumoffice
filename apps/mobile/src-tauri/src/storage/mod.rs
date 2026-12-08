@@ -2,6 +2,7 @@ pub mod backup;
 pub mod home;
 pub mod prefs;
 pub mod print;
+pub mod received;
 pub mod recent;
 pub mod recovery;
 pub mod session;
@@ -333,6 +334,7 @@ pub(crate) fn map_fs_error(err: NativeFsError) -> MobileError {
 pub struct MobileFileService {
     bridge: Arc<dyn NativeFileBridge>,
     recent: RecentStore,
+    received: received::ReceivedStore,
     recovery: RecoveryStore,
     backups: HwpBackupStore,
     prefs: PrefsStore,
@@ -363,6 +365,7 @@ impl MobileFileService {
         Ok(Self {
             bridge,
             recent: RecentStore::new(app_data_dir.clone()),
+            received: received::ReceivedStore::new(app_data_dir.clone()),
             recovery: RecoveryStore::new(app_data_dir.clone()),
             backups: HwpBackupStore::new(app_data_dir.clone()),
             prefs: PrefsStore::new(app_data_dir.clone()),
@@ -575,10 +578,88 @@ impl MobileFileService {
         self.open_document_uri(&row.uri, row.folder_id.as_deref())
     }
 
+    /// The kept copy a `ieum-received:` URI points at; a copy that is gone reads as a lost grant.
+    pub(crate) fn received_copy(&self, uri: &str) -> MobileResult<Option<received::ReceivedCopy>> {
+        let Some(id) = received::received_id(uri) else {
+            return Ok(None);
+        };
+        self.received.get(id).map(Some).ok_or_else(|| {
+            MobileError::with_detail(
+                MobileErrorCode::PermissionDenied,
+                "mobile.recent.notFound",
+                "the kept copy of a received document is gone",
+            )
+        })
+    }
+
+    /// Keeps a copy of a document another app handed over, puts it at the top of the recent list,
+    /// and opens that copy as a received document (read-only original: saving asks where).
+    pub(crate) fn open_received(&self, name: &str, bytes: &[u8]) -> MobileResult<MobileDocSession> {
+        self.ensure_openable_name(name)?;
+        let copy = self.received.keep(name, bytes)?;
+        self.open_received_copy(copy)
+    }
+
+    fn open_received_copy(&self, copy: received::ReceivedCopy) -> MobileResult<MobileDocSession> {
+        let format = self.ensure_openable_name(&copy.name)?;
+        let uri = received::received_uri(&copy.id);
+        let doc_key = persistent_doc_key(&uri);
+        self.recent.upsert(&doc_key, &uri, &copy.name, format)?;
+        self.prune_received();
+        let session = MobileDocSession {
+            session_id: Uuid::new_v4().to_string(),
+            doc_key,
+            name: copy.name.clone(),
+            ext: format.ext().to_string(),
+            format,
+            writable: false,
+            ephemeral: true,
+            uri_hint: Some(copy.name.clone()),
+        };
+        let old_path = self.sessions.lock().unwrap().stage(ActiveSession {
+            session: session.clone(),
+            uri: None,
+            local: Some(LocalSource::CacheFile(copy.path)),
+            encrypted: false,
+            distribution: false,
+            content_protected: false,
+            hwp_baseline: None,
+            hwp_password: None,
+            staged_text_path: None,
+        });
+        if let Some(path) = old_path {
+            let _ = std::fs::remove_file(path);
+        }
+        Ok(session)
+    }
+
+    /// Removes kept copies of received documents that no recent or favorite row points at.
+    pub(crate) fn prune_received(&self) -> u64 {
+        let mut used = BTreeSet::new();
+        if let Ok(rows) = self.recent.rows() {
+            used.extend(rows.into_iter().filter_map(|r| received::received_id(&r.uri).map(str::to_string)));
+        }
+        if let Ok(favs) = self.favorites.load() {
+            used.extend(
+                favs.favorites
+                    .into_iter()
+                    .filter_map(|f| received::received_id(&f.uri).map(str::to_string)),
+            );
+        }
+        self.received.retain(|id| used.contains(id))
+    }
+
+    pub(crate) fn received_store(&self) -> &received::ReceivedStore {
+        &self.received
+    }
+
     /// Reopens a document through a grant the app holds (its own, or the linked folder's when
     /// `folder_id` is set), applies the open gate, persists refreshed stale bookmarks, and puts
     /// it at the top of the recent list.
     pub(crate) fn open_document_uri(&self, uri: &str, folder_id: Option<&str>) -> MobileResult<MobileDocSession> {
+        if let Some(copy) = self.received_copy(uri)? {
+            return self.open_received_copy(copy);
+        }
         let mut effective_uri = uri.to_string();
         if let Some(folder_id) = folder_id {
             let old_folder_uri = self.folders.get(folder_id)?.map(|f| f.uri);
@@ -742,12 +823,27 @@ impl MobileFileService {
     pub fn consume_pending_open_intent(&self) -> MobileResult<Option<MobileDocSession>> {
         let deferred = self.deferred_docs.lock().unwrap().pop_front();
         if let Some(doc) = deferred {
+            self.ensure_openable_name(&doc.name)?;
+            // Kept so it can be opened again from the recent list; if keeping fails it still opens.
+            if let Ok(bytes) = std::fs::read(&doc.path)
+                && let Ok(session) = self.open_received(&doc.name, &bytes)
+            {
+                return Ok(Some(session));
+            }
             return Ok(Some(self.open_local(&doc.name, LocalSource::CacheFile(doc.path))?));
         }
         let Some(picked) = self.bridge.take_pending_open_intent() else {
             return Ok(None);
         };
         self.ensure_openable_picked(&picked)?;
+        if picked.ephemeral {
+            // The sending app's grant ends with this visit (KakaoTalk, Drive "Open with").
+            if let Ok(bytes) = self.bridge.read_uri_bytes(&picked.uri)
+                && let Ok(session) = self.open_received(&picked.name, &bytes)
+            {
+                return Ok(Some(session));
+            }
+        }
         Ok(Some(self.activate_picked(picked, true)?))
     }
 
@@ -1534,7 +1630,9 @@ impl MobileFileService {
         {
             self.evict_thumbnail_cache(&row.doc_key);
         }
-        self.recent.remove(id)
+        self.recent.remove(id)?;
+        self.prune_received();
+        Ok(())
     }
 
     /// Removes any cached thumbnail associated with `doc_key`.

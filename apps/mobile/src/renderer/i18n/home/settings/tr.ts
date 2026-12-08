@@ -42,4 +42,9 @@ export const tr = {
   homeSetStorageClearAction: 'Temizle',
   homeSetStorageCleared: '{size} boşaltıldı.',
   homeSetFailed: 'Bu işlem yapılamadı. Biraz sonra yeniden deneyin.',
+  homeRecentReceived: 'Alınan dosya',
+  homeSetStorageReceived: 'Alınan dosya kopyaları',
+  homeSetStorageClearReceived: 'Alınan dosya kopyalarını temizle',
+  homeSetStorageClearReceivedTitle: 'Alınan dosya kopyaları temizlensin mi?',
+  homeSetStorageClearReceivedBody: 'Son kullanılanlar listesinden çıkarlar. Gönderen uygulamadaki asıllar yerinde kalır. Şu an açık olan belge korunur.',
 } as const satisfies Record<keyof typeof zh, string>

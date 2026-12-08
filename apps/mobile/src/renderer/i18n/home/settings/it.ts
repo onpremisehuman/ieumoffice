@@ -44,4 +44,9 @@ export const it = {
   homeSetStorageClearAction: 'Cancella',
   homeSetStorageCleared: 'Liberati {size}.',
   homeSetFailed: "Non è stato possibile completare l'operazione. Riprova tra poco.",
+  homeRecentReceived: 'File ricevuto',
+  homeSetStorageReceived: 'Copie dei file ricevuti',
+  homeSetStorageClearReceived: 'Cancella le copie dei file ricevuti',
+  homeSetStorageClearReceivedTitle: 'Cancellare le copie dei file ricevuti?',
+  homeSetStorageClearReceivedBody: 'Spariranno dall’elenco dei recenti. Gli originali restano nell’app che li ha inviati. Il documento aperto ora viene mantenuto.',
 } as const satisfies Record<keyof typeof zh, string>

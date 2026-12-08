@@ -44,4 +44,9 @@ export const es = {
   homeSetStorageClearAction: 'Borrar',
   homeSetStorageCleared: 'Se liberaron {size}.',
   homeSetFailed: 'No se pudo completar. Inténtalo de nuevo en un momento.',
+  homeRecentReceived: 'Archivo recibido',
+  homeSetStorageReceived: 'Copias de archivos recibidos',
+  homeSetStorageClearReceived: 'Borrar copias de archivos recibidos',
+  homeSetStorageClearReceivedTitle: '¿Borrar las copias de archivos recibidos?',
+  homeSetStorageClearReceivedBody: 'Saldrán de la lista de recientes. Los originales siguen en la app que los envió. El documento abierto se conserva.',
 } as const satisfies Record<keyof typeof zh, string>

@@ -43,4 +43,9 @@ export const hi = {
   homeSetStorageClearAction: 'मिटाएँ',
   homeSetStorageCleared: '{size} जगह खाली हुई।',
   homeSetFailed: 'यह नहीं हो पाया। थोड़ी देर बाद फिर कोशिश करें।',
+  homeRecentReceived: 'मिली फ़ाइल',
+  homeSetStorageReceived: 'मिली फ़ाइलों की प्रतियाँ',
+  homeSetStorageClearReceived: 'मिली फ़ाइलों की प्रतियाँ मिटाएँ',
+  homeSetStorageClearReceivedTitle: 'मिली फ़ाइलों की प्रतियाँ मिटाएँ?',
+  homeSetStorageClearReceivedBody: 'ये हाल की सूची से हट जाएँगी। भेजने वाले ऐप में मूल फ़ाइलें बनी रहेंगी। अभी खुला दस्तावेज़ बना रहेगा।',
 } as const satisfies Record<keyof typeof zh, string>

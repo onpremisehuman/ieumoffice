@@ -42,4 +42,9 @@ export const he = {
   homeSetStorageClearAction: 'מחיקה',
   homeSetStorageCleared: 'התפנו {size}.',
   homeSetFailed: 'הפעולה לא הצליחה. נסו שוב בעוד רגע.',
+  homeRecentReceived: 'קובץ שהתקבל',
+  homeSetStorageReceived: 'עותקים של קבצים שהתקבלו',
+  homeSetStorageClearReceived: 'ניקוי עותקים של קבצים שהתקבלו',
+  homeSetStorageClearReceivedTitle: 'לנקות עותקים של קבצים שהתקבלו?',
+  homeSetStorageClearReceivedBody: 'הם ייעלמו מרשימת האחרונים. המקור נשאר באפליקציה ששלחה אותם. המסמך הפתוח כעת יישמר.',
 } as const satisfies Record<keyof typeof zh, string>

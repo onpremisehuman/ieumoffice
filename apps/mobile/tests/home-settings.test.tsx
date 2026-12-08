@@ -368,6 +368,35 @@ describe('settings: storage', () => {
     )
     await flush()
     expect(fake.calls('mobile_home_clear_storage')).toEqual([{ kind: 'temp' }])
+    // an older backend that does not report received copies has no such row
+    expect(byTestId(el, 'home-set-storage-clear-received')).toBeNull()
+  })
+
+  it('shows the received copies and clears them, keeping the open document', async () => {
+    const fake = fakeHost({
+      mobile_home_storage_usage: () => ({
+        recoveryBytes: 0,
+        tempBytes: 0,
+        backupBytes: 0,
+        receivedBytes: 2048,
+      }),
+      mobile_home_clear_storage: () => ({ freedBytes: 2048 }),
+    })
+    setHomeRuntime(fake.host)
+    setActiveDocKey('doc-open')
+    const el = render()
+    await flush()
+
+    expect(byTestId(el, 'home-set-storage')?.textContent).toContain(ko.homeSetStorageReceived)
+    click(byTestId(el, 'home-set-storage-clear-received'))
+    const dialog = byTestId(el, 'home-set-confirm')
+    expect(dialog?.textContent).toContain(ko.homeSetStorageClearReceivedBody)
+    click(buttonByName(dialog as HTMLElement, ko.homeSetStorageClearAction))
+    await flush()
+    expect(fake.calls('mobile_home_clear_storage')).toEqual([
+      { kind: 'received', keepDocKey: 'doc-open' },
+    ])
+    expect(fake.refreshHome).toHaveBeenCalled()
   })
 })
 

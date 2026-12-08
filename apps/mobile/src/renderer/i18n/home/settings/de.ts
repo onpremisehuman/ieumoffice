@@ -44,4 +44,9 @@ export const de = {
   homeSetStorageClearAction: 'Löschen',
   homeSetStorageCleared: '{size} freigegeben.',
   homeSetFailed: 'Das hat nicht geklappt. Versuchen Sie es gleich noch einmal.',
+  homeRecentReceived: 'Empfangene Datei',
+  homeSetStorageReceived: 'Kopien empfangener Dateien',
+  homeSetStorageClearReceived: 'Kopien empfangener Dateien löschen',
+  homeSetStorageClearReceivedTitle: 'Kopien empfangener Dateien löschen?',
+  homeSetStorageClearReceivedBody: 'Sie verschwinden aus der Liste der zuletzt geöffneten Dateien. Die Originale in der sendenden App bleiben. Das gerade geöffnete Dokument bleibt erhalten.',
 } as const satisfies Record<keyof typeof zh, string>

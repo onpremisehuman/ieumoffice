@@ -43,4 +43,9 @@ export const pl = {
   homeSetStorageClearAction: 'Wyczyść',
   homeSetStorageCleared: 'Zwolniono {size}.',
   homeSetFailed: 'Nie udało się. Spróbuj ponownie za chwilę.',
+  homeRecentReceived: 'Odebrany plik',
+  homeSetStorageReceived: 'Kopie odebranych plików',
+  homeSetStorageClearReceived: 'Wyczyść kopie odebranych plików',
+  homeSetStorageClearReceivedTitle: 'Wyczyścić kopie odebranych plików?',
+  homeSetStorageClearReceivedBody: 'Znikną z listy ostatnich. Oryginały zostaną w aplikacji, która je wysłała. Otwarty teraz dokument zostanie zachowany.',
 } as const satisfies Record<keyof typeof zh, string>

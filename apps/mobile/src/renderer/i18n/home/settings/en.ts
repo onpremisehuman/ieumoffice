@@ -42,4 +42,9 @@ export const en = {
   homeSetStorageClearAction: 'Clear',
   homeSetStorageCleared: 'Freed {size}.',
   homeSetFailed: "That didn't work. Try again in a moment.",
+  homeRecentReceived: 'Received file',
+  homeSetStorageReceived: 'Received file copies',
+  homeSetStorageClearReceived: 'Clear received file copies',
+  homeSetStorageClearReceivedTitle: 'Clear received file copies?',
+  homeSetStorageClearReceivedBody: 'They leave the recent list. The originals in the app that sent them stay. The document open now is kept.',
 } as const satisfies Record<keyof typeof zh, string>

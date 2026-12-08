@@ -44,4 +44,9 @@ export const ms = {
   homeSetStorageClearAction: 'Kosongkan',
   homeSetStorageCleared: '{size} dikosongkan.',
   homeSetFailed: 'Tidak berjaya. Cuba lagi sebentar lagi.',
+  homeRecentReceived: 'Fail diterima',
+  homeSetStorageReceived: 'Salinan fail diterima',
+  homeSetStorageClearReceived: 'Kosongkan salinan fail diterima',
+  homeSetStorageClearReceivedTitle: 'Kosongkan salinan fail diterima?',
+  homeSetStorageClearReceivedBody: 'Fail akan hilang daripada senarai terkini. Fail asal dalam apl yang menghantarnya kekal. Dokumen yang sedang dibuka dikekalkan.',
 } as const satisfies Record<keyof typeof zh, string>

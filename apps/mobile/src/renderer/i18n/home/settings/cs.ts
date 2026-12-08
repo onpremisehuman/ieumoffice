@@ -43,4 +43,9 @@ export const cs = {
   homeSetStorageClearAction: 'Smazat',
   homeSetStorageCleared: 'Uvolněno {size}.',
   homeSetFailed: 'Nepodařilo se to. Zkuste to za chvíli znovu.',
+  homeRecentReceived: 'Přijatý soubor',
+  homeSetStorageReceived: 'Kopie přijatých souborů',
+  homeSetStorageClearReceived: 'Vymazat kopie přijatých souborů',
+  homeSetStorageClearReceivedTitle: 'Vymazat kopie přijatých souborů?',
+  homeSetStorageClearReceivedBody: 'Zmizí ze seznamu nedávných. Originály zůstanou v aplikaci, která je poslala. Právě otevřený dokument zůstane.',
 } as const satisfies Record<keyof typeof zh, string>

@@ -40,4 +40,9 @@ export const ko = {
   homeSetStorageClearAction: '지우기',
   homeSetStorageCleared: '공간을 {size} 비웠습니다.',
   homeSetFailed: '처리하지 못했습니다. 잠시 뒤 다시 해 보세요.',
+  homeRecentReceived: '받은 파일',
+  homeSetStorageReceived: '받은 파일 사본',
+  homeSetStorageClearReceived: '받은 파일 사본 지우기',
+  homeSetStorageClearReceivedTitle: '받은 파일 사본을 지울까요?',
+  homeSetStorageClearReceivedBody: '최근 목록에서 빠집니다. 보낸 앱에 있는 원본은 그대로입니다. 지금 열려 있는 문서는 남깁니다.',
 } as const satisfies Record<keyof typeof zh, string>
