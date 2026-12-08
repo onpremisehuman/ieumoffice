@@ -237,6 +237,21 @@ written for IeumOffice and are under this project's license.
   Packaging Conventions schemas and the Microsoft Office extension schemas
   those skills validate against, exactly as upstream ships them; these ship
   in the installer inside the skill folders.
+- hangeul-gosu: https://github.com/yoorrard/hangeul-gosu, repository root,
+  based on commit c04884048e776785e9a146767b0908640e0ea742. MIT License,
+  Copyright (c) 2026 유영재 (yoorrard); the full text is hangeul-gosu/LICENSE.
+  The folder holds the repository's files except its screenshots
+  (docs/images), its page renderer files (tools/rhwp_www), its install
+  scripts and plugin manifests (install.*, tools/setup_renderer.sh,
+  requirements.txt, .claude-plugin/, gemini-extension.json) and its GitHub
+  settings (.github/, .gitignore). assets/lucide.json holds Lucide icons
+  under the ISC License (assets/LUCIDE-LICENSE.txt), as upstream ships them.
+  Modified: changes made for IeumOffice on top of that commit (page drawing
+  through an outside command given as GOSU_RENDER_CMD, two report presets,
+  worksheet and formative-quiz presets, Windows text encoding), a section
+  for IeumOffice ("이음오피스에서") right after the front matter of SKILL.md
+  with metadata.ieum-editors added to it, and ieumoffice-basic.md, the
+  guide the basic AI window reads in place of SKILL.md.
 
 Bundled Python runtime
 

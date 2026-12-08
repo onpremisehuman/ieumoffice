@@ -11078,6 +11078,7 @@ const userSkills = createUserSkillsService({
   trash: (path) => shell.trashItem(path),
   // Node's fetch: no browser cookies; the core sets no-redirect and no-credentials per request
   fetch: (url, init) => fetch(url, init),
+  bundledPythonAvailable: async () => (await bundledPythonStatus()).available,
 })
 /** Bring the main window forward with the settings open on the skills page */
 function openSkillsSettings(): void {
