@@ -117,6 +117,7 @@ Bir düzenleyicinin AI panelinde beceri oluştururken açık belge bir şablon o
 
 - Normal AI panelinde ve Giriş ekranındaki AI’a sor bölümünde bir becerinin betikleri asla çalışmaz. AI’a yalnızca becerinin metni ulaşır.
 - Betikli bir beceri **Betikleri var · ajan penceresinde tam olarak çalışır** olarak görünür ve çip olarak eklendiğinde "Bu becerinin betikleri normal AI panelinde çalışmaz" yazar. Gönderme engellenmez.
+- `hangeul-gosu` bu etiketi göstermez ve Hangul düzenleyicisinin AI panelinde uyarı da görünmez. Orada belgeyi uygulama, birlikte gelen Python ile kendisi oluşturur.
 - Betikleri de kullanmak için beceriyi ajan penceresinde çağırın. Bkz. [Ajan modu](help://agent-mode).
 
 ## Yerleşik beceriler

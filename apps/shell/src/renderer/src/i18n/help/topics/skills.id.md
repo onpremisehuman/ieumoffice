@@ -117,6 +117,7 @@ Saat Anda membuat skill di panel AI sebuah editor, dokumen yang sedang terbuka b
 
 - Di panel AI biasa dan di Tanya AI pada Beranda, skrip sebuah skill tidak pernah dijalankan. Hanya teks skill yang sampai ke AI.
 - Skill yang memiliki skrip ditandai **Ada skrip · berfungsi penuh di jendela agen**, dan saat ditambahkan sebagai chip muncul "Skrip skill ini tidak dijalankan di panel AI biasa". Pengiriman tidak diblokir.
+- `hangeul-gosu` tidak memiliki tanda ini, dan pemberitahuan tidak muncul di panel AI editor Hangul. Di sana aplikasi membuat dokumen sendiri dengan Python bawaannya.
 - Untuk ikut memakai skripnya, panggil skill itu di jendela agen. Lihat [Mode agen](help://agent-mode).
 
 ## Skill bawaan

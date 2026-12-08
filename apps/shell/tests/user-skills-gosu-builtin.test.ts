@@ -113,6 +113,16 @@ describe('hangeul-gosu with the bundled Python', () => {
     expect(skillMd).toMatch(/\n## 이음오피스에서\n/)
   })
 
+  it('marks hangeul-gosu basic-ready and leaves other script skills unmarked', async () => {
+    const list = await serviceWith(true).list()
+    const gosu = list.find((view) => view.name === 'hangeul-gosu')
+    expect(gosu?.hasScripts).toBe(true)
+    expect(gosu?.basicReady).toBe(true)
+    const docx = list.find((view) => view.source === 'builtin' && view.name === 'docx')
+    expect(docx?.hasScripts).toBe(true)
+    expect(docx?.basicReady).toBeUndefined()
+  })
+
   it('keeps returning SKILL.md to the basic window for a skill with no guide file', async () => {
     const read = await serviceWith(true).aiRead('builtin:hwp-exam-paper')
     expect(read.ok).toBe(true)

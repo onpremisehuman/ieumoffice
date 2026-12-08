@@ -117,6 +117,7 @@ Quand vous créez une compétence dans le panneau IA d’un éditeur, le documen
 
 - Dans le panneau IA normal et dans Ask AI de l’accueil, les scripts d’une compétence ne s’exécutent jamais. Seul le texte de la compétence parvient à l’IA.
 - Une compétence avec scripts affiche **Contient des scripts · fonctionne pleinement dans la fenêtre de l’agent**, et l’ajouter comme pastille affiche « Les scripts de cette compétence ne s’exécutent pas dans le panneau IA normal ». L’envoi n’est pas bloqué.
+- `hangeul-gosu` n’affiche pas cette mention, et l’avertissement n’apparaît pas dans le panneau IA de l’éditeur Hangul. Là, l’application crée elle-même le document avec le Python qu’elle embarque.
 - Pour utiliser aussi les scripts, appelez la compétence dans la fenêtre de l’agent. Voir [Mode agent](help://agent-mode).
 
 ## Compétences intégrées

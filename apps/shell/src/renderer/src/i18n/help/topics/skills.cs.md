@@ -117,6 +117,7 @@ Když vytváříte dovednost v panelu AI editoru, může s ní jako šablona jí
 
 - V běžném panelu AI a v Ask AI na stránce Domů se skripty dovednosti nikdy nespouštějí. K AI se dostane jen text dovednosti.
 - Dovednost se skripty má označení **Obsahuje skripty · plně funguje v okně agenta** a po jejím přidání jako štítku se zobrazí „Skripty této dovednosti se v běžném panelu AI nespouštějí“. Odeslání se neblokuje.
+- `hangeul-gosu` toto označení nemá a v panelu AI editoru Hangul se upozornění nezobrazí. Tam aplikace vytvoří dokument sama pomocí přibaleného Pythonu.
 - Chcete-li použít i skripty, vyvolejte dovednost v okně agenta. Viz [Režim agenta](help://agent-mode).
 
 ## Vestavěné dovednosti

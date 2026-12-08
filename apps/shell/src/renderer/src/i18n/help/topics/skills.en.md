@@ -117,6 +117,7 @@ When you make a skill in an editor's AI panel, the current document can go along
 
 - In the regular AI panel and in Ask AI on Home, a skill's scripts never run. Only the skill's text reaches the AI.
 - A skill with scripts shows **Has scripts · works fully in the agent window**, and adding it as a chip shows "This skill's scripts do not run in the regular AI panel". Sending is not blocked.
+- `hangeul-gosu` does not show this label, and the notice does not appear in the Hangul editor's AI panel. There the app builds the document itself with its bundled Python.
 - To use the scripts too, call the skill in the agent window. See [Agent mode](help://agent-mode).
 
 ## Built-in skills

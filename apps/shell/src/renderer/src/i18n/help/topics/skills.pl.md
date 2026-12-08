@@ -117,6 +117,7 @@ Gdy tworzysz umiejętność w panelu AI edytora, bieżący dokument może dołą
 
 - W zwykłym panelu AI i w Ask AI na stronie głównej skrypty umiejętności nigdy nie są uruchamiane. Do AI trafia tylko tekst umiejętności.
 - Umiejętność ze skryptami ma oznaczenie **Zawiera skrypty · w pełni działa w oknie agenta**, a po dodaniu jej jako etykiety pojawia się „Skrypty tej umiejętności nie są uruchamiane w zwykłym panelu AI”. Wysyłanie nie jest blokowane.
+- `hangeul-gosu` nie ma tego oznaczenia, a w panelu AI edytora Hangul komunikat się nie pojawia. Tam aplikacja sama tworzy dokument za pomocą dołączonego Pythona.
 - Aby skorzystać też ze skryptów, wywołaj umiejętność w oknie agenta. Zobacz [Tryb agenta](help://agent-mode).
 
 ## Wbudowane umiejętności

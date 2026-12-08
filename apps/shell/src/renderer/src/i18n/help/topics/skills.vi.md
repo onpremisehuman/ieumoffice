@@ -117,6 +117,7 @@ Khi bạn tạo kỹ năng trong bảng AI của một trình soạn thảo, tà
 
 - Trong bảng AI thông thường và trong Hỏi AI ở Trang chủ, tập lệnh của kỹ năng không bao giờ chạy. Chỉ phần văn bản của kỹ năng được gửi tới AI.
 - Kỹ năng có tập lệnh sẽ hiện **Có tập lệnh · hoạt động đầy đủ trong cửa sổ tác tử**, và khi thêm nó thành thẻ nhỏ sẽ hiện "Tập lệnh của kỹ năng này không chạy trong cửa sổ AI thông thường". Việc gửi không bị chặn.
+- `hangeul-gosu` không hiện nhãn này, và thông báo cũng không hiện trong bảng AI của trình soạn thảo Hangul. Ở đó ứng dụng tự tạo tài liệu bằng Python đi kèm.
 - Để dùng cả tập lệnh, hãy gọi kỹ năng trong cửa sổ tác tử. Xem [Chế độ tác tử](help://agent-mode).
 
 ## Kỹ năng có sẵn

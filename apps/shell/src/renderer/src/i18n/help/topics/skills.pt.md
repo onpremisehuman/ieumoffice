@@ -117,6 +117,7 @@ Quando cria uma habilidade no painel de IA de um editor, o documento atual pode 
 
 - No painel de IA normal e no Ask AI do Início, os scripts de uma habilidade nunca são executados. Só o texto da habilidade chega à IA.
 - Uma habilidade com scripts mostra **Tem scripts · funciona por completo na janela do agente**, e ao adicioná-la como chip aparece «Os scripts desta habilidade não são executados no painel de IA normal». O envio não é bloqueado.
+- `hangeul-gosu` não mostra esta etiqueta, e o aviso não aparece no painel de IA do editor de Hangul. Ali o aplicativo cria o documento sozinho com o Python incluído.
 - Para usar também os scripts, chame a habilidade na janela do agente. Veja [Modo agente](help://agent-mode).
 
 ## Habilidades integradas

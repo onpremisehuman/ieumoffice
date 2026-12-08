@@ -117,6 +117,7 @@ Maak je een vaardigheid in het AI-paneel van een editor, dan kan het huidige doc
 
 - In het gewone AI-paneel en in Ask AI op Start worden de scripts van een vaardigheid nooit uitgevoerd. Alleen de tekst van de vaardigheid bereikt de AI.
 - Een vaardigheid met scripts toont **Met scripts · werkt volledig in het agentvenster**, en als je hem als chip toevoegt verschijnt "De scripts van deze vaardigheid worden niet uitgevoerd in het gewone AI-paneel". Versturen wordt niet geblokkeerd.
+- `hangeul-gosu` toont dit label niet, en in het AI-paneel van de Hangul-editor verschijnt de melding ook niet. Daar maakt de app het document zelf met de meegeleverde Python.
 - Wil je de scripts ook gebruiken, roep de vaardigheid dan aan in het agentvenster. Zie [Agentmodus](help://agent-mode).
 
 ## Ingebouwde vaardigheden

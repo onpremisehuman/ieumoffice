@@ -117,6 +117,7 @@ Wenn Sie im KI-Bereich eines Editors einen Skill erstellen, kann das aktuelle Do
 
 - Im normalen KI-Bereich und bei Ask AI auf der Startseite laufen die Skripte eines Skills nie. Nur der Text des Skills erreicht die KI.
 - Ein Skill mit Skripten zeigt **Mit Skripten · funktioniert vollständig im Agent-Fenster**, und wenn Sie ihn als Chip hinzufügen, erscheint „Die Skripte dieses Skills laufen im normalen KI-Bereich nicht“. Das Senden wird nicht blockiert.
+- `hangeul-gosu` zeigt diese Kennzeichnung nicht, und im KI-Bereich des Hangul-Editors erscheint auch der Hinweis nicht. Dort erstellt die App das Dokument selbst mit ihrem mitgelieferten Python.
 - Um auch die Skripte zu nutzen, rufen Sie den Skill im Agentenfenster auf. Siehe [Agentenmodus](help://agent-mode).
 
 ## Integrierte Skills
