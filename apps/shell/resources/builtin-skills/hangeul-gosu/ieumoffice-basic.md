@@ -57,7 +57,7 @@
 - 학습지: `sheet_card` `goal` `instruction` `tag_box` `step_head` `step_band` `mini_head` `poem` `passage` `bogi` `rule_table` `question` `write_area` `self_check` `key_title` `answer_grid` `answer_key` (`sheet_head`는 예전 꼴)
 - 쓰는 표·생각 틀·사고 도식(학생이 채우는 칸): `work_table` `ask_table` `label_rows` `thinking_frame` `compare_grid` `flow_blank` `cause_effect` `concept_frame` `claim_frame` `tug_frame` `venn_blank` `idea_web` `viewpoints`
 
-활동지와 형성평가지는 `rules/content.md`의 '활동지·형성평가지'를 먼저 읽는다. 요점: 머리는 `sheet_card`, 지시문(`instruction`·`question`)은 틀 앞에, 틀은 학습 목표가 요구하는 사고(비교·순서·인과·개념·논증·관점)로 활동마다 많아야 하나 고르고, 쓰는 자리는 위아래 선만 있는 빈 곳보다 표로 나눈다. 선택지 배치는 도구가 길이로 정한다. 긴 지문은 `passage`(안내는 `title`, (가)·(나)는 `sections`, 시는 `verse`, 출처는 `source`), 고르는 항목은 `question`의 `bogi`, 서술형 조건은 `conditions`.
+활동지와 형성평가지는 `rules/content.md`의 '활동지·형성평가지'를 먼저 읽는다. 요점: 머리는 `sheet_card`, 번호는 한 갈래로(짧은 활동지는 `instruction`만, 활동 머리 `step_head`를 쓰면 그 안은 `question`으로 활동마다 1부터), 지시문은 틀 앞에, 틀은 학습 목표가 요구하는 사고(비교·순서·인과·개념·논증·관점)로 활동마다 많아야 하나 고르고, 쓰는 자리는 위아래 선만 있는 빈 곳보다 표로 나눈다. 선택지 배치는 도구가 길이로 정한다. 긴 지문은 `passage`(안내는 `title`, (가)·(나)는 `sections`, 시는 `verse`, 출처는 `source`), 고르는 항목은 `question`의 `bogi`, 서술형 조건은 `conditions`.
 
 ## 그림
 
