@@ -2,6 +2,10 @@
 
 ## 다음 판(아직 릴리스 파일에 들지 않음)
 
+- 활동지 고도화: 학생이 채우는 쓰는 표·생각 틀·사고 도식(`engine/thinking.py`: `work_table`·`ask_table`·`label_rows`·`thinking_frame`·`compare_grid`·`flow_blank`·`cause_effect`·`concept_frame`·`claim_frame`·`tug_frame`·`venn_blank`·`idea_web`·`viewpoints`), 카드형 머리 `sheet_card`, 큰 번호 지시문 `instruction`. `school` 프리셋은 옅은 꼴(`step_style: light`)이 기본이고 표는 격자(안쪽 세로선, 머리 줄 바탕)다. 큰 활동은 이어 쓴다. 틀 이름은 하는 일로 부른다(관찰·해석·질문 등).
+- 형성평가 조판(경기도교육청 문항 제작 자료의 관행): 선택지는 길이로 배치(짧으면 한 줄에 다섯, 문장이면 내어쓰기), <보기>·<조건> 상자(`bogi`, `question(bogi=, conditions=)`), 지문 상자 `passage`((가)·(나), 시, 출처 '- … -'), 빠른 정답 표 `answer_grid`, 배점 `points`, 옅은 답 칸('답' 칸, 서술형은 점선 줄). 밑줄만 긋는 줄 안 표기 `{n:RRGGBB:글}`.
+- 이모지 점검에서 ★☆(KS X 1001 기본 기호, 별점 점검표)를 뺐다.
+
 - README·여러 AI 안내: `.skill`과 오프라인 zip을 한 번에 받는 링크, 셸을 쓰는 AI에게 저장소 주소만 주고 설치를 맡기는 말, ChatGPT 대화에서 zip을 올린 뒤 첫마디("올린 zip을 풀고 hangeul-gosu/SKILL.md를 읽은 뒤 그대로 해 줘")를 적었다. 이 첫마디만으로 새 대화에서 사내 공지를 끝까지 만드는 것을 시험했다(점검 고칠 것 0).
 - hwp2hwpx: python-hwpx가 없을 때 인터넷이 없는 곳의 설치 명령도 알려 준다.
 - 윈도: `PYTHONUTF8=1` 없이 기본 코드 페이지(cp949)에서도 점검 도구가 돈다. 도구끼리 주고받는 출력과 화면 출력을 UTF-8로 맞췄다(`tools/utf8io.py`). 전에는 `build.py --check`가 쪽 어림 결과를 읽지 못해 멈추고, `check_all.py`의 요약이 깨지고, `selftest.py`가 중간에 멈췄다. `autofit.py`가 `rm -rf`를 셸로 부르던 것을 파이썬으로 바꿔 윈도에서 지난 쪽 그림이 남지 않게 했다. 리브레오피스로 옛 형식을 바꿀 때 윈도 경로도 바른 file 주소로 준다. 만들어지는 hwpx는 바뀌지 않는다.

@@ -484,6 +484,16 @@ def _areas(sec, bfs):
     return n
 
 
+def _answer_boxes(sec):
+    """옅은 답 칸: 두 열 표의 첫 칸이 '답'인 것의 수."""
+    n = 0
+    for t in sec.iter('{%s}tbl' % _NS['hp']):
+        tcs = t.findall('.//hp:tc', _NS)
+        if t.get('colCnt') == '2' and tcs and ''.join(tcs[0].itertext()).strip() == '답':
+            n += 1
+    return n
+
+
 _sch = {}
 for name, script in (('worksheet', 'make_worksheet.py'), ('formative', 'make_formative.py')):
     out = os.path.join(tmp, f'{name}.hwpx')
@@ -504,19 +514,43 @@ if 'formative' in _sch:
     check('형성평가: 선택지는 한 줄에 하나(문단 25개, 문단 안 줄 바꿈 없음)', len(_ch) == 25 and not any(p.find('.//hp:lineBreak', _NS) is not None for p in _ch), str(len(_ch)))
     _cp = _sec.find('.//hp:colPr[@colCount="2"]', _NS)
     check('형성평가: 두 단, 사이 세로선', _cp is not None and _cp.find('hp:colLine', _NS) is not None)
-    check('형성평가: 답 칸 5개가 머리 줄이 아닌 위아래 굵은 선 칸', _areas(_sec, _bfs) == 5, str(_areas(_sec, _bfs)))
+    check('형성평가: 답 칸 5개가 왼쪽 「답」 칸이 붙은 옅은 답 칸',_answer_boxes(_sec) == 5, str(_answer_boxes(_sec)))
     _kp = [p for p in _ps if p.get('pageBreak') == '1']
     check('형성평가: 정답 및 해설은 새 쪽, 한 단', len(_kp) == 1 and '정답 및 해설' in _txt(_kp[0]) and _kp[0].find('.//hp:colPr[@colCount="1"]', _NS) is not None)
 if 'worksheet' in _sch:
     _sec, _bfs = _school(_sch['worksheet'])
     _kp = [p for p in _sec.iter('{%s}p' % _NS['hp']) if p.get('pageBreak') == '1']
-    check('활동지: 둘째·셋째 큰 활동은 새 쪽에서', len(_kp) == 2 and all(p.find('.//hp:tbl', _NS) is not None for p in _kp), str(len(_kp)))
+    check('활동지(옅은 꼴): 큰 활동을 새 쪽으로 넘기지 않고 이어 쓴다', len(_kp) == 0, str(len(_kp)))
     check('활동지: 쓰는 자리 7개가 위아래 굵은 선 칸', _areas(_sec, _bfs) == 7, str(_areas(_sec, _bfs)))
     _pn = _sec.find('.//hp:pageNum', _NS)
     check('활동지: 머리말과 숫자만 쓴 쪽 번호', _pn is not None and _pn.get('sideChar') == '' and _sec.find('.//hp:header', _NS) is not None)
+# 새 견본 설계서: 사고 도식·생각 틀 활동지, 긴 지문 형성평가지
+for name in ('worksheet_organizers', 'worksheet_routines', 'formative_passage', 'formative'):
+    out = os.path.join(tmp, f'spec_{name}.hwpx')
+    o, rc = run(T('build.py'), S(f'spec_{name}.json'), out, '--check')
+    check(f'설계서 spec_{name}.json: 만들고 점검(고칠 것 0)', rc == 0 and '고칠 것 0' in o, o[-400:])
+    if rc:
+        continue
+    _sec, _bfs = _school(out)
+    _all = ''.join(_sec.itertext())
+    if name == 'formative_passage':
+        check('긴 지문 형성평가: <보기>·<조건> 상자, 출처 줄, 빠른 정답 표', '<보 기>' in _all and '<조 건>' in _all and '- 윤동주, 「서시」 -' in _all and _answer_boxes(_sec) == 3,
+              str(_answer_boxes(_sec)))
+    if name == 'formative':
+        _ps = list(_sec.iter('{%s}p' % _NS['hp']))
+        _txt = lambda p: ''.join(t.text or '' for t in p.iterfind('hp:run/hp:t', _NS))
+        _rows = [t for t in _sec.iter('{%s}tbl' % _NS['hp']) if t.get('rowCnt') == '1' and t.get('colCnt') == '5'
+                 and ''.join(t.itertext()).startswith('①')]
+        check('형성평가: 짧은 선택지는 한 줄에 다섯(표 한 줄), 긴 선택지는 한 줄에 하나(내어쓰기)', len(_rows) >= 2
+              and any(_txt(p).startswith('② 공기 중') for p in _ps), str(len(_rows)))
+    if name == 'worksheet_routines':
+        check('생각 틀 활동지: 틀 이름은 기능 이름(관찰·해석·질문, 전에는·이제는)', '관찰·해석·질문' in _all and '전에는·이제는' in _all)
 o, rc = run(T('build.py'), '--parts')
 check('부품 목록에 학습지 부품', all(f'\n{n}(' in '\n' + o for n in ('sheet_head', 'goal', 'step_head', 'step_band', 'mini_head', 'tag_box', 'poem', 'rule_table',
-                                                                     'write_area', 'question', 'self_check', 'key_title', 'answer_key')), o[:200])
+                                                                     'write_area', 'question', 'self_check', 'key_title', 'answer_key',
+                                                                     'sheet_card', 'instruction', 'bogi', 'passage', 'answer_grid', 'work_table', 'ask_table',
+                                                                     'label_rows', 'thinking_frame', 'compare_grid', 'flow_blank', 'cause_effect', 'concept_frame',
+                                                                     'claim_frame', 'tug_frame', 'venn_blank', 'idea_web', 'viewpoints')), o[:200])
 
 if '--render' in sys.argv:
     print('5. 렌더러')

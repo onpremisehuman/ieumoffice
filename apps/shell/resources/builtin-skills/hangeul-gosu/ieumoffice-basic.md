@@ -20,8 +20,8 @@
 | 기안문, 공문, 시행문 | `plain` | `rules/official-doc.md`(견본 `samples/make_official.py`의 짜임) |
 | 가정통신문, 안내문, 공지 | `casual`(사내·기관 공지는 `formal`) | `samples/spec_letter.json` |
 | 소식지, 행사 안내, 안내 책자 | `casual` | `rules/content.md` 2절 |
-| 활동지, 학습지 | `school` | `samples/spec_worksheet.json` |
-| 형성평가지, 확인 문제 | `school` | `samples/spec_formative.json` |
+| 활동지, 학습지 | `school` | `samples/spec_worksheet.json`(쓰는 표), 사고 도식 `spec_worksheet_organizers.json`, 생각 틀 `spec_worksheet_routines.json` |
+| 형성평가지, 확인 문제 | `school` | `samples/spec_formative.json`, 긴 지문 `spec_formative_passage.json` |
 | 보도자료 | `formal` | 견본 없음: 맨 위 '보도자료'와 기관 이름 → `keyvalue` 표 → 제목 → 부제 → □ 본문 → 붙임 |
 
 **시험지(중간·기말고사 원안)는 이 스킬로 만들지 않는다.** 이음오피스의 시험지 스킬(`hwp-exam-paper`)을 쓴다.
@@ -54,7 +54,10 @@
 - 도식: `pillars` `chevrons` `venn` `ring` `pyramid` `funnel` `roadmap` `matrix` `stack` 등
 - 숫자·그래프: `tiles` `bars` `likert` `prepost` `donuts` `linechart` `colchart`
 - 안내·소식: `hero` `info` `icon_cards` `checklist` `tags` `quote` `calendar` `cutline` `slip` `approval` `sign` `divider`
-- 학습지: `sheet_head` `goal` `tag_box` `step_head` `step_band` `mini_head` `poem` `rule_table` `question` `write_area` `self_check` `key_title` `answer_key`
+- 학습지: `sheet_card` `goal` `instruction` `tag_box` `step_head` `step_band` `mini_head` `poem` `passage` `bogi` `rule_table` `question` `write_area` `self_check` `key_title` `answer_grid` `answer_key` (`sheet_head`는 예전 꼴)
+- 쓰는 표·생각 틀·사고 도식(학생이 채우는 칸): `work_table` `ask_table` `label_rows` `thinking_frame` `compare_grid` `flow_blank` `cause_effect` `concept_frame` `claim_frame` `tug_frame` `venn_blank` `idea_web` `viewpoints`
+
+활동지와 형성평가지는 `rules/content.md`의 '활동지·형성평가지'를 먼저 읽는다. 요점: 머리는 `sheet_card`, 지시문(`instruction`·`question`)은 틀 앞에, 틀은 학습 목표가 요구하는 사고(비교·순서·인과·개념·논증·관점)로 활동마다 많아야 하나 고르고, 쓰는 자리는 위아래 선만 있는 빈 곳보다 표로 나눈다. 선택지 배치는 도구가 길이로 정한다. 긴 지문은 `passage`(안내는 `title`, (가)·(나)는 `sections`, 시는 `verse`, 출처는 `source`), 고르는 항목은 `question`의 `bogi`, 서술형 조건은 `conditions`.
 
 ## 그림
 

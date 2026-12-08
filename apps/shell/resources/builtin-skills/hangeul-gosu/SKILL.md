@@ -45,8 +45,8 @@ metadata:
 | 소식지, 뉴스레터, 사보, 학급 신문 | 소식지 | `make_news.py` | casual |
 | 행사 안내, 프로그램 안내, 초대장 | 행사 안내 | `make_guide.py` | casual |
 | 안내 책자, 이용 안내, 생활 안내, 연수·교육 안내 | 안내 책자 | `make_guide.py`(표지 + 쪽), 한 장이면 `make_letter.py` | casual |
-| 활동지, 학습지, 워크시트 | 활동지 | `make_worksheet.py`(큰 활동마다 새 쪽, 답 길이만큼 쓰는 자리, 자기 점검). 짜임과 물음 규칙은 `rules/content.md` '활동지·형성평가지' | school |
-| 형성평가, 형성평가지, 쪽지 시험, 확인 문제 | 형성평가지 | `make_formative.py`(두 단, 선택지는 한 줄에 하나, 새 쪽에 정답 및 해설). 물음 하나에 목표 하나, 오답은 실제 오해로 | school |
+| 활동지, 학습지, 워크시트 | 활동지 | 설계서 `spec_worksheet.json`(카드 머리, 큰 번호 지시문, 쓰는 표), 사고 도식 `spec_worksheet_organizers.json`, 생각 틀 `spec_worksheet_routines.json`. 틀은 학습 목표의 사고로 고른다. 짜임과 규칙은 `rules/content.md` '활동지·형성평가지' | school |
+| 형성평가, 형성평가지, 쪽지 시험, 확인 문제 | 형성평가지 | 설계서 `spec_formative.json`, 긴 지문 `spec_formative_passage.json`(두 단, 선택지는 길이로 배치, <보기>·<조건>·지문 상자, 새 쪽에 빠른 정답 표와 해설). 물음 하나에 목표 하나, 오답은 실제 오해로 | school |
 | 보도자료, 보도 참고자료 | 보도자료 | 견본 없음. 맨 위 '보도자료'와 기관 이름 → 보도 시점·배포 일시·담당·연락처 표(`keyvalue`) → 제목 → 부제 '-' 두세 줄 → □ 본문(인용은 끝 쪽) → 붙임 | formal |
 
 갈래가 둘로 읽히면(예: "운영 결과를 주민·학부모에게 알리는 글"은 안내문) 읽는 사람과 보내는 방식으로 고르고, 무엇으로 골랐는지 전달할 때 한 줄로 밝힌다.

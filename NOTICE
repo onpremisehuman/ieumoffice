@@ -250,7 +250,9 @@ written for IeumOffice and are under this project's license.
   under the ISC License (assets/LUCIDE-LICENSE.txt), as upstream ships them.
   Modified: changes made for IeumOffice on top of that commit (page drawing
   through an outside command given as GOSU_RENDER_CMD, two report presets,
-  worksheet and formative-quiz presets, Windows text encoding), a section
+  worksheet and formative-quiz presets, Windows text encoding, worksheet
+  writing tables, thinking frames and blank organizers in engine/thinking.py,
+  a light worksheet style and formative-quiz typesetting), a section
   for IeumOffice ("이음오피스에서") right after the front matter of SKILL.md
   with metadata.ieum-editors added to it, and ieumoffice-basic.md, the
   guide the basic AI window reads in place of SKILL.md.
