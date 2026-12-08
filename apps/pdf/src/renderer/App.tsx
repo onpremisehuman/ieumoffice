@@ -424,6 +424,7 @@ import {
   isPictureFile,
   pageImageBytes,
 } from './image-drop'
+import { dragCarriesPdfs, sortDroppedFiles } from './pdf-drop'
 import { SignDropOverlay, signPlaceK, imagePlaceK, staticFormFillPlaceK } from './SignDropOverlay'
 import { SIGN_COLOR_KEY, parseSignColor } from './signature-colors'
 import {
@@ -8449,6 +8450,115 @@ export default function App() {
     })
   }
 
+  // ── PDFs (and pictures) dropped on the thumbnails as new pages ──
+  /** The password prompt for a dropped PDF; its answer resolves `dropPwResolveRef` */
+  const [dropPw, setDropPw] = useState<{ name: string; value: string; wrong: boolean } | null>(null)
+  const dropPwResolveRef = useRef<((password: string | null) => void) | null>(null)
+  /** Ask for a dropped PDF's password; null = the person cancelled */
+  const askDropPassword = (name: string, wrong: boolean): Promise<string | null> =>
+    new Promise((resolve) => {
+      dropPwResolveRef.current = resolve
+      setDropPw({ name, value: '', wrong })
+    })
+  const answerDropPassword = (password: string | null) => {
+    const resolve = dropPwResolveRef.current
+    dropPwResolveRef.current = null
+    setDropPw(null)
+    resolve?.(password)
+  }
+  const pdfDropAllowed = (e: ReactDragEvent): boolean =>
+    !!filePath && !!window.pdfApi.insertDroppedPages && dragCarriesPdfs(e.dataTransfer)
+
+  /** Plain bytes of a dropped PDF, asking for its password when it has one; null = leave it out */
+  const unlockDroppedPdf = async (file: File): Promise<Uint8Array | null> => {
+    let bytes: Uint8Array
+    try {
+      bytes = new Uint8Array(await file.arrayBuffer())
+    } catch {
+      return null
+    }
+    // an empty password also opens a file that only carries the author's limits
+    let outcome = await window.pdfApi.decryptPdf(bytes, '').catch(() => null)
+    let wrong = false
+    while (outcome && !outcome.ok && outcome.reason === 'wrong-password') {
+      const password = await askDropPassword(file.name, wrong)
+      if (password === null) return null
+      outcome = await window.pdfApi.decryptPdf(bytes, password).catch(() => null)
+      wrong = true
+    }
+    return outcome?.ok ? outcome.bytes : null
+  }
+
+  /** Insert dropped PDFs and pictures in drop order after a page (original index); -1 = front */
+  const insertDroppedFiles = async (afterOrigIdx: number, files: File[]): Promise<void> => {
+    const insert = window.pdfApi.insertDroppedPages
+    if (!filePath || !insert) return
+    if (readOnly) {
+      showNotice(readOnlyReason)
+      return
+    }
+    if (documentEncrypted || encryption !== null) {
+      showNotice(t('pageClipProtected'))
+      return
+    }
+    const items: Array<{ kind: 'pdf' | 'image'; bytes: Uint8Array }> = []
+    let skipped = 0
+    for (const { file, kind } of sortDroppedFiles(files)) {
+      const bytes =
+        kind === 'pdf'
+          ? await unlockDroppedPdf(file)
+          : kind === 'image'
+            ? await pageImageBytes(file)
+            : null
+      if (bytes && kind !== 'other') items.push({ kind, bytes })
+      else skipped++
+    }
+    if (items.length === 0) {
+      showNotice(t('pdfDropNone'))
+      return
+    }
+    // pictures take the size of the page they follow (the first page for the front)
+    const order = visListOf(orderRef.current)
+    const neighbor = afterOrigIdx >= 0 ? afterOrigIdx : order[0]
+    const size =
+      neighbor !== undefined && (allSizes[neighbor] ?? blankSizeNow(neighbor))
+        ? geomDispSize(pageGeomRef.current(neighbor))
+        : { width: 595.28, height: 841.89 }
+    // the flush bakes the visible order into the file, so the anchor becomes its visible position
+    const afterPageIndex = afterOrigIdx >= 0 ? order.indexOf(afterOrigIdx) : -1
+    await flushThen(async () => {
+      const before = await window.pdfApi.readFile(filePath)
+      const result = await insert({
+        path: filePath,
+        afterPageIndex,
+        items,
+        paper: { w: size.width, h: size.height },
+      })
+      if (!result.ok) {
+        if (result.protected) showNotice(t('pageClipProtected'))
+        else opFailed(result.error)
+        return
+      }
+      // nothing was written: no reload, and no Undo step that would do nothing
+      if (result.insertedCount === 0) {
+        showNotice(t('pdfDropNone'))
+        return
+      }
+      await aiReadRef.current?.afterPageOperation().catch(() => null)
+      await reloadWritten(before)
+      // the reloaded file is in visible order: the new pages follow the anchor
+      const first = afterPageIndex + 1
+      setPageSel({
+        pages: Array.from({ length: result.insertedCount }, (_, i) => first + i),
+        anchor: first,
+      })
+      setPasteLanding(first)
+      const added = t('pdfDropPagesAdded', { n: result.insertedCount })
+      const left = skipped + result.skippedCount
+      showNotice(left > 0 ? `${added} · ${t('pdfDropSkipped', { n: left })}` : added)
+    })
+  }
+
   /** Pending edit like a new slide in Slides: shows up at once, drags, undoes, lands in the file on save. -1 / null = first page */
   const insertBlankPage = (
     afterOrigIdx: number | null,
@@ -12331,8 +12441,8 @@ export default function App() {
                     thumbDragScroll.track(e.clientY)
                     return
                   }
-                  // pictures dragged in from the OS land between the thumbnails as new pages
-                  if (!imageDropAllowed(e)) return
+                  // pictures and PDFs dragged in from the OS land between the thumbnails as new pages
+                  if (!imageDropAllowed(e) && !pdfDropAllowed(e)) return
                   e.preventDefault()
                   e.dataTransfer.dropEffect = 'copy'
                   thumbDragScroll.track(e.clientY)
@@ -12351,7 +12461,12 @@ export default function App() {
                 }}
                 onDrop={(e) => {
                   thumbDragScroll.stop()
-                  if (dragFrom !== null || !imageDropAllowed(e)) {
+                  const files = droppedFiles(e.dataTransfer)
+                  // a drop holding a PDF takes the PDF path, even on a read-only document:
+                  // it says why nothing went in instead of opening the file
+                  const withPdf =
+                    pdfDropAllowed(e) && sortDroppedFiles(files).some((f) => f.kind === 'pdf')
+                  if (dragFrom !== null || (!withPdf && !imageDropAllowed(e))) {
                     setImageDropSlot(null)
                     return
                   }
@@ -12359,10 +12474,10 @@ export default function App() {
                   e.preventDefault()
                   const slot = thumbSlotAt(e.currentTarget, e.clientY)
                   setImageDropSlot(null)
-                  void insertImagePages(
-                    slot > 0 ? (visList[slot - 1] ?? -1) : -1,
-                    droppedFiles(e.dataTransfer),
-                  )
+                  const anchor = slot > 0 ? (visList[slot - 1] ?? -1) : -1
+                  void (withPdf
+                    ? insertDroppedFiles(anchor, files)
+                    : insertImagePages(anchor, files))
                 }}
                 onDragEnd={thumbDragScroll.stop}
                 onContextMenu={(e) => {
@@ -12616,7 +12731,11 @@ export default function App() {
                 e.preventDefault()
                 const v = visList.indexOf(at.origIdx)
                 const anchor = at.after ? at.origIdx : v > 0 ? (visList[v - 1] ?? -1) : -1
-                void insertImagePages(anchor, droppedFiles(e.dataTransfer))
+                const files = droppedFiles(e.dataTransfer)
+                // documents dropped along with the pictures open in tabs, as they would alone
+                const docs = files.filter((f) => !isPictureFile(f))
+                if (docs.length > 0) window.pdfApi.openDroppedDocuments?.(docs)
+                void insertImagePages(anchor, files)
               }}
               onScroll={() => {
                 handleScroll()
@@ -15015,6 +15134,18 @@ export default function App() {
                   </div>
                 </div>
               </div>
+            )}
+            {dropPw && (
+              <PasswordDialog
+                fileName={dropPw.name}
+                value={dropPw.value}
+                wrong={dropPw.wrong}
+                body={t('pdfDropPwBody', { name: dropPw.name })}
+                submitLabel={t('pdfDropPwSubmit')}
+                onChange={(value) => setDropPw((o) => (o ? { ...o, value, wrong: false } : o))}
+                onSubmit={() => answerDropPassword(dropPw.value)}
+                onCancel={() => answerDropPassword(null)}
+              />
             )}
             {splitDlg && (
               <SplitDialog
