@@ -372,6 +372,7 @@ import {
   requestHwpSave,
   requestHwpSubmissionSave,
   setHwpFileSavedHook,
+  setHwpGosuBuilder,
   setHwpPasswordPrompt,
 } from '../../../hwp/src/main/hwp-main'
 import {
@@ -798,6 +799,7 @@ import {
 } from './detached-windows'
 import { applyUpdateChannel, checkForUpdatesNow, initAutoUpdater } from './updater'
 import { bundledPythonStatus, startBundledPythonCheck } from './bundled-python'
+import { gosuBuilder, stopGosuBuilds } from './gosu-build'
 import { agentCommandEnvOf, appInstallDirs } from './agent/agent-command-env'
 import { cancelUpdateRestart, reopenedByInstaller, updateRestartRequested } from './update-restart'
 import { isUpdateChannel, type UpdateChannel } from '../shared/update-api'
@@ -6191,6 +6193,8 @@ function createShellWindow(): void {
   setSheetsPasswordPrompt(documentPasswordPrompt)
   setSlidesPasswordPrompt(documentPasswordPrompt)
   setHwpPasswordPrompt(documentPasswordPrompt)
+  // the Hangul editor's document build from a hangeul-gosu spec (bundled Python)
+  setHwpGosuBuilder(gosuBuilder())
   // docs' save-as / silent first save lands on a new path → sync the tab title too
   setDocsFileSavedHook((wc, path) => {
     manager.setTabFileFor(wc.id, path)
@@ -12070,6 +12074,7 @@ function releaseAppResources(): void {
   void mcpHub?.stopAll()
   stopQuickLookRuntime()
   cleanupPdfToolsOnQuit()
+  stopGosuBuilds()
   shutdownSubscriptionChildren()
   // after the programs were told to end: their folders hold conversation records
   removeTrackedTempDirsSync()
@@ -12083,5 +12088,6 @@ process.on('exit', () => {
   fileIndexer?.stop()
   stopParseSidecar()
   cleanupPdfToolsOnQuit()
+  stopGosuBuilds()
   shutdownSubscriptionChildren()
 })
