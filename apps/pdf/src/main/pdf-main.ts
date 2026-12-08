@@ -75,6 +75,8 @@ import type {
   InsertBlankPageResult,
   InsertImagePagesRequest,
   InsertImagePagesResult,
+  InsertDroppedPagesRequest,
+  InsertDroppedPagesResult,
   InsertPdfRequest,
   InsertPdfResult,
   CopyPagesRequest,
@@ -123,6 +125,7 @@ import {
   extractPagesBytes,
   insertBlankPageBytes,
   insertPdfBytes,
+  insertPdfSourcesBytes,
   mergePagesBytes,
   mergePdfBytes,
   readStaticFormFills,
@@ -2520,6 +2523,69 @@ function registerPdfIpc(): void {
         )
         await writeOwnFile(e.sender.id, path, () => writePdfAtomically(path, merged))
         return { ok: true, insertedCount: count }
+      } catch (err) {
+        return { ok: false, error: err instanceof Error ? err.message : String(err) }
+      }
+    },
+  )
+
+  // PDFs and pictures dropped on the thumbnails, in drop order and in one write.
+  // The bytes come from the view (it unlocks password PDFs first through
+  // decryptPdf), so each item is checked here and a bad one is only skipped.
+  ipcMain.handle(
+    PDF_CHANNELS.insertDroppedPages,
+    async (e, request: InsertDroppedPagesRequest): Promise<InsertDroppedPagesResult> => {
+      const { path, afterPageIndex, items, paper } = request ?? {}
+      if (!pdfPathGranted(e.sender.id, path)) {
+        return { ok: false, error: 'pdf: path not granted to this view' }
+      }
+      if (!Array.isArray(items)) return { ok: false, error: 'pdf: malformed drop request' }
+      const w = Number(paper?.w)
+      const h = Number(paper?.h)
+      const paperPt =
+        Number.isFinite(w) && Number.isFinite(h) && w > 0 && h > 0
+          ? { w: Math.min(w, h), h: Math.max(w, h) }
+          : null
+      try {
+        const target = new Uint8Array(await readFile(path))
+        if (pdfLooksEncrypted(target))
+          return { ok: false, error: 'pdf: protected', protected: true }
+        const sources: Uint8Array[] = []
+        let skippedCount = 0
+        for (const item of items as unknown[]) {
+          const it = item as { kind?: unknown; bytes?: unknown } | null
+          const bytes = it?.bytes
+          if (!(bytes instanceof Uint8Array)) {
+            skippedCount++
+          } else if (it?.kind === 'pdf') {
+            // a PDF the view did not unlock would land without its protection
+            if (pdfLooksEncrypted(bytes)) skippedCount++
+            else sources.push(bytes)
+          } else if (it?.kind === 'image' && readImageInfo(bytes) !== null) {
+            try {
+              sources.push(
+                await imagesToPdfBytes([bytes], {
+                  paper: paperPt,
+                  marginPt: 0,
+                  orientation: 'auto',
+                }),
+              )
+            } catch {
+              skippedCount++
+            }
+          } else {
+            skippedCount++
+          }
+        }
+        const { merged, count, skipped } = await insertPdfSourcesBytes(
+          target,
+          sources,
+          typeof afterPageIndex === 'number' ? afterPageIndex : -1,
+        )
+        skippedCount += skipped.length
+        if (!merged) return { ok: true, insertedCount: 0, skippedCount }
+        await writeOwnFile(e.sender.id, path, () => writePdfAtomically(path, merged))
+        return { ok: true, insertedCount: count, skippedCount }
       } catch (err) {
         return { ok: false, error: err instanceof Error ? err.message : String(err) }
       }

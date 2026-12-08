@@ -1134,6 +1134,37 @@ export async function insertPdfBytes(
   return { merged: await dst.save({ useObjectStreams: false }), count: copied.length }
 }
 
+/**
+ * Insert every page of several PDFs, in order, after afterPageIndex (-1 = front).
+ * A source that does not load (damaged, or still encrypted) is left out and its
+ * index reported in `skipped`; the others still go in. `merged` is null when no
+ * source could be read, so the caller writes nothing.
+ */
+export async function insertPdfSourcesBytes(
+  bytes: Uint8Array,
+  sources: Uint8Array[],
+  afterPageIndex: number,
+): Promise<{ merged: Uint8Array | null; count: number; skipped: number[] }> {
+  const dst = await PDFDocument.load(bytes, { updateMetadata: false })
+  let at = Math.min(Math.max(afterPageIndex + 1, 0), dst.getPageCount())
+  let count = 0
+  const skipped: number[] = []
+  for (let i = 0; i < sources.length; i++) {
+    let copied: PDFPage[]
+    try {
+      const src = await PDFDocument.load(sources[i]!, { updateMetadata: false })
+      copied = await dst.copyPages(src, src.getPageIndices())
+    } catch {
+      skipped.push(i)
+      continue
+    }
+    for (const p of copied) dst.insertPage(at++, p)
+    count += copied.length
+  }
+  if (count === 0) return { merged: null, count: 0, skipped }
+  return { merged: await dst.save({ useObjectStreams: false }), count, skipped }
+}
+
 /** Insert a blank page after afterPageIndex (-1 = front), sized like the neighboring page */
 export async function insertBlankPageBytes(
   bytes: Uint8Array,

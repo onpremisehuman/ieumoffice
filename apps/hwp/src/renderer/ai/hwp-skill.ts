@@ -88,6 +88,19 @@ import type {
   WebSearchResult,
 } from '../../shared/ipc'
 import { appendHwpMemoReply } from './memo-attach'
+import {
+  BUILD_DOCUMENT_NOTE,
+  BUILD_DOCUMENT_TOOL,
+  BUILD_DOCUMENT_TOOL_NAME,
+  BUILD_ROUTE_LINES,
+  PictureIds,
+  addAttachedPictures,
+  fileUrlPath,
+  pictureIdsContext,
+  runBuildDocument,
+  type BuiltSpot,
+  type GosuBuildDeps,
+} from './gosu-build-tool'
 import type { StringKey } from '../i18n/locale'
 
 /** Document text attached to every user message; longer documents are read on demand. */
@@ -227,6 +240,12 @@ export interface HwpSkillDeps {
   internetToolsEnabled?: () => Promise<boolean> | boolean
   /** Web search handler used by `search_references` (falls back to `window.hwpApi.webSearch`). */
   webSearch?: (query: string, maxResults?: number) => Promise<WebSearchResult>
+  /**
+   * Building a whole document from a hangeul-gosu spec (build_document): offered while
+   * `offered()` says the skill is on for this editor and the window can build. Absent:
+   * never offered, and the system text routes new documents to the older skills.
+   */
+  gosu?: GosuBuildDeps
 }
 
 export interface HwpSkill {
@@ -246,6 +265,11 @@ export interface HwpSkill {
    * before, the paragraphs it added and the cut-off cells counted at its start, is forgotten.
    */
   beginRun(): void
+  /**
+   * A new conversation starts: the picture ids and the place of the last built document
+   * belong to the one before and are forgotten.
+   */
+  resetConversation(): void
 }
 
 /** Told to the model where a whole attached file can be opened as a new document. */
@@ -289,6 +313,12 @@ export const WEB_OFF_NOTE =
 /** Told to the model when the panel knows that no connection can look at a picture. */
 export const PICTURE_ANALYSIS_OFF_NOTE =
   '\n\nNote: analyze_picture is currently unavailable (no AI connection that can look at pictures and no picture-reading API key in Settings). Do not call it or promise to describe a picture: you cannot see what a picture of the document shows, so say that instead of guessing.'
+
+/** Where a test paper, a worksheet and a school office document go while build_document is not offered */
+const OLD_ROUTE_LINES = [
+  '- A test paper (시험지, 평가, 고사), from scratch or in a form that is open: read the skill hwp-exam-paper with use_skill before the first change, and follow it. A worksheet (학습지), a formative quiz (형성평가) or a quiz sheet: read the skill hwp-worksheet with use_skill before the first change, and follow it; it gets the test-paper form (B4, approval box, points, page border, end mark) only when asked.',
+  '- A document of a school office (기안문, 공문, 계획서, 가정통신문, 결과 보고서, 회의록, 출장 복명서, 협조 회신, 보도자료), from scratch or in a form that is open: read the skill school-documents with use_skill before the first change, and follow it.',
+].join('\n')
 
 const SYSTEM_PROMPT = [
   brandText(
@@ -405,8 +435,7 @@ const SYSTEM_PROMPT = [
   '- When you write a document from scratch (an empty document, or one whose text is all in the default look) and neither a template nor a skill fixes its look, give it the look that kind of document has, without being asked: a run of default text is not a finished report. Decide the look from what the document is and who reads it, and keep it through the whole document.',
   '- A report or a plan inside a public office, a school or a company (보고서, 계획서, written in 개조식): a title box; heading lines marked □ in a heavy gothic of 15 to 16 pt with space above; items marked ○ in a serif text face of 13 to 15 pt; sub-items marked - and notes marked ※ a little smaller; line spacing of 160 to 180 percent; each level set further in with margin_left (the top level at 0, where the text of the page starts) and given indent "mark", so that a second line starts under the text and not under the mark; tables with a shaded header row.',
   '- Numbered levels, when the user asks for them or the organisation writes that way (Ⅰ, 1., 가., 1), 가), (1), (가), ① from the top level down, the order of Korean official documents): type the number as text at the start of each paragraph, and count each level from its first value again under a new parent. Give each level a style of its own and apply it with one rule by numbered ("1." is every 1. 2. 3. … paragraph, "가." every 가. 나. 다. …): the top level heaviest and largest and at margin_left 0, each level below lighter and set in from the one above by two half-width spaces (2타, one Hangul character: a margin_left larger by the size of its text in points, 13 pt more for 13 pt text), one space between each mark and its words, and each with indent "mark" so that a second line starts under the first letter of its words and not under the mark, as the official rules (행정업무운영 편람) want. Bold is for levels that hold short headings: a level whose lines are sentences stays regular.',
-  '- A test paper (시험지, 평가, 고사), from scratch or in a form that is open: read the skill hwp-exam-paper with use_skill before the first change, and follow it. A worksheet (학습지), a formative quiz (형성평가) or a quiz sheet: read the skill hwp-worksheet with use_skill before the first change, and follow it; it gets the test-paper form (B4, approval box, points, page border, end mark) only when asked.',
-  '- A document of a school office (기안문, 공문, 계획서, 가정통신문, 결과 보고서, 회의록, 출장 복명서, 협조 회신, 보도자료), from scratch or in a form that is open: read the skill school-documents with use_skill before the first change, and follow it.',
+  OLD_ROUTE_LINES,
   '- A notice or a letter to people outside (안내문, 가정통신문): a centred title with a frame or lines, full sentences in one text face of 11 to 12 pt at about 160 percent, the date and the sender centred or right-aligned at the end, and little decoration. A reply slip goes under a cut line: one paragraph of dashes with 절취선 in the middle, centred (type it as "- - - 절취선 - - -": the app writes as many dashes on each side as fit one line), and is a table of plain grid lines with the blanks to fill in.',
   '- An official letter (공문): no decoration; its fixed parts in one text face of 12 to 13 pt. Its body items are the numbered levels above (1., 가., 1), 가) …): the first level at margin_left 0 with no space before its mark, and a single item with no mark at all.',
   '- The Ministry of the Interior and Safety guideline format (행안부 형식), or when the user asks for a plain document: no title box, no shading and no colour, prose paragraphs, fonts every PC has. A skill that says how the document must look is followed before these lines.',
@@ -474,6 +503,10 @@ const SYSTEM_PROMPT = [
   '- Say that you changed the document only for changes a tool reported done. Do not describe edits you are about to make instead of making them: call the tool. When a tool refused or failed, say what was not done and why.',
   '- Write every reply in the language the user writes in, the summary after edits included, even though tool results come back in English.',
 ].join('\n')
+
+/** The system text while build_document is offered: new documents are built, not typed */
+const SYSTEM_PROMPT_WITH_BUILD =
+  SYSTEM_PROMPT.replace(OLD_ROUTE_LINES, BUILD_ROUTE_LINES) + BUILD_DOCUMENT_NOTE
 
 /** The character formatting a format tool takes, as schema properties. */
 const TEXT_FORMAT_SCHEMA = {
@@ -1102,6 +1135,11 @@ const TOOLS: HwpToolDef[] = [
         width_pt: {
           type: 'number',
           description: 'width on the page in points, 24 to 600, default 240',
+        },
+        insert: {
+          type: 'boolean',
+          description:
+            'false: do not put the picture into the document; it gets an id for build_document (where is then not needed). Default true.',
         },
       },
       required: ['where', 'prompt'],
@@ -2595,6 +2633,18 @@ const withoutEditsMark = ({ edits: _edits, ...tool }: HwpToolDef): AgentToolDef 
 const OFFERED_TOOLS = TOOLS.map(withoutEditsMark)
 const OFFERED_OPEN_GENERATED_HWP = withoutEditsMark(OPEN_GENERATED_HWP_TOOL)
 const OFFERED_IMPORT_ATTACHMENT = withoutEditsMark(IMPORT_ATTACHMENT_TOOL)
+
+/** generate_image without its insert option, as it is offered while build_document is not */
+function withoutInsertOption(tool: AgentToolDef): AgentToolDef {
+  const schema = tool.inputSchema as { properties: Record<string, unknown> }
+  const { insert: _insert, ...properties } = schema.properties
+  return { ...tool, inputSchema: { ...tool.inputSchema, properties } }
+}
+
+/** generate_image with its insert option: where is needed only for a picture put into the document */
+function withInsertOption(tool: AgentToolDef): AgentToolDef {
+  return { ...tool, inputSchema: { ...tool.inputSchema, required: ['prompt'] } }
+}
 
 const DECLARED_NAME_OF_READ_KEY = new Map([
   ['lineSpacing', 'line_spacing'],
@@ -4263,6 +4313,17 @@ export function createHwpSkill(deps: HwpSkillDeps): HwpSkill {
   const pictureAnalysisOn = (): boolean => deps.pictureAnalysisAvailable?.() !== false
   const webOn = (): boolean => deps.webAvailable?.() !== false
   let context = ''
+  /** live: build_document is offered in this run */
+  const buildOn = (): boolean => !!deps.gosu && deps.gosu.offered()
+  /** the picture ids of this conversation, for build_document */
+  const pictureIds = new PictureIds()
+  /** where this conversation's last built document went; the count names each build */
+  const builds: { earlier: BuiltSpot | null; seq: number } = { earlier: null, seq: 0 }
+  /** the pictures attached to this chat get their ids (in the order the panel lists them); other files none */
+  const pictureIdsNow = (): PictureIds =>
+    addAttachedPictures(pictureIds, deps.attachmentNames?.() ?? [], (name) =>
+      deps.attachmentPath?.(name),
+    )
   /** the runs the user selected, as they stand now (a replacement moves them on) */
   let selection: AgentSegment[] | null = null
   let selectionInTable = false
@@ -5199,6 +5260,12 @@ export function createHwpSkill(deps: HwpSkillDeps): HwpSkill {
       case 'generate_image': {
         const prompt = textArg(call, 'prompt')?.trim() ?? ''
         if (!prompt) return bad(call, 'prompt must be a non-empty string')
+        const keepOut = call.input.insert === false
+        if (keepOut && !buildOn()) {
+          return bad(call, 'insert false is only for build_document, which is not available now')
+        }
+        // a picture for the document needs its place before anything is made
+        if (!keepOut && !placeArgs(call)) return bad(call, WHERE_HELP)
         const tooWide = pictureWidthRefusal(call.input.width_pt)
         if (tooWide) return bad(call, tooWide)
         const aspectRatio = textArg(call, 'aspectRatio')?.trim() ?? ''
@@ -5211,6 +5278,19 @@ export function createHwpSkill(deps: HwpSkillDeps): HwpSkill {
         })
         if (signal?.aborted) return bad(call, 'stopped by the user; the picture was not inserted')
         if (!generated.url) return bad(call, generated.error ?? 'image generation failed')
+        if (keepOut) {
+          // kept for a built document: the open document is not touched
+          const path = fileUrlPath(generated.url)
+          if (!path) return bad(call, 'the picture was made but could not be kept for a build')
+          const id = pictureIds.idFor(path, `made: ${prompt.slice(0, 80)}`)
+          return {
+            output:
+              `Made the picture; it was not put into the document. Its id is "${id}": write {"image": "${id}"} in a build_document spec.` +
+              (generated.note ? `\nNote: ${generated.note}` : ''),
+            mutated: false,
+            summary: label('aiToolImport', { name: id }),
+          }
+        }
         const inserted = await insertPictureFromUrl(call, generated.url, prompt, signal)
         // the shared tool's remark (e.g. Codex picked the image model) reaches the model
         return generated.note
@@ -9244,7 +9324,7 @@ export function createHwpSkill(deps: HwpSkillDeps): HwpSkill {
           deps.attachmentNames?.() ?? [],
           'call insert_image with attachment set to the name',
         )
-        let base = SYSTEM_PROMPT + attached
+        let base = (buildOn() ? SYSTEM_PROMPT_WITH_BUILD : SYSTEM_PROMPT) + attached
         if (deps.loadGeneratedHwpx) base += OPEN_GENERATED_HWP_NOTE
         if (deps.importAttachment) base += IMPORT_ATTACHMENT_NOTE
         if (!imageGenOn()) base += IMAGE_GEN_OFF_NOTE
@@ -9257,12 +9337,24 @@ export function createHwpSkill(deps: HwpSkillDeps): HwpSkill {
         if (deps.loadGeneratedHwpx) offered.push(OFFERED_OPEN_GENERATED_HWP)
         if (deps.importAttachment) offered.push(OFFERED_IMPORT_ATTACHMENT)
         if (!imageGenOn()) offered = offered.filter((tool) => tool.name !== 'generate_image')
+        const building = buildOn()
+        offered = offered.map((tool) =>
+          tool.name !== 'generate_image'
+            ? tool
+            : building
+              ? withInsertOption(tool)
+              : withoutInsertOption(tool),
+        )
+        if (building) offered.push(BUILD_DOCUMENT_TOOL)
         if (!pictureAnalysisOn())
           offered = offered.filter((tool) => tool.name !== 'analyze_picture')
         if (!webOn()) offered = offered.filter((tool) => !WEB_TOOLS.has(tool.name))
         return offered
       },
-      buildContext: () => [context, selectionContext()].filter(Boolean).join('\n\n'),
+      buildContext: () =>
+        [context, selectionContext(), buildOn() ? pictureIdsContext(pictureIdsNow()) : '']
+          .filter(Boolean)
+          .join('\n\n'),
       verifyResponse: async (_text, executed) => {
         const before = cutAtStart
         if (typeof before !== 'number') return null
@@ -9280,6 +9372,12 @@ export function createHwpSkill(deps: HwpSkillDeps): HwpSkill {
         return `More table cells are cut off now than before this request (${before} -> ${now.length}): ${cells.join('; ')}${rest}.${earlier} Make fit only the cells you wrote in this run (format_cells row_height_mm, or a shorter text) and leave the others as they are, call check_layout to see that they fit, then answer.`
       },
       executeTool: async (given, signal) => {
+        if (given.name === BUILD_DOCUMENT_TOOL_NAME) {
+          if (!deps.gosu || !buildOn()) return bad(given, `unknown tool: ${given.name}`)
+          return runBuildDocument(given, signal, deps.gosu, pictureIdsNow(), builds, (name) =>
+            label('aiToolImport', { name }),
+          )
+        }
         const tool = TOOL_BY_NAME.get(given.name)
         if (!tool) return run(given, signal)
         const prepared = prepareInput(tool, given.input)
@@ -9315,6 +9413,10 @@ export function createHwpSkill(deps: HwpSkillDeps): HwpSkill {
       selection = scope && scope.segments.length > 0 ? scope.segments : null
       selectionInTable = scope?.inTable === true
       selectionContiguous = scope?.contiguous === true
+    },
+    resetConversation: () => {
+      pictureIds.reset()
+      builds.earlier = null
     },
     beginRun: () => {
       addedThisRun = []

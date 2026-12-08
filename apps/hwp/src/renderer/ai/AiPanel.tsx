@@ -84,6 +84,7 @@ import {
   windowMcpState,
   windowMcpUsableServers,
   windowOutboundBridge,
+  windowUserSkillsBridge,
   toolStepLabel,
 } from '@genoffice/agent-core'
 import {
@@ -115,6 +116,12 @@ import {
   type SelectionScope,
 } from './selection-scope'
 import { createHwpSkill, type HwpChange } from './hwp-skill'
+import {
+  gosuBuildOffered,
+  gosuSkillOn,
+  type BuiltPlacement,
+  type BuiltSpot,
+} from './gosu-build-tool'
 import { hwpMemosToReviewMemos } from './memo-attach'
 import {
   hwpChangeCount,
@@ -322,6 +329,7 @@ export function AiPanel({
   onPrefillTaken,
   marksOnPage,
   loadGeneratedHwpx,
+  placeBuiltDocument,
 }: {
   /** the document operations of the open editor */
   bridge: AgentBridge
@@ -353,6 +361,12 @@ export function AiPanel({
   ) => Promise<
     { ok: true; mode: 'current' | 'new-tab'; title: string } | { ok: false; error: string }
   >
+  /** put a document build_document made into this empty tab, over the earlier result, or into a new tab */
+  placeBuiltDocument?: (
+    bytes: Uint8Array,
+    name: string,
+    earlier: BuiltSpot | null,
+  ) => Promise<BuiltPlacement>
 }): ReactElement {
   const { lang, t } = useI18n()
   const [chat, setChat] = useState<ChatEntry[]>([])
@@ -865,6 +879,35 @@ export function AiPanel({
   const runRequestRef = useRef('')
   const loadGeneratedHwpxRef = useRef(loadGeneratedHwpx)
   loadGeneratedHwpxRef.current = loadGeneratedHwpx
+  const placeBuiltDocumentRef = useRef(placeBuiltDocument)
+  placeBuiltDocumentRef.current = placeBuiltDocument
+  /** hangeul-gosu is listed and on for this editor (so the bundled Python is there) */
+  const gosuOnRef = useRef(false)
+  /** the skill list read in flight; a send waits for it so its first request knows the tool */
+  const gosuReadRef = useRef<Promise<void>>(Promise.resolve())
+  useEffect(() => {
+    const skillsBridge = windowUserSkillsBridge()
+    if (!skillsBridge) return
+    let alive = true
+    let seq = 0
+    const read = () => {
+      const mine = ++seq
+      gosuReadRef.current = skillsBridge
+        .list()
+        .then((raw) => {
+          if (alive && mine === seq) gosuOnRef.current = gosuSkillOn(raw)
+        })
+        .catch(() => {
+          if (alive && mine === seq) gosuOnRef.current = false
+        })
+    }
+    read()
+    const off = skillsBridge.onChanged(read)
+    return () => {
+      alive = false
+      off()
+    }
+  }, [])
   const skillRef = useRef<ReturnType<typeof createHwpSkill> | null>(null)
   if (!skillRef.current)
     skillRef.current = createHwpSkill({
@@ -895,6 +938,29 @@ export function AiPanel({
         }
         const request = handOver ? runRequestRef.current.trim() : ''
         return window.hwpApi.importAttachmentAsDocument(attachment.path, request || undefined)
+      },
+      // build_document: only with the skill on, a window that builds and a tab to put it in
+      gosu: {
+        offered: () =>
+          gosuBuildOffered({
+            skillOn: gosuOnRef.current,
+            canBuild: typeof window.hwpApi.gosuBuild === 'function',
+            canPlace: !!placeBuiltDocumentRef.current,
+          }),
+        build: (request) =>
+          window.hwpApi.gosuBuild
+            ? window.hwpApi.gosuBuild(request)
+            : Promise.resolve({
+                ok: false as const,
+                reason: 'unavailable' as const,
+                messages: ['document building is not available here'],
+              }),
+        cancel: (token) => window.hwpApi.gosuCancel?.(token) ?? Promise.resolve(false),
+        place: (bytes, name, earlier) => {
+          const fn = placeBuiltDocumentRef.current
+          if (!fn) return Promise.resolve({ ok: false as const, error: 'no tab to open it in' })
+          return fn(bytes, name, earlier)
+        },
       },
       loadGeneratedHwpx: (path) => {
         const fn = loadGeneratedHwpxRef.current
@@ -1265,6 +1331,9 @@ export function AiPanel({
           bridgeRef.current.foreignChanges().catch(() => null),
           sentAtts.length > 0 ? collectImages(sentAtts) : Promise.resolve([]),
           skillRef.current!.refreshContext(),
+          // right after launch the list waits for the bundled Python check; the first
+          // request must not go out before it says whether build_document is offered
+          gosuReadRef.current,
         ])
         settingsRef.current = settings
         runForeignRef.current = foreign
@@ -1434,6 +1503,7 @@ export function AiPanel({
     setBusy(false)
     setChat([])
     skills.resetConversation()
+    skillRef.current?.resetConversation()
     skillCards.reset()
     skillTemplates.reset()
     // question cards belong to the chat: an open one answers skip, all states go
