@@ -30,6 +30,7 @@ import { localFontNamesFor } from '@genoffice/font-metrics'
 import { getUiLang } from '@genoffice/i18n'
 import { registerHwpAttachmentIpc } from './attachments-ipc'
 import { registerHwpImageIpc } from './ai-image'
+import { registerHwpGosuBuildIpc } from './gosu-build-ipc'
 import { atomicWriteFile, copyFileReplacing } from './atomic-write'
 import { atomicWriteVia, withDocumentWriteLock } from '@genoffice/electron-utils/atomic-write'
 import { DocumentPassword } from '@genoffice/electron-utils/document-password'
@@ -751,6 +752,8 @@ function registerHwpIpc(): void {
   registerHwpImageIpc({
     filePathOf: (wcId) => savePathByWc.get(wcId) ?? openPathByWc.get(wcId) ?? null,
   })
+  // building a document from a hangeul-gosu spec; the shell supplies the runner
+  registerHwpGosuBuildIpc()
   const broadcastToHwpViews = (channel: string, payload: unknown): void => {
     if (typeof webContents?.fromId !== 'function') return
     for (const id of hwpViews) {
@@ -1864,6 +1867,9 @@ export function startHwpStandalone(): void {
  * goes, as with "Don't Save"); a tab's copy slot; the title a new document's copy is
  * listed under.
  */
+/** The shell's hangeul-gosu spec runner for the editor's build channel */
+export { setHwpGosuBuilder, type HwpGosuBuilder } from './gosu-build-ipc'
+
 export {
   hwpRecoveryDontSave as hwpDiscardRecoveryCopy,
   hwpRecoveryIdentity,

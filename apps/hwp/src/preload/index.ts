@@ -293,6 +293,8 @@ const api: HwpApi = {
     ipcRenderer.invoke(AI_CHANNELS.imageSearch, query, maxResults),
   generateImage: (op) => ipcRenderer.invoke(HWP_CHANNELS.aiGenerateImage, op),
   fetchImage: (url) => ipcRenderer.invoke(HWP_CHANNELS.fetchImage, url),
+  gosuBuild: (request) => ipcRenderer.invoke(HWP_CHANNELS.gosuBuild, request),
+  gosuCancel: (token) => ipcRenderer.invoke(HWP_CHANNELS.gosuCancel, token),
   getOutlineStyleMap: () => ipcRenderer.invoke(HWP_CHANNELS.getOutlineStyleMap),
   setOutlineStyleMap: (map) => ipcRenderer.invoke(HWP_CHANNELS.setOutlineStyleMap, map),
   onOutlineStyleMapChanged: (handler) => {

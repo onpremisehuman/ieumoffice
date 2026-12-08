@@ -10,6 +10,7 @@ import type {
   ImportPreviewPlan,
 } from '../../studio-plugin/citation-io.mjs'
 import type { BibEntry, BibEntryInput } from '../../studio-plugin/citation-styles.mjs'
+import type { GosuBuildRequest, GosuBuildResult } from './gosu-build'
 import type { SubscriptionApi } from './subscription-api'
 
 export type {
@@ -96,6 +97,10 @@ export const HWP_CHANNELS = {
   fetchImage: 'hwp:fetch-image',
   /** invoke({ mediaUrls, requirements }) �� MediaAnalysisResult: let the model look at a picture */
   analyzeMedia: 'hwp:analyze-media',
+  /** invoke(GosuBuildRequest) → GosuBuildResult: build a .hwpx from a hangeul-gosu spec */
+  gosuBuild: 'hwp:gosu-build',
+  /** invoke(token) → boolean: cancel that build of this tab (false when none runs) */
+  gosuCancel: 'hwp:gosu-cancel',
   /** invoke -> OutlineStyleMap: app-wide style-to-outline-level mapping */
   getOutlineStyleMap: 'hwp:get-outline-style-map',
   /** invoke(map | null) -> OutlineStyleMap: save or reset the app-wide outline style mapping */
@@ -1083,6 +1088,13 @@ export interface HwpApi {
   }>
   /** Download an image URL (or a generated-store file) in the main process */
   fetchImage(url: string): Promise<{ base64: string; mime: string } | null>
+  /**
+   * Build a .hwpx from a hangeul-gosu spec with the bundled Python (main process).
+   * Pictures in the spec are only `{"image": "<id>"}` with ids from `request.images`.
+   */
+  gosuBuild?(request: GosuBuildRequest): Promise<GosuBuildResult>
+  /** Cancel the running build with that token; false when none runs */
+  gosuCancel?(token: string): Promise<boolean>
   /** Read the app-wide Hangul outline style-to-level mapping */
   getOutlineStyleMap?(): Promise<OutlineStyleMap>
   /** Save the app-wide Hangul outline style-to-level mapping, or pass null to reset defaults */
