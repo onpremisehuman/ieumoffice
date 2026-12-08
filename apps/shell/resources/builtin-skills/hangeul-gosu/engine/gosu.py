@@ -17,6 +17,7 @@ from deco import Deco
 from blocks import Blocks
 from show import Show
 from school import School
+from thinking import Thinking
 from art import Art, tint as _tint2, shade as _shade, deepen as _deepen, ink_on as _ink_on
 
 HERE = os.path.dirname(os.path.abspath(__file__))
@@ -221,7 +222,7 @@ class _Plate:
         return False
 
 
-class Book(Deco, Blocks, Show, School):
+class Book(Deco, Blocks, Show, School, Thinking):
     def __init__(self, preset='formal', template=None, running_head='', page_number=True, overrides=None, fit_state=None, tight_state=None, toc_state=None,
                  images='images', art_dir=None, theme=None, tabs=None, fonts=None, margins=None):
         """margins: 쪽 여백 (위, 아래, 왼쪽, 오른쪽) mm. 종이 끝에서 본문까지 거리(머리말·꼬리말 자리 포함). 기본은 (20, 20, 15, 15).
@@ -266,7 +267,7 @@ class Book(Deco, Blocks, Show, School):
         d.title = running_head or '문서'
         d.wrap_wide = 95      # 안쪽 너비 95mm 이상인 칸의 문장은 글자 단위 줄 나눔 + 양쪽 정렬, 그보다 좁으면 어절 단위 + 왼쪽 정렬
         self.W = float(self.T.get('width', 180.0))      # 본문 너비(mm): 서식 파일의 쪽 여백이 정한다(A4, 좌우 15mm)
-        margins = margins or (tuple(self.T['margins']) if self.T.get('margins') else None)      # 프리셋이 쪽 여백을 정할 수 있다(개조식 보고서·학습지형 school)
+        margins = margins or (tuple(self.T['margins']) if self.T.get('margins') else None)      # 프리셋이 쪽 여백을 정할 수 있다(개조식 보고서 꼴, 학습지형 school)
         self.margins = margins
         if margins:
             self.W = round(210.0 - margins[2] - margins[3], 2)

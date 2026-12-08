@@ -13,15 +13,16 @@
   "tag": "#4E74BC",
   "line": "#A1B5DA",
   "head_fill": "#EAF0F8",
-  "label_fill": null,
+  "label_fill": "#F3F6FB",
   "tint": "#F0F3F9",
   "plate": "#EAF0F8",
   "answer_rule": "#222222",
-  "answer_faint": "#9A9A9A"
+  "answer_faint": "#9A9A9A",
+  "step_style": "light"
  },
  "size": {
   "body": 10.0,
-  "table": 9.2,
+  "table": 10.0,
   "chapter": 14.0,
   "section": 11.0,
   "sub": 10.0
@@ -36,7 +37,7 @@
  "section": "plain",
  "sub_mark": "",
  "bullet": "·",
- "table": "open",
+ "table": "grid",
  "callout": "tint",
  "font": {
   "body": "한컴 윤고딕 230",

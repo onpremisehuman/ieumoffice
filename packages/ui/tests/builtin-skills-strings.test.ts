@@ -124,7 +124,7 @@ describe('BUILTIN_SKILL_STRINGS', () => {
       name: 'hangeul-gosu',
       source: 'yoorrard/hangeul-gosu',
       path: '',
-      commit: 'c04884048e776785e9a146767b0908640e0ea742',
+      commit: '345ed2951fdac4335e25b5278ce485ad1f1fa478',
       license: 'MIT',
       agentOnly: false,
       modified: true,

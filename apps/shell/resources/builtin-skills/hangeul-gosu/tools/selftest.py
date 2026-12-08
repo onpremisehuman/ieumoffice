@@ -427,14 +427,6 @@ _r = json.load(open(_jr, encoding='utf8')) if os.path.exists(_jr) else {}
 check('설계서 --fit: 렌더러 쪽수(pages 2, renderer)를 알리고, 쪽 표지가 없으면 쪽 채움만 건너뜀', rc == 0 and _r.get('fitted') is True and _r.get('pages') == 2
       and _r.get('pages_from') == 'renderer' and any('쪽 표지' in m for m in _r.get('messages', [])) and not glob.glob(os.path.join(tmp, 'fakefit', 'spec_*')),
       f'{rc} {_r} {o[-300:]}')
-os.makedirs(os.path.join(tmp, 'loose'), exist_ok=True)      # 가짜 렌더러의 1쪽은 거의 비어 있다: 보통 문서는 '쪽 아래 빈 자리' 고칠 것, 활동마다 새 쪽(loose)인 학습지는 아니다
-for _lz, _want in ((False, True), (True, False)):
-    _lf = os.path.join(tmp, 'loose', f'doc_{int(_lz)}.hwpx'); shutil.copy(files[0], _lf)
-    json.dump({'loose': True} if _lz else {}, open(_lf + '.heads.json', 'w', encoding='utf8'))
-    o, rc = run(T('check_all.py'), _lf, env={'GOSU_RENDER_CMD': _cmd})
-    _row = next((l for l in o.splitlines() if '쪽 아래 빈 자리' in l), '')
-    check('렌더러 점검의 쪽 아래 빈 자리: ' + ('활동마다 새 쪽(heads.json loose)이면 탓하지 않음' if _lz else '보통 문서는 고칠 것'),
-          bool(_row) and ('고칠 것' in _row) == _want and 'Traceback' not in o, f'{rc} {_row or o[-300:]}')
 _pp = os.path.join(tmp, 'nofit', 'preview.pdf')
 o, rc = run(T('preview_pdf.py'), files[0], _pp, env={'GOSU_RENDER_CMD': _cmd})
 check('다른 명령의 쪽 그림으로 미리 보기 PDF', rc == 0 and os.path.exists(_pp), f'{rc} {o[-300:]}')
@@ -484,6 +476,16 @@ def _areas(sec, bfs):
     return n
 
 
+def _answer_boxes(sec):
+    """옅은 답 칸: 두 열 표의 첫 칸이 '답'인 것의 수."""
+    n = 0
+    for t in sec.iter('{%s}tbl' % _NS['hp']):
+        tcs = t.findall('.//hp:tc', _NS)
+        if t.get('colCnt') == '2' and tcs and ''.join(tcs[0].itertext()).strip() == '답':
+            n += 1
+    return n
+
+
 _sch = {}
 for name, script in (('worksheet', 'make_worksheet.py'), ('formative', 'make_formative.py')):
     out = os.path.join(tmp, f'{name}.hwpx')
@@ -504,19 +506,57 @@ if 'formative' in _sch:
     check('형성평가: 선택지는 한 줄에 하나(문단 25개, 문단 안 줄 바꿈 없음)', len(_ch) == 25 and not any(p.find('.//hp:lineBreak', _NS) is not None for p in _ch), str(len(_ch)))
     _cp = _sec.find('.//hp:colPr[@colCount="2"]', _NS)
     check('형성평가: 두 단, 사이 세로선', _cp is not None and _cp.find('hp:colLine', _NS) is not None)
-    check('형성평가: 답 칸 5개가 머리 줄이 아닌 위아래 굵은 선 칸', _areas(_sec, _bfs) == 5, str(_areas(_sec, _bfs)))
+    check('형성평가: 답 칸 5개가 왼쪽 「답」 칸이 붙은 옅은 답 칸',_answer_boxes(_sec) == 5, str(_answer_boxes(_sec)))
     _kp = [p for p in _ps if p.get('pageBreak') == '1']
     check('형성평가: 정답 및 해설은 새 쪽, 한 단', len(_kp) == 1 and '정답 및 해설' in _txt(_kp[0]) and _kp[0].find('.//hp:colPr[@colCount="1"]', _NS) is not None)
 if 'worksheet' in _sch:
     _sec, _bfs = _school(_sch['worksheet'])
     _kp = [p for p in _sec.iter('{%s}p' % _NS['hp']) if p.get('pageBreak') == '1']
-    check('활동지: 둘째·셋째 큰 활동은 새 쪽에서', len(_kp) == 2 and all(p.find('.//hp:tbl', _NS) is not None for p in _kp), str(len(_kp)))
+    check('활동지(옅은 꼴): 큰 활동을 새 쪽으로 넘기지 않고 이어 쓴다', len(_kp) == 0, str(len(_kp)))
     check('활동지: 쓰는 자리 7개가 위아래 굵은 선 칸', _areas(_sec, _bfs) == 7, str(_areas(_sec, _bfs)))
     _pn = _sec.find('.//hp:pageNum', _NS)
     check('활동지: 머리말과 숫자만 쓴 쪽 번호', _pn is not None and _pn.get('sideChar') == '' and _sec.find('.//hp:header', _NS) is not None)
+# 새 견본 설계서: 사고 도식·생각 틀 활동지, 긴 지문 형성평가지
+for name in ('worksheet_organizers', 'worksheet_routines', 'formative_passage', 'formative'):
+    out = os.path.join(tmp, f'spec_{name}.hwpx')
+    o, rc = run(T('build.py'), S(f'spec_{name}.json'), out, '--check')
+    check(f'설계서 spec_{name}.json: 만들고 점검(고칠 것 0)', rc == 0 and '고칠 것 0' in o, o[-400:])
+    if rc:
+        continue
+    _sec, _bfs = _school(out)
+    _all = ''.join(_sec.itertext())
+    if name == 'formative_passage':
+        check('긴 지문 형성평가: <보기>·<조건> 상자, 출처 줄, 빠른 정답 표', '<보 기>' in _all and '<조 건>' in _all and '- 윤동주, 「서시」 -' in _all and _answer_boxes(_sec) == 3,
+              str(_answer_boxes(_sec)))
+    if name == 'formative':
+        _ps = list(_sec.iter('{%s}p' % _NS['hp']))
+        _txt = lambda p: ''.join(t.text or '' for t in p.iterfind('hp:run/hp:t', _NS))
+        _rows = [t for t in _sec.iter('{%s}tbl' % _NS['hp']) if t.get('rowCnt') == '1' and t.get('colCnt') == '5'
+                 and ''.join(t.itertext()).startswith('①')]
+        check('형성평가: 짧은 선택지는 한 줄에 다섯(표 한 줄), 긴 선택지는 한 줄에 하나(내어쓰기)', len(_rows) >= 2
+              and any(_txt(p).startswith('② 공기 중') for p in _ps), str(len(_rows)))
+    if name == 'worksheet_routines':
+        check('생각 틀 활동지: 틀 이름은 기능 이름(관찰·해석·질문, 전에는·이제는)', '관찰·해석·질문' in _all and '전에는·이제는' in _all)
 o, rc = run(T('build.py'), '--parts')
 check('부품 목록에 학습지 부품', all(f'\n{n}(' in '\n' + o for n in ('sheet_head', 'goal', 'step_head', 'step_band', 'mini_head', 'tag_box', 'poem', 'rule_table',
-                                                                     'write_area', 'question', 'self_check', 'key_title', 'answer_key')), o[:200])
+                                                                     'write_area', 'question', 'self_check', 'key_title', 'answer_key',
+                                                                     'sheet_card', 'instruction', 'bogi', 'passage', 'answer_grid', 'work_table', 'ask_table',
+                                                                     'label_rows', 'thinking_frame', 'compare_grid', 'flow_blank', 'cause_effect', 'concept_frame',
+                                                                     'claim_frame', 'tug_frame', 'venn_blank', 'idea_web', 'viewpoints')), o[:200])
+
+# 꼬리 줄 점검(tails.py): 표지 없는 한두 쪽 문서는 1쪽도 본다(전에는 1쪽을 늘 표지로 여겨 건너뛰었다). 렌더러 없이 합성한 쪽 그림으로
+def _tail_svg(d):
+    os.makedirs(d, exist_ok=True)
+    t = lambda x, y, ch: f'<text x="{x}" y="{y}" font-size="18">{ch}</text>'
+    a = ''.join(t(100 + 18 * i, 200, c) for i, c in enumerate('동주민센터와지하철역열곳으로넓혀반납편의를높이고'))
+    b = t(100, 230, '자') + t(136, 230, '함')
+    open(os.path.join(d, 'r00.svg'), 'w', encoding='utf8').write('<svg xmlns="http://www.w3.org/2000/svg"><defs></defs>' + a + b + '</svg>')
+_tn = os.path.join(tmp, 'tailnc.hwpx'); _tail_svg(_tn + '.render')
+o1, _ = run(T('tails.py'), _tn + '.render', '3')
+_tc = os.path.join(tmp, 'tailcv.hwpx'); _tail_svg(_tc + '.render')
+json.dump({'cover': True}, open(_tc + '.heads.json', 'w', encoding='utf8'))
+o2, _ = run(T('tails.py'), _tc + '.render', '3')
+check('꼬리 줄: 표지 없는 문서는 1쪽도 보고, 표지는 건너뜀', 'tails 1' in o1 and 'tails 0' in o2, o1[-200:] + ' | ' + o2[-200:])
 
 if '--render' in sys.argv:
     print('5. 렌더러')
@@ -547,6 +587,10 @@ if '--render' in sys.argv:
         for name, n in (('worksheet', 3), ('formative', 2)):
             if name in _sch:
                 o, rc = run(T('render.py'), _sch[name], os.path.join(tmp, 'r' + name)); check(f'학습지 견본 {name}: {n}쪽', f'pages {n}' in o, o[-200:])
+        if 'worksheet' in _sch:      # 렌더러로 점검해도 활동 쪽 아래(쓰는 자리)를 '쪽 아래 빈 자리'로 탓하지 않는다
+            o, rc = run(T('check_all.py'), _sch['worksheet'])
+            # 옅은 꼴(기본)은 활동을 이어 쓰므로 '활동마다 새 쪽' 안내 대신 쪽 아래 빈 자리가 통과하는지 본다
+            check('학습지 렌더러 점검: 활동 쪽 아래 빈 자리를 고칠 것으로 세지 않음', '고칠 것 0' in o and re.search(r'통과\s+쪽 아래 빈 자리', o) is not None, o[-500:])
 
 shutil.rmtree(tmp, ignore_errors=True)
 print(f'\n{sum(res)}/{len(res)} 통과' + ('' if all(res) else ' · 실패한 항목을 고친 뒤 다시 돌린다'))

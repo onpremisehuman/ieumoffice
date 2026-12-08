@@ -146,11 +146,12 @@ cover → toc → page 1: chapter Ⅰ(evidence, para, table, callout, outline) �
 → page 6~7: chapter Ⅴ(task, outline, table, cycle, steps, gantt) → page 8: chapter Ⅵ·Ⅶ(table, icon_cards, table total, references)
 ```
 
-활동지(학습지)와 형성평가지는 `"preset": "school"`로 짠다(견본 `samples/spec_worksheet.json`, `spec_formative.json`, 부품은 [`docs/parts.md`](parts.md) '학습지').
+활동지(학습지)와 형성평가지는 `"preset": "school"`로 짠다(견본 `samples/spec_worksheet.json`·`spec_worksheet_organizers.json`·`spec_worksheet_routines.json`, `spec_formative.json`·`spec_formative_passage.json`, 부품은 [`docs/parts.md`](parts.md) '학습지'와 '쓰는 표·생각 틀·사고 도식').
 
 ```text
-활동지: sheet_head → goal → step_head 1 → step_band → (poem, mini_head, rule_table, tag_box, question + write_area)
-        → step_head 2(새 쪽) → … → step_head 3(새 쪽) → … → self_check
-형성평가지: sheet_head → line(안내) → columns 2 → question(선택형, choices) … → column_break → question(단답형·서술형) …
-          → line(수고했습니다.) → key_title(새 쪽, 한 단) → para(근거·배점) → mini_head(갈래, mark="") → answer_key …
+활동지: sheet_card → goal → instruction 1(또는 step_head) → (poem, passage, tag_box) → 지시문 다음에 쓰는 표·생각 틀·사고 도식
+        (ask_table, work_table, thinking_frame, venn_blank, flow_blank, cause_effect, concept_frame, claim_frame, viewpoints …)
+        → instruction 2 → … → self_check(scale="stars")      # 활동은 이어 쓴다
+형성평가지: sheet_card(badge="형성평가") → line(안내) → columns 2 → passage(title="[1~4] …", sections) → question(choices, bogi) …
+          → question(단답형·서술형, conditions) … → line(수고했습니다.) → key_title(새 쪽, 한 단) → answer_grid → answer_key …
 ```

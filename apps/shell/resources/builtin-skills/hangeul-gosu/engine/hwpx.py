@@ -9,7 +9,7 @@
     {b:RRGGBB:글자}     굵은 색 글자
     {s:RRGGBB:글자}     작은 색 글자(본문보다 1pt 작게)
     {h:RRGGBB:글자}     바탕색 + 굵게,  {m:RRGGBB:글자} 형광펜
-    {u:RRGGBB:글자}     굵게 + 색 밑줄,  {d:RRGGBB:글자} 굵은 색 글자 + 강조점,  {g:RRGGBB:글자} 고딕 굵은 색 글자(로고)
+    {n:RRGGBB:글자}     밑줄만(지문의 ㉠ 어구),  {u:RRGGBB:글자}     굵게 + 색 밑줄,  {d:RRGGBB:글자} 굵은 색 글자 + 강조점,  {g:RRGGBB:글자} 고딕 굵은 색 글자(로고)
     «이름»              색 이름표(흰 글자). 색은 register_badges()로 정한다
     ‹이름›              옅은 이름표
     ⟦이름⟧ ⟪이름⟫       글자 높이 그림 / 큰 그림. register_icons()로 등록한다. 등록하지 않으면 글자로 둔다
@@ -377,7 +377,7 @@ class Doc:
             out.append((getattr(self, 'bullet_glyph', '▸'), self.cp(round(size * getattr(self, 'bullet_scale', 0.7), 1), getattr(self, 'bullet_color', '#5A6A85'),
                                                                   False, None, '돋움', ratio, 0)))
             text = text[1:]
-        pat = re.compile(r'(\*\*.+?\*\*|\{[cbshmudg]:[0-9A-Fa-f]{6}:.+?\}|«[^»]+»|‹[^›]+›|⟦[^⟧]+⟧|⟪[^⟫]+⟫|⇥|⇢)')
+        pat = re.compile(r'(\*\*.+?\*\*|\{[cbshmudgn]:[0-9A-Fa-f]{6}:.+?\}|«[^»]+»|‹[^›]+›|⟦[^⟧]+⟧|⟪[^⟫]+⟫|⇥|⇢)')
         LB = '↵'      # 문단 안 줄 나눔(구절 단위로 줄을 정할 때)
         pos = 0
         for m in pat.finditer(text):
@@ -398,6 +398,8 @@ class Doc:
                     out.append((body, self.cp(size, color, bold, col, font, ratio, spacing)))
                 elif kind == 'g':   # 제목 글꼴(고딕) 굵은 색 글자: 프로그램 이름·로고
                     out.append((body, self.cp(size, col, True, None, '헤드', ratio, spacing)))
+                elif kind == 'n':   # 밑줄만(굵게 없음): 시험지 지문의 ㉠ 어구
+                    out.append((body, self.cp(size, color, bold, None, font, ratio, spacing, underline=col)))
                 elif kind == 'u':   # 굵게 + 색 밑줄(글자는 본문 색)
                     out.append((body, self.cp(size, color, True, None, font, ratio, spacing, underline=col)))
                 elif kind == 'd':   # 굵은 색 글자 + 강조점(글자 위 점)

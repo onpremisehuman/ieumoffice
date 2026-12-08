@@ -142,12 +142,13 @@ else:
             skip = {0} if info.get('cover') else set()
             if info.get('toc'): skip.add(1 if info.get('cover') else 0)
             fill = [(i + 1, p_['bottom'] / full) for i, p_ in enumerate(pg[:-1]) if i not in skip and full]
-            if info.get('loose'):      # 활동마다 새 쪽에서 시작하는 학습지(step_head·key_title): 쪽 아래가 비는 것은 쓰는 자리다(estimate.py와 같다)
-                fill = []
-            low = [f'{i}쪽 {r:.0%}' for i, r in fill if r < 0.75]
-            mid = [f'{i}쪽 {r:.0%}' for i, r in fill if 0.75 <= r < 0.88]
-            add('쪽 아래 빈 자리', fix=len(low), warn=len(mid), note=', '.join(low + mid) + (' · 장마다 쪽을 나누지 말고 이어 쓰거나 내용을 더한다' if low else '')
-                + ('활동마다 새 쪽: 쪽 아래는 쓰는 자리로 본다' if info.get('loose') else ''))
+            if info.get('loose'):      # 활동마다 새 쪽에서 시작하는 학습지(step_head·key_title): 쪽 아래는 쓰는 자리라 알리지 않는다(estimate.py와 같다)
+                add('쪽 아래 빈 자리', note='활동마다 새 쪽(학습지): 쪽 아래는 쓰는 자리')
+                fill = None
+            if fill is not None:
+                low = [f'{i}쪽 {r:.0%}' for i, r in fill if r < 0.75]
+                mid = [f'{i}쪽 {r:.0%}' for i, r in fill if 0.75 <= r < 0.88]
+                add('쪽 아래 빈 자리', fix=len(low), warn=len(mid), note=', '.join(low + mid) + (' · 장마다 쪽을 나누지 말고 이어 쓰거나 내용을 더한다' if low else ''))
         except Exception as e:
             add('쪽 아래 빈 자리', note=f'재지 못함({e.__class__.__name__})')
         o, rc = run('tails.py', d, '3')

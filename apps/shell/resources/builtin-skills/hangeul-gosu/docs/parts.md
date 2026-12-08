@@ -196,7 +196,7 @@
 
 ## 학습지(활동지·형성평가지, engine/school.py)
 
-`Book(preset='school')`과 함께 쓴다(한컴 윤고딕, 남색·파랑, 여백 위아래 9mm·좌우 12mm, 쪽 번호는 숫자만). 견본은 `samples/make_worksheet.py`, `make_formative.py`, 설계서는 `samples/spec_worksheet.json`, `spec_formative.json`.
+`Book(preset='school')`과 함께 쓴다(한컴 윤고딕, 남색·파랑, 여백 위아래 9mm·좌우 12mm, 쪽 번호는 숫자만). 견본은 `samples/make_worksheet.py`, `make_formative.py`, 설계서는 `samples/spec_worksheet.json`(시 활동지), `spec_worksheet_organizers.json`(사고 도식), `spec_worksheet_routines.json`(생각 틀), `spec_formative.json`(과학 형성평가), `spec_formative_passage.json`(긴 지문 국어 형성평가).
 
 - `sheet_head(kind, title, subtitle='', fields=('학년', '반', '번호', '이름'), kind_w=44.0)`  
   학습지 머리: 짙은 칸(과목 갈래, '국어 활동지'·'국어 형성평가') + 파란 칸(제목과 아래 한 줄 부제) + 학년·반·번호·이름 칸(값 칸은 옅은 바탕). fields=None이면 이름 칸 줄을 뺀다.
@@ -226,6 +226,50 @@
   정답 한 문항: 'N번: 정답 ②' + '해설: …'. 서술형은 model(모범 답안), points(채점 포인트).
 
 두 단 물음은 `columns(2)` → 선택형 물음들 → `column_break()` → 단답형·서술형 물음들, 끝맺음은 `line('수고했습니다.', align='CENTER')`. 정답 쪽의 근거·배점 줄은 `para`.
+
+- `sheet_card(title, badge='', unit='', page_tag='', fields='학년      반      번호      이름:')`  
+  카드형 머리(활동지·형성평가지 기본): 테두리 카드 안 위 가운데 이름표(badge: 활동 이름, '형성평가'), 큰 제목, 아래 옅은 띠(왼쪽 단원 unit, 오른쪽 이름 칸), 오른쪽 위 꼬리표(page_tag: '교과서 ○○쪽', '8문항 · 15분').
+- `instruction(num, text, note='')`  
+  큰 번호 지시문: 굵은 색 숫자 + 굵은 지시문, 아래 작은 안내(note: '점검: …').
+- 옅은 꼴(`school` 프리셋 `color.step_style: light`, 기본): `step_head`는 옅은 바탕에 색 번호, `step_band`는 옅은 띠에 색 글, `self_check`는 쓰는 표와 같은 선, 물음의 답 칸은 왼쪽 '답' 칸이 붙은 가는 테두리 칸(서술형은 줄마다 점선). 큰 활동은 새 쪽으로 넘기지 않고 이어 쓴다(`page_break=True`로 넘긴다). `step_style: solid`면 예전 진한 꼴.
+- `question(…, layout='auto', points=None, bogi=None, conditions=None)`  
+  layout: 선택지 배치. auto(짧으면 한 줄에 다섯, 중간이면 셋·둘, 문장이면 한 줄에 하나와 내어쓰기) | row | 3 | 2 | line. points: 발문 끝 '[N점]'. bogi: 발문과 선택지 사이 <보기> 상자 항목. conditions: 서술형 <조건> 상자 항목(◦).
+- `bogi(items, label='보 기', marks='ㄱㄴㄷㄹㅁㅂ')`  
+  <보기> 상자: 이름이 위 테두리 가운데에 걸린다. marks=None이면 ◦ 항목(<조건>).
+- `passage(text, title='', source='', sections=None, verse=False)`  
+  지문 상자: title은 상자 밖 위 안내('[1~4] 다음 글을 읽고 물음에 답하시오.'), sections=[('(가)', [문단, …]), …]이면 (가)·(나) 이름을 한 줄씩, verse=True면 시(들여쓰기 없이 행·연), source는 끝 줄 오른쪽 '- 지은이, 「작품」 -'. 첫 물음과 같은 단에 붙는다. 어구 밑줄은 `{n:262626:㉠ 어구}`.
+- `answer_grid(answers, per_row=10)`  
+  빠른 정답 표(교사용 쪽 맨 위): answers = [(번호, 정답), …].
+- `self_check(items, scale=…, head=…)`의 scale='stars'면 '평가 기준 | 점검하기 ☆ ☆ ☆'.
+
+## 쓰는 표·생각 틀·사고 도식(engine/thinking.py)
+
+학생이 손으로 채우는 자리다. 보고서 도식(과제 색 도식)과 달리 칸이 비어 있고, 옅은 바탕과 가는 선으로 나눠 흑백으로 찍어도 보인다. 색은 `school` 프리셋의 color `work_head`·`work_top`·`work_label`·`work_line`으로 바꾼다(기본 옅은 파랑). 틀은 학습 목표의 사고 동사로 고른다(`rules/content.md` '활동지·형성평가지').
+
+- `work_table(header, rows=None, n=None, cols=None, number=False, example=None, row_h=None, label_col=True, size=None)`  
+  쓰는 표: 머리 줄 옅은 바탕 + 위 색 선, 안쪽 세로·가로선, 바깥 좌우 선 없음. rows의 빈 칸은 쓰는 자리, rows 없이 n이면 빈 줄 n개. number=True면 왼쪽 번호 칸. example은 첫 줄 파란 '(예)' 줄.
+- `ask_table(items, ask_head='질문', answer_head='나의 생각', h=None, ask_w=None, number=True)`  
+  물음–답 표: 왼쪽 번호 붙은 물음, 오른쪽 답 칸.
+- `label_rows(items, h=None, label_w=34.0, head=None)`  
+  줄 머리 표: 왼쪽 옅은 바탕 이름 칸 + 오른쪽 쓰는 칸. items=[이름 | (이름, 예시 글), …].
+- `thinking_frame(kind=None, heads=None, prompts=None, h=None, example=None, title=True, rows=1)`  
+  생각 틀: 칸 머리 + 작은 안내 + 쓰는 칸. kind: observe(관찰·해석·질문) | prior(아는 것·헷갈리는 것·알아볼 것) | kwl | claim(주장·근거·질문) | pmi(좋은 점·아쉬운 점·흥미로운 점) | before_after(전에는·이제는) | connect(이어지기·넓어지기·걸리기) | bridge(3·2·1: 낱말 3, 질문 2, 비유 1). heads·prompts로 직접 짤 수도 있다.
+- `compare_grid(items, criteria, h=None, common=True, head='비교 기준')`  
+  기준별 비교 표: 왼쪽 기준, 위 대상, 맨 아래 '공통점' 줄.
+- `flow_blank(n=4, labels=None, h=None, arrow='▶')`  
+  흐름 칸: 화살표로 이은 빈 칸 3~6(labels: 칸 머리, 빈 글은 비운 머리).
+- `cause_effect(event='', causes=2, effects=2, heads=('원인', '일어난 일', '결과'), h=None)`  
+  원인 → 일어난 일 → 결과.
+- `concept_frame(term, heads=('뜻', '특징', '예', '예가 아닌 것'), h=None)`  
+  개념 네 칸: 가운데 낱말을 두고 네 칸.
+- `claim_frame(claim='', reasons=2, counter=True, h=None)`  
+  주장–근거 틀: 주장, 근거 칸과 뒷받침 자료 줄, 예상되는 반론과 답.
+- `tug_frame(question, left='찬성', right='반대', n=3, h=None)`  
+  줄다리기 틀: 가운데 쟁점, 양쪽으로 당기는 까닭 n개씩.
+- `venn_blank(labels=('가', '나'), overlap='공통점', dia=None, notes=None)`  
+  빈 벤다이어그램(원 둘): 원 위 이름, 겹친 곳 이름, 원 안은 비운다. notes=('왼쪽만의 특징', '오른쪽만의 특징').
+- `idea_web(center, n=6, labels=None, box=None, h=None)`, `viewpoints(topic, who, box=None)`  
+  생각 그물·여러 관점: 가운데 원 둘레에 쓰는 칸 4~8개를 선으로 잇는다. 둘레 칸은 묶음 가장자리에 닿게 놓는다(한컴은 자식이 차지한 범위를 묶음 크기로 늘려 그린다).
 
 ## 그림
 

@@ -246,7 +246,7 @@ npm run typecheck
 
 ## 한글 고수 사본 다시 맞추기 (결정 0233)
 
-기본 스킬 `hangeul-gosu`(`apps/shell/resources/builtin-skills/hangeul-gosu`)는 원 저장소(`yoorrard/hangeul-gosu`) 커밋 `c048840`에 이음오피스의 변경을 얹은 사본이다. 변경은 원 저장소에 주제별 PR 다섯으로 냈고, 다섯을 모두 합친 작업 가지가 `ieum/combined`다.
+기본 스킬 `hangeul-gosu`(`apps/shell/resources/builtin-skills/hangeul-gosu`)는 원 저장소(`yoorrard/hangeul-gosu`) 3.7.0(커밋 `345ed29`)에 이음오피스의 변경을 얹은 사본이다. 처음 낸 PR 다섯(#1~#5)은 3.7.0에 들어갔다. 활동지 생각 틀·형성평가 조판(결정 0236)은 원 저장소 PR #8(사본 저장소 `pblsketch/hangeul-gosu`의 가지 `feat/worksheet-thinking-quiz`)로 냈고 사본에는 먼저 실었다.
 
 1. 원 저장소가 PR을 받으면 그 커밋을, 아니면 `ieum/combined`를 새 바탕에 다시 얹은 커밋을 고른다.
 2. 그 커밋의 저장소 파일을 줄바꿈 변환 없이 사본 폴더에 덮어쓴다. 다음은 빼고 둔다: `docs/images`, `tools/rhwp_www`, `install.*`, `tools/setup_renderer.sh`, `requirements.txt`, `.claude-plugin/`, `gemini-extension.json`, `.github/`, `.gitignore`, `samples/images`(다른 회사 AI 그림 서비스의 약관을 따르는 그림).
