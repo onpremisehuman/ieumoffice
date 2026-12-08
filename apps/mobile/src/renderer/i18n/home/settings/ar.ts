@@ -51,4 +51,10 @@ export const ar = {
   homeUpdateLatest: 'لديك أحدث إصدار.',
   homeUpdateUnknown: 'يتعذر التحقق من وجود إصدار جديد الآن.',
   homeUpdateStartFailed: 'تعذر فتح المتجر.',
+  homeRecentReceived: 'ملف مستلَم',
+  homeSetStorageReceived: 'نسخ الملفات المستلمة',
+  homeSetStorageClearReceived: 'مسح نسخ الملفات المستلمة',
+  homeSetStorageClearReceivedTitle: 'هل تريد مسح نسخ الملفات المستلمة؟',
+  homeSetStorageClearReceivedBody:
+    'ستُزال من قائمة الملفات الأخيرة. تبقى الملفات الأصلية في التطبيق الذي أرسلها. ويبقى المستند المفتوح الآن.',
 } as const satisfies Record<keyof typeof zh, string>

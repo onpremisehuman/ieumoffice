@@ -52,4 +52,10 @@ export const vi = {
   homeUpdateLatest: 'Bạn đang dùng phiên bản mới nhất.',
   homeUpdateUnknown: 'Hiện không thể kiểm tra phiên bản mới.',
   homeUpdateStartFailed: 'Không mở được cửa hàng.',
+  homeRecentReceived: 'Tệp đã nhận',
+  homeSetStorageReceived: 'Bản sao tệp đã nhận',
+  homeSetStorageClearReceived: 'Xóa bản sao tệp đã nhận',
+  homeSetStorageClearReceivedTitle: 'Xóa bản sao tệp đã nhận?',
+  homeSetStorageClearReceivedBody:
+    'Chúng sẽ biến mất khỏi danh sách gần đây. Bản gốc vẫn nằm trong ứng dụng đã gửi. Tài liệu đang mở được giữ lại.',
 } as const satisfies Record<keyof typeof zh, string>

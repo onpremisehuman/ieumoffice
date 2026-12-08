@@ -1,4 +1,4 @@
-// Owner: track T6 (storage: sizes, clearing temp files and recovery copies). Draws the AI result
+// Owner: track T6 (storage: sizes, clearing temp files, recovery copies, received copies). Draws the AI result
 // store rows that T7 owns below its own card.
 import { useCallback, useEffect, useState } from 'react'
 import {
@@ -50,7 +50,10 @@ function readUsage(raw: unknown): StorageUsage | null {
   const tempBytes = num(record.tempBytes)
   const backupBytes = num(record.backupBytes)
   if (recoveryBytes === null || tempBytes === null || backupBytes === null) return null
-  return { recoveryBytes, tempBytes, backupBytes }
+  const receivedBytes = num(record.receivedBytes)
+  return receivedBytes === null
+    ? { recoveryBytes, tempBytes, backupBytes }
+    : { recoveryBytes, tempBytes, backupBytes, receivedBytes }
 }
 
 interface StorageCardProps {
@@ -92,7 +95,11 @@ function StorageCard({ host, activeDocKey, platform }: StorageCardProps) {
       const res: unknown =
         kind === 'searchIndex'
           ? await clearSearchIndex(client)
-          : await clearStorage(client, kind, kind === 'recovery' ? activeDocKey : undefined)
+          : await clearStorage(
+              client,
+              kind,
+              kind === 'recovery' || kind === 'received' ? activeDocKey : undefined,
+            )
       setPending(null)
       const freed =
         res && typeof res === 'object' ? (res as { freedBytes?: unknown }).freedBytes : undefined
@@ -100,8 +107,8 @@ function StorageCard({ host, activeDocKey, platform }: StorageCardProps) {
         host.showToast(t('homeSetStorageCleared', { size: formatBytes(freed, lang) }))
       }
       await reload()
-      // the home's recovery notice lists the copies that were just cleared
-      if (kind === 'recovery') void host.refreshHome()
+      // the home's recovery notice and recent list show what was just cleared
+      if (kind === 'recovery' || kind === 'received') void host.refreshHome()
     } catch {
       setPending(null)
       host.showToast({ message: t('homeSetFailed'), tone: 'error' })
@@ -125,6 +132,8 @@ function StorageCard({ host, activeDocKey, platform }: StorageCardProps) {
         {sizeRow(t('homeSetStorageRecovery'), usage?.recoveryBytes)}
         {sizeRow(t('homeSetStorageTemp'), usage?.tempBytes)}
         {sizeRow(t('homeSetStorageBackups'), usage?.backupBytes)}
+        {usage?.receivedBytes !== undefined &&
+          sizeRow(t('homeSetStorageReceived'), usage.receivedBytes)}
         {sizeRow(t('docSearchStorageIndex'), indexStats?.bytes)}
         <div className="mobile-row-actions home-set-block">
           <Button onClick={() => setPending('temp')} disabled={busy}>
@@ -137,6 +146,15 @@ function StorageCard({ host, activeDocKey, platform }: StorageCardProps) {
           >
             {t('docSearchStorageClearIndex')}
           </Button>
+          {usage?.receivedBytes !== undefined && (
+            <Button
+              onClick={() => setPending('received')}
+              disabled={busy}
+              data-testid="home-set-storage-clear-received"
+            >
+              {t('homeSetStorageClearReceived')}
+            </Button>
+          )}
           <Button variant="danger" onClick={() => setPending('recovery')} disabled={busy}>
             {t('homeSetStorageClearRecovery')}
           </Button>
@@ -147,16 +165,20 @@ function StorageCard({ host, activeDocKey, platform }: StorageCardProps) {
         title={
           pending === 'recovery'
             ? t('homeSetStorageClearRecoveryTitle')
-            : pending === 'searchIndex'
-              ? t('docSearchStorageClearIndexTitle')
-              : t('homeSetStorageClearTempTitle')
+            : pending === 'received'
+              ? t('homeSetStorageClearReceivedTitle')
+              : pending === 'searchIndex'
+                ? t('docSearchStorageClearIndexTitle')
+                : t('homeSetStorageClearTempTitle')
         }
         body={
           pending === 'recovery'
             ? t('homeSetStorageClearRecoveryBody')
-            : pending === 'searchIndex'
-              ? t('docSearchStorageClearIndexBody')
-              : t('homeSetStorageClearTempBody')
+            : pending === 'received'
+              ? t('homeSetStorageClearReceivedBody')
+              : pending === 'searchIndex'
+                ? t('docSearchStorageClearIndexBody')
+                : t('homeSetStorageClearTempBody')
         }
         actionLabel={t('homeSetStorageClearAction')}
         busy={busy}

@@ -51,4 +51,10 @@ export const he = {
   homeUpdateLatest: 'יש לך את הגרסה העדכנית.',
   homeUpdateUnknown: 'אי אפשר לבדוק כרגע אם יש גרסה חדשה.',
   homeUpdateStartFailed: 'לא ניתן לפתוח את החנות.',
+  homeRecentReceived: 'קובץ שהתקבל',
+  homeSetStorageReceived: 'עותקים של קבצים שהתקבלו',
+  homeSetStorageClearReceived: 'ניקוי עותקים של קבצים שהתקבלו',
+  homeSetStorageClearReceivedTitle: 'לנקות עותקים של קבצים שהתקבלו?',
+  homeSetStorageClearReceivedBody:
+    'הם ייעלמו מרשימת האחרונים. המקור נשאר באפליקציה ששלחה אותם. המסמך הפתוח כעת יישמר.',
 } as const satisfies Record<keyof typeof zh, string>

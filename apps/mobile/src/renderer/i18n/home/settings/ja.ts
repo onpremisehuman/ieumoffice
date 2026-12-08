@@ -52,4 +52,10 @@ export const ja = {
   homeUpdateLatest: '最新のバージョンです。',
   homeUpdateUnknown: 'いまは新しいバージョンを確認できません。',
   homeUpdateStartFailed: 'ストアを開けませんでした。',
+  homeRecentReceived: '受け取ったファイル',
+  homeSetStorageReceived: '受け取ったファイルのコピー',
+  homeSetStorageClearReceived: '受け取ったファイルのコピーを削除',
+  homeSetStorageClearReceivedTitle: '受け取ったファイルのコピーを削除しますか？',
+  homeSetStorageClearReceivedBody:
+    '最近のリストから消えます。送ってきたアプリにある元のファイルはそのままです。いま開いている文書は残ります。',
 } as const satisfies Record<keyof typeof zh, string>

@@ -53,4 +53,10 @@ export const nl = {
   homeUpdateLatest: 'Je hebt de nieuwste versie.',
   homeUpdateUnknown: 'Kan nu niet zoeken naar een nieuwe versie.',
   homeUpdateStartFailed: 'Kan de store niet openen.',
+  homeRecentReceived: 'Ontvangen bestand',
+  homeSetStorageReceived: 'Kopieën van ontvangen bestanden',
+  homeSetStorageClearReceived: 'Kopieën van ontvangen bestanden wissen',
+  homeSetStorageClearReceivedTitle: 'Kopieën van ontvangen bestanden wissen?',
+  homeSetStorageClearReceivedBody:
+    'Ze verdwijnen uit de lijst met recente bestanden. De originelen blijven in de app die ze stuurde. Het geopende document blijft bewaard.',
 } as const satisfies Record<keyof typeof zh, string>

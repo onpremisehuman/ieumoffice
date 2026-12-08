@@ -52,4 +52,10 @@ export const cs = {
   homeUpdateLatest: 'Máte nejnovější verzi.',
   homeUpdateUnknown: 'Novou verzi teď nelze zkontrolovat.',
   homeUpdateStartFailed: 'Obchod se nepodařilo otevřít.',
+  homeRecentReceived: 'Přijatý soubor',
+  homeSetStorageReceived: 'Kopie přijatých souborů',
+  homeSetStorageClearReceived: 'Vymazat kopie přijatých souborů',
+  homeSetStorageClearReceivedTitle: 'Vymazat kopie přijatých souborů?',
+  homeSetStorageClearReceivedBody:
+    'Zmizí ze seznamu nedávných. Originály zůstanou v aplikaci, která je poslala. Právě otevřený dokument zůstane.',
 } as const satisfies Record<keyof typeof zh, string>

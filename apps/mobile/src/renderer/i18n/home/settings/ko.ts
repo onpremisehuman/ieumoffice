@@ -49,4 +49,10 @@ export const ko = {
   homeUpdateLatest: '최신 버전을 쓰고 있습니다.',
   homeUpdateUnknown: '지금은 새 버전을 확인할 수 없습니다.',
   homeUpdateStartFailed: '스토어를 열지 못했습니다.',
+  homeRecentReceived: '받은 파일',
+  homeSetStorageReceived: '받은 파일 사본',
+  homeSetStorageClearReceived: '받은 파일 사본 지우기',
+  homeSetStorageClearReceivedTitle: '받은 파일 사본을 지울까요?',
+  homeSetStorageClearReceivedBody:
+    '최근 목록에서 빠집니다. 보낸 앱에 있는 원본은 그대로입니다. 지금 열려 있는 문서는 남깁니다.',
 } as const satisfies Record<keyof typeof zh, string>

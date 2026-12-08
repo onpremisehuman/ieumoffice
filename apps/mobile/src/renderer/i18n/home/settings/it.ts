@@ -53,4 +53,10 @@ export const it = {
   homeUpdateLatest: 'Hai la versione più recente.',
   homeUpdateUnknown: 'Al momento non è possibile cercare nuove versioni.',
   homeUpdateStartFailed: 'Impossibile aprire lo store.',
+  homeRecentReceived: 'File ricevuto',
+  homeSetStorageReceived: 'Copie dei file ricevuti',
+  homeSetStorageClearReceived: 'Cancella le copie dei file ricevuti',
+  homeSetStorageClearReceivedTitle: 'Cancellare le copie dei file ricevuti?',
+  homeSetStorageClearReceivedBody:
+    'Spariranno dall’elenco dei recenti. Gli originali restano nell’app che li ha inviati. Il documento aperto ora viene mantenuto.',
 } as const satisfies Record<keyof typeof zh, string>

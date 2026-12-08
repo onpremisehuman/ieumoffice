@@ -51,4 +51,10 @@ export const en = {
   homeUpdateLatest: 'You have the latest version.',
   homeUpdateUnknown: 'Can’t check for a new version right now.',
   homeUpdateStartFailed: 'Couldn’t open the store.',
+  homeRecentReceived: 'Received file',
+  homeSetStorageReceived: 'Received file copies',
+  homeSetStorageClearReceived: 'Clear received file copies',
+  homeSetStorageClearReceivedTitle: 'Clear received file copies?',
+  homeSetStorageClearReceivedBody:
+    'They leave the recent list. The originals in the app that sent them stay. The document open now is kept.',
 } as const satisfies Record<keyof typeof zh, string>

@@ -46,4 +46,10 @@ export const zh = {
   homeUpdateLatest: '已是最新版本。',
   homeUpdateUnknown: '暂时无法检查新版本。',
   homeUpdateStartFailed: '无法打开商店。',
+  homeRecentReceived: '收到的文件',
+  homeSetStorageReceived: '收到的文件副本',
+  homeSetStorageClearReceived: '清除收到的文件副本',
+  homeSetStorageClearReceivedTitle: '清除收到的文件副本？',
+  homeSetStorageClearReceivedBody:
+    '这些文件将从最近列表中移除。发送它们的应用中的原件不受影响。当前打开的文档会保留。',
 } as const

@@ -52,4 +52,10 @@ export const pl = {
   homeUpdateLatest: 'Masz najnowszą wersję.',
   homeUpdateUnknown: 'Nie można teraz sprawdzić nowej wersji.',
   homeUpdateStartFailed: 'Nie udało się otworzyć sklepu.',
+  homeRecentReceived: 'Odebrany plik',
+  homeSetStorageReceived: 'Kopie odebranych plików',
+  homeSetStorageClearReceived: 'Wyczyść kopie odebranych plików',
+  homeSetStorageClearReceivedTitle: 'Wyczyścić kopie odebranych plików?',
+  homeSetStorageClearReceivedBody:
+    'Znikną z listy ostatnich. Oryginały zostaną w aplikacji, która je wysłała. Otwarty teraz dokument zostanie zachowany.',
 } as const satisfies Record<keyof typeof zh, string>

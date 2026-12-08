@@ -6,7 +6,7 @@
 //! ids (`FolderEntry::id`, `IncomingEntry::id`, recent row ids, docKeys) and this service maps
 //! them back.
 
-mod disk;
+pub(crate) mod disk;
 mod stores;
 
 pub(crate) use stores::{FavoriteStore, FolderStore, StoredFolder};
@@ -30,6 +30,7 @@ use tauri_plugin_ieum_mobile::fs::{
     NativeHomeError, NativeHomeErrorKind, is_openable_external_url, is_valid_document_name,
     SAF_RECOVERY_DIR, WRITE_WORK_RELATIVE_DIR, has_interrupted_saf_write,
 };
+use crate::storage::received::received_id;
 use uuid::Uuid;
 
 // Message keys of the home commands (spec 3.20). The WebView picks its text by these.
@@ -210,6 +211,9 @@ pub struct RecentMetaEntry {
     pub folder_id: Option<String>,
     #[serde(skip_serializing_if = "Option::is_none")]
     pub folder_name: Option<String>,
+    /// A kept copy of a document another app handed over (no rename, star, or delete).
+    #[serde(default, skip_serializing_if = "std::ops::Not::not")]
+    pub received: bool,
 }
 
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
@@ -218,6 +222,9 @@ pub struct StorageUsage {
     pub recovery_bytes: u64,
     pub temp_bytes: u64,
     pub backup_bytes: u64,
+    /// Kept copies of documents other apps handed over (`<app data>/received/`).
+    #[serde(default)]
+    pub received_bytes: u64,
 }
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
@@ -225,6 +232,8 @@ pub struct StorageUsage {
 pub enum ClearStorageKind {
     Temp,
     Recovery,
+    /// Kept copies of received documents and their recent rows (the open one stays).
+    Received,
 }
 
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
@@ -532,7 +541,28 @@ impl HomeService {
                 service.started_at,
             );
         }
+        service.files.prune_received();
         Ok(service)
+    }
+
+    /// The OS share sheet takes files from the app cache only; a kept received copy (app data) is
+    /// copied into the incoming cache folder first (cleared on the next start).
+    fn shareable_path(&self, path: PathBuf, name: &str) -> MobileResult<PathBuf> {
+        let Some(dirs) = self.dirs() else {
+            return Ok(path);
+        };
+        if path.starts_with(&dirs.cache_dir) {
+            return Ok(path);
+        }
+        let folder = dirs
+            .cache_dir
+            .join(INCOMING_RELATIVE_DIR)
+            .join(format!("kept-{}", Uuid::new_v4()));
+        let target = folder.join(name);
+        std::fs::create_dir_all(&folder)
+            .and_then(|()| std::fs::copy(&path, &target).map(|_| ()))
+            .map_err(|e| err(MobileErrorCode::InternalError, KEY_FAILED, &e.to_string()))?;
+        Ok(target)
     }
 
     fn dirs(&self) -> Option<NativeDirs> {
@@ -599,6 +629,13 @@ impl HomeService {
                     .recent_store()
                     .row(id)?
                     .ok_or_else(|| not_found("unknown recent row"))?;
+                if let Some(copy) = self.files.received_copy(&row.uri)? {
+                    return Ok(Target::Received {
+                        mime: mime_for(&copy.name),
+                        name: copy.name,
+                        path: copy.path,
+                    });
+                }
                 Ok(Target::Doc {
                     uri: row.uri,
                     name: row.name,
@@ -977,6 +1014,7 @@ impl HomeService {
             .rows()?
             .into_iter()
             .map(|r| RecentMetaEntry {
+                received: received_id(&r.uri).is_some(),
                 folder_name: r.folder_id.as_ref().and_then(|id| names.get(id).cloned()),
                 folder_id: r.folder_id,
                 id: r.id,
@@ -1332,7 +1370,9 @@ impl HomeService {
                     in_folder |= folder_id.is_some();
                     items.push(uri);
                 }
-                Target::Received { path, .. } => items.push(path.to_string_lossy().to_string()),
+                Target::Received { path, name, .. } => {
+                    items.push(self.shareable_path(path, &name)?.to_string_lossy().to_string())
+                }
             }
         }
         self.files
@@ -1599,6 +1639,7 @@ impl HomeService {
                 Self::temp_roots(&dirs).iter().map(|p| disk::tree_size(p)).sum()
             }),
             backup_bytes: disk::tree_size(self.files.backup_store().dir()),
+            received_bytes: disk::tree_size(self.files.received_store().dir()),
         })
     }
 
@@ -1630,6 +1671,12 @@ impl HomeService {
                 .files
                 .recovery_store()
                 .clear_older_than(self.started_at, keep_doc_key),
+            ClearStorageKind::Received => {
+                self.files.recent_store().remove_where(|r| {
+                    received_id(&r.uri).is_some() && Some(r.doc_key.as_str()) != keep_doc_key
+                })?;
+                self.files.prune_received()
+            }
         };
         Ok(ClearStorageResult { freed_bytes })
     }

@@ -228,3 +228,4 @@
 | [0232](0232-bundled-shared-python.md)                         | 설치본에 공용 Python 하나를 싣고, 에이전트 창에서는 그것을 먼저 쓴다(0131의 Python 규칙을 바꿈)                   | 2026-12-08 |
 | [0233](0233-hangeul-gosu-builtin-and-hwp-skill-tidy.md)       | 한글 고수를 기본 스킬로 싣고, 겹치는 한글 스킬은 내장 Python이 없을 때의 대체용으로 물린다                        | 2026-12-08 |
 | [0234](0234-basic-window-gosu-build-and-page-render.md)       | 일반 AI 창에서 앱이 한글 고수로 새 문서를 만들고(고정 명령), 쪽 그리기는 앱이 Node 모드로 맡는다                  | 2026-12-08 |
+| [0235](0235-mobile-received-documents-in-recent.md)           | 모바일에서 다른 앱이 넘긴 문서는 앱 안 사본으로 두고 최근 목록에 남긴다                                           | 2026-12-08 |

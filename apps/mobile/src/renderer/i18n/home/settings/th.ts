@@ -50,4 +50,10 @@ export const th = {
   homeUpdateLatest: 'คุณใช้เวอร์ชันล่าสุดอยู่',
   homeUpdateUnknown: 'ตอนนี้ตรวจหาเวอร์ชันใหม่ไม่ได้',
   homeUpdateStartFailed: 'เปิดสโตร์ไม่ได้',
+  homeRecentReceived: 'ไฟล์ที่ได้รับ',
+  homeSetStorageReceived: 'สำเนาไฟล์ที่ได้รับ',
+  homeSetStorageClearReceived: 'ล้างสำเนาไฟล์ที่ได้รับ',
+  homeSetStorageClearReceivedTitle: 'ล้างสำเนาไฟล์ที่ได้รับหรือไม่',
+  homeSetStorageClearReceivedBody:
+    'ไฟล์จะหายจากรายการล่าสุด ต้นฉบับในแอปที่ส่งมายังอยู่ เอกสารที่เปิดอยู่จะยังคงอยู่',
 } as const satisfies Record<keyof typeof zh, string>

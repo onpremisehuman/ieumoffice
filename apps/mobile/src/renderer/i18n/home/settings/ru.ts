@@ -53,4 +53,10 @@ export const ru = {
   homeUpdateLatest: 'У вас последняя версия.',
   homeUpdateUnknown: 'Сейчас не удаётся проверить новую версию.',
   homeUpdateStartFailed: 'Не удалось открыть магазин.',
+  homeRecentReceived: 'Полученный файл',
+  homeSetStorageReceived: 'Копии полученных файлов',
+  homeSetStorageClearReceived: 'Удалить копии полученных файлов',
+  homeSetStorageClearReceivedTitle: 'Удалить копии полученных файлов?',
+  homeSetStorageClearReceivedBody:
+    'Они исчезнут из списка недавних. Оригиналы останутся в приложении, которое их отправило. Открытый сейчас документ сохранится.',
 } as const satisfies Record<keyof typeof zh, string>

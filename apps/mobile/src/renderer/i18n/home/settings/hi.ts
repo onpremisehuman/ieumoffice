@@ -52,4 +52,10 @@ export const hi = {
   homeUpdateLatest: 'आपके पास नवीनतम संस्करण है।',
   homeUpdateUnknown: 'अभी नया संस्करण नहीं देखा जा सकता।',
   homeUpdateStartFailed: 'स्टोर नहीं खुल सका।',
+  homeRecentReceived: 'मिली फ़ाइल',
+  homeSetStorageReceived: 'मिली फ़ाइलों की प्रतियाँ',
+  homeSetStorageClearReceived: 'मिली फ़ाइलों की प्रतियाँ मिटाएँ',
+  homeSetStorageClearReceivedTitle: 'मिली फ़ाइलों की प्रतियाँ मिटाएँ?',
+  homeSetStorageClearReceivedBody:
+    'ये हाल की सूची से हट जाएँगी। भेजने वाले ऐप में मूल फ़ाइलें बनी रहेंगी। अभी खुला दस्तावेज़ बना रहेगा।',
 } as const satisfies Record<keyof typeof zh, string>
