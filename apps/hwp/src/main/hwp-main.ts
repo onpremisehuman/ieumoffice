@@ -32,6 +32,7 @@ import { getUiLang } from '@genoffice/i18n'
 import { registerHwpAttachmentIpc } from './attachments-ipc'
 import { registerHwpImageIpc } from './ai-image'
 import { registerHwpGosuBuildIpc } from './gosu-build-ipc'
+import { BuiltReplaceWaiters, PendingCurrentPlacements } from './built-handoff'
 import {
   builtDocumentName,
   builtPlacement,
@@ -999,6 +1000,12 @@ function registerHwpIpc(): void {
   ipcMain.on(HWP_CHANNELS.replaceBuiltDocumentDone, (e, requestId: unknown, replaced: unknown) =>
     builtReplacementAnswered(e.sender.id, requestId, replaced),
   )
+  ipcMain.handle(HWP_CHANNELS.claimBuiltReplacement, (e, requestId: unknown): boolean =>
+    replaceWaiters.claim(e.sender.id, requestId),
+  )
+  ipcMain.handle(HWP_CHANNELS.settleBuiltDocument, (e, commit: unknown, loaded: unknown): boolean =>
+    pendingCurrent.settle(e.sender.id, commit, loaded),
+  )
 
   /** one print or PDF at a time per view */
   const printing = new Set<number>()
@@ -1750,6 +1757,7 @@ function grantAndTrack(
     savePathByWc.delete(wcId)
     untitledCopyByWc.delete(wcId)
     builtIntoWc.delete(wcId)
+    pendingCurrent.drop(wcId)
     dirtyByWc.delete(wcId)
     recoveryAwaitingClean.delete(wcId)
     memoModalByWc.delete(wcId)
@@ -1926,10 +1934,12 @@ function markBuiltInto(wcId: number, name: string): void {
   fieldKindsByWc.delete(wcId)
 }
 
-/** replacements waiting for the tab's answer, by request id */
-const replaceWaiters = new Map<string, { wcId: number; finish: (replaced: boolean) => void }>()
-/** how long a tab may take to answer a replacement before the result opens in a new tab */
+/** how long a tab may take to take up a replacement before the result opens in a new tab */
 const REPLACE_ANSWER_MS = 30_000
+/** replacements waiting for the earlier result's tab; one claimed after the wait is refused */
+const replaceWaiters = new BuiltReplaceWaiters(REPLACE_ANSWER_MS)
+/** results going into the asking tab, committed once its editor loaded them */
+const pendingCurrent = new PendingCurrentPlacements()
 
 /** Settles a replacement with the tab's answer; only the tab that was asked can answer it */
 export function builtReplacementAnswered(
@@ -1937,10 +1947,7 @@ export function builtReplacementAnswered(
   requestId: unknown,
   replaced: unknown,
 ): void {
-  if (typeof requestId !== 'string') return
-  const waiter = replaceWaiters.get(requestId)
-  if (!waiter || waiter.wcId !== wcId) return
-  waiter.finish(replaced === true)
+  replaceWaiters.answer(wcId, requestId, replaced)
 }
 
 /** Asks a tab that shows an earlier result to show the new one; true when it did */
@@ -1948,24 +1955,19 @@ function askToReplaceBuilt(
   target: WebContents,
   request: { bytes: Uint8Array; name: string },
 ): Promise<boolean> {
-  const requestId = randomUUID()
-  return new Promise((resolve) => {
-    const finish = (replaced: boolean) => {
-      clearTimeout(timer)
-      replaceWaiters.delete(requestId)
-      target.removeListener('destroyed', gone)
-      resolve(replaced)
-    }
-    const gone = () => finish(false)
-    const timer = setTimeout(() => finish(false), REPLACE_ANSWER_MS)
-    replaceWaiters.set(requestId, { wcId: target.id, finish })
-    target.once('destroyed', gone)
-    target.send(HWP_CHANNELS.replaceBuiltDocument, {
-      requestId,
-      bytes: request.bytes,
-      name: request.name,
-    } satisfies BuiltReplacement)
-  })
+  return replaceWaiters.ask(
+    target.id,
+    (requestId) =>
+      target.send(HWP_CHANNELS.replaceBuiltDocument, {
+        requestId,
+        bytes: request.bytes,
+        name: request.name,
+      } satisfies BuiltReplacement),
+    (gone) => {
+      target.once('destroyed', gone)
+      return () => target.removeListener('destroyed', gone)
+    },
+  )
 }
 
 async function placeBuiltDocument(sender: WebContents, raw: unknown): Promise<BuiltPlaceResult> {
@@ -1999,9 +2001,12 @@ async function placeBuiltDocument(sender: WebContents, raw: unknown): Promise<Bu
   )
   const title = request.name.replace(/\.hwpx$/i, '')
   if (where === 'current') {
-    markBuiltInto(wcId, request.name)
-    runtime.nameUntitledTab?.(wcId, title)
-    return { ok: true, mode: 'current', name: request.name }
+    // nothing changes for the tab until its editor shows the result (settleBuiltDocument)
+    const commit = pendingCurrent.hold(wcId, () => {
+      markBuiltInto(wcId, request.name)
+      runtime.nameUntitledTab?.(wcId, title)
+    })
+    return { ok: true, mode: 'current', name: request.name, commit }
   }
   if (where === 'replace' && earlierId !== null) {
     const target = webContents.fromId(earlierId)

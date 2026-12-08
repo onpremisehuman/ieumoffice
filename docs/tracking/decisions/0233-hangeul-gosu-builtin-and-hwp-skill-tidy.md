@@ -23,7 +23,7 @@
    - 에이전트 창: 언제나 목록에 있다. SKILL.md 전체를 읽는다.
    - 일반 AI 창: 한글 편집기에서만 보인다(`ieum-editors: hwp`). 이 창의 `use_skill`은 SKILL.md 대신 짧은 안내 `ieumoffice-basic.md`를 돌려준다(목록 필드 `basicBody`). 설계서 꼴, 갈래별 견본, 부품 요약, 도구 쓰는 법이 들어 있다.
 3. **내장 Python이 있어야 목록에 오른다**(`requires: ["bundled-python"]`). 그 실행에서 내장 Python 자체 점검(결정 0232)이 실패했으면 두 창 모두에서 빠진다.
-4. **겹치는 스킬 넷은 대체용으로 물린다**(`fallbackFor: "hangeul-gosu"`). `hwp-document`, `school-documents`, `hwp-worksheet`, `hwp-official-prose`다. 폴더는 지금 자리에 그대로 둔다. 한글 고수가 목록에 있고 읽힐 수 있는 동안 모든 목록에서 빠진다. 한글 고수가 빠지면(내장 Python이 없으면) 예전처럼 보이고 쓰인다. 목록에 없던 `hwp-official-prose`도 항목을 만들어 같은 필드를 달았다.
+4. **겹치는 스킬 넷은 대체용으로 물린다**(`fallbackFor: "hangeul-gosu"`). `hwp-document`, `school-documents`, `hwp-worksheet`, `hwp-official-prose`다. 폴더는 지금 자리에 그대로 둔다. 한글 고수가 목록에 있고 읽힐 수 있고 켜져 있는(끄거나 숨기지 않은) 동안 모든 목록에서 빠진다. 한글 고수가 빠지거나(내장 Python이 없으면) 사용자가 설정의 스킬에서 끄거나 숨기면 예전처럼 보이고 쓰인다. 그때 편집기 지시문도 예전 스킬을 가리키므로 둘이 어긋나지 않는다. 목록에 없던 `hwp-official-prose`도 항목을 만들어 같은 필드를 달았다.
 5. **행정문서 둘은 한글 편집기에서만 물러난다**(`fallbackFor`와 `fallbackInEditors: ["hwp"]`). `administration-report`·`administration-report-draft`는 워드·마크다운 같은 다른 편집기에서 지금처럼 쓴다.
 6. **시험지 스킬 `hwp-exam-paper`는 그대로 둔다.** 시험지(원안지)는 한글 고수로 만들지 않는다. 주인의 말: "실제 학교 시험에서 쓸 시험지를 딸깍하고 만드는 건 옳지 않아." 시험지 요청은 지금처럼 이 스킬과 편집기 도구가 맡는다.
 7. **새 갈래의 꼴은 주인이 준 견본을 따른다.**

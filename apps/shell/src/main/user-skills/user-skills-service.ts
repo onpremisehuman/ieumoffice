@@ -512,13 +512,15 @@ export function createUserSkillsService(deps: UserSkillsServiceDeps) {
     const bundledPython = deps.bundledPythonAvailable
       ? await deps.bundledPythonAvailable().catch(() => false)
       : true
+    const settings = readSkillSettings(settingsPath())
     const skills = await listUserSkills({
       homeDir: deps.homeDir(),
       builtinDir: deps.builtinDir(),
       projectRoot,
       runtime: { bundledPython },
+      settings,
     })
-    return resolveUserSkillStates(skills, readSkillSettings(settingsPath()))
+    return resolveUserSkillStates(skills, settings)
   }
 
   async function find(id: string): Promise<ResolvedUserSkill | undefined> {

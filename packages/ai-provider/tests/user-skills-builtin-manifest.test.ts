@@ -129,6 +129,39 @@ describe('applyBuiltinSkillManifest', () => {
     ).toEqual(['old-hwp', 'admin', 'plain'])
   })
 
+  it('brings the fallbacks back when the person turned the replacement off or hid it', () => {
+    const python = { bundledPython: true }
+    const off = { states: { 'builtin:gosu': { enabled: false } } }
+    const turnedOff = applyBuiltinSkillManifest(SKILLS, MANIFEST, python, off)
+    expect(namesOf(turnedOff)).toEqual(['gosu', 'old-hwp', 'admin', 'plain'])
+    expect(turnedOff.find((s) => s.name === 'admin')!.stepsAsideIn).toBeUndefined()
+    const admin = resolveUserSkillStates(turnedOff, off).find((s) => s.name === 'admin')!
+    expect(admin.editors).toBeUndefined()
+    expect(resolveUserSkillStates(turnedOff, off).find((s) => s.name === 'gosu')!.enabled).toBe(
+      false,
+    )
+
+    const hidden = applyBuiltinSkillManifest(SKILLS, MANIFEST, python, {
+      hiddenBuiltins: ['GOSU'],
+    })
+    expect(namesOf(hidden)).toEqual(['gosu', 'old-hwp', 'admin', 'plain'])
+    expect(hidden.find((s) => s.name === 'admin')!.stepsAsideIn).toBeUndefined()
+  })
+
+  it('keeps the fallbacks out while the replacement is on, saved or not', () => {
+    const python = { bundledPython: true }
+    for (const settings of [
+      undefined,
+      {},
+      { states: { 'builtin:gosu': { enabled: true } } },
+      { states: { 'app:gosu': { enabled: false } }, hiddenBuiltins: ['plain'] },
+    ]) {
+      const kept = applyBuiltinSkillManifest(SKILLS, MANIFEST, python, settings)
+      expect(namesOf(kept)).toEqual(['gosu', 'admin', 'plain'])
+      expect(kept.find((s) => s.name === 'admin')!.stepsAsideIn).toEqual(['hwp'])
+    }
+  })
+
   it('never touches skills of other sources with the same names', () => {
     const own = { ...builtin('old-hwp'), id: 'app:old-hwp', source: 'app' as const }
     const kept = applyBuiltinSkillManifest([...SKILLS, own], MANIFEST, { bundledPython: true })
@@ -177,5 +210,9 @@ describe('listUserSkills', () => {
     expect(await builtins()).toEqual(['gosu'])
     expect(await builtins({ bundledPython: true })).toEqual(['gosu'])
     expect(await builtins({ bundledPython: false })).toEqual(['old-hwp'])
+    const off = { states: { 'builtin:gosu': { enabled: false } } }
+    expect(
+      namesOf(await listUserSkills({ ...base, runtime: { bundledPython: true }, settings: off })),
+    ).toEqual(expect.arrayContaining(['gosu', 'old-hwp']))
   })
 })

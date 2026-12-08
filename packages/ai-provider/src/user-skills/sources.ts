@@ -11,6 +11,7 @@ import { skillEditorsOf } from '@genoffice/agent-core/skill-editors'
 import { BUILTIN_SKILLS_MANIFEST } from './constants'
 import { isInsideDir, readUserSkillFolder } from './folder'
 import { isReservedUserSkillName } from './names'
+import { normalizeUserSkillSettings } from './states'
 import type {
   BuiltinSkillManifestEntry,
   BuiltinSkillRequirement,
@@ -29,6 +30,11 @@ export interface UserSkillSourceOptions {
   projectRoot?: string | undefined
   /** what this run offers the builtins' `requires`; not given: everything is there */
   runtime?: BuiltinSkillRuntime | undefined
+  /**
+   * the `skills` value of the settings file: a replacement the person turned
+   * off or hid does not push its fallbacks out
+   */
+  settings?: unknown
 }
 
 /** `~/.codex`: Codex's own folder, which holds its sign-in */
@@ -178,27 +184,36 @@ function requirementsMet(
 /**
  * The builtins this run offers, by the manifest: a builtin whose `requires`
  * this run lacks is left out; one that stands in for another (`fallbackFor`)
- * is left out while that other one is listed and readable, or with
- * `fallbackInEditors` steps aside only in those editors. Each builtin also
- * takes its `basicBody`. Other sources pass through unchanged.
+ * is left out while that other one stands (listed, readable, and neither
+ * turned off nor hidden in `settings`), or with `fallbackInEditors` steps
+ * aside only in those editors. Each builtin also takes its `basicBody`.
+ * Other sources pass through unchanged. The replacement's own state is read
+ * straight from the settings: a replacement never has a `fallbackFor` of its
+ * own, so this needs no resolved list.
  */
 export function applyBuiltinSkillManifest(
   skills: UserSkill[],
   manifest: readonly BuiltinSkillManifestEntry[],
   runtime: BuiltinSkillRuntime,
+  settings?: unknown,
 ): UserSkill[] {
   const entryOf = (name: string) =>
     manifest.find((entry) => entry.name.toLowerCase() === name.toLowerCase())
   const offered = skills.filter(
     (skill) => skill.source !== 'builtin' || requirementsMet(entryOf(skill.name), runtime),
   )
+  const saved = normalizeUserSkillSettings(settings)
+  const hidden = new Set(saved.hiddenBuiltins.map((name) => name.toLowerCase()))
+  const switchedOn = (skill: UserSkill) =>
+    !hidden.has(skill.name.toLowerCase()) && saved.states[skill.id]?.enabled !== false
   const available = (name: string) =>
     !!entryOf(name) &&
     offered.some(
       (skill) =>
         skill.source === 'builtin' &&
         skill.name.toLowerCase() === name.toLowerCase() &&
-        skill.unreadable === undefined,
+        skill.unreadable === undefined &&
+        switchedOn(skill),
     )
   const kept: UserSkill[] = []
   for (const skill of offered) {
@@ -288,5 +303,10 @@ export async function listUserSkills(options: UserSkillSourceOptions): Promise<U
     homeDir: options.homeDir,
     agentOnlyNames: new Set(manifest.filter((entry) => entry.agentOnly).map((entry) => entry.name)),
   })
-  return applyBuiltinSkillManifest(skills, manifest, options.runtime ?? { bundledPython: true })
+  return applyBuiltinSkillManifest(
+    skills,
+    manifest,
+    options.runtime ?? { bundledPython: true },
+    options.settings,
+  )
 }

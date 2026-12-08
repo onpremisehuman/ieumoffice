@@ -11,6 +11,17 @@
  * shell's runner share these shapes.
  */
 
+/** Picture file types a build takes (by extension); the runner refuses any other */
+export const GOSU_PICTURE_EXTENSIONS = ['.png', '.jpg', '.jpeg', '.gif', '.bmp', '.webp'] as const
+
+/** Whether a file name or path has one of those extensions (case ignored) */
+export function isGosuPictureName(name: string): boolean {
+  const dot = name.lastIndexOf('.')
+  if (dot < 0) return false
+  const ext = name.slice(dot).toLowerCase()
+  return (GOSU_PICTURE_EXTENSIONS as readonly string[]).includes(ext)
+}
+
 export interface GosuBuildRequest {
   /** the run's own name, unique within the tab while it runs; `gosuCancel(token)` ends it */
   token: string
@@ -124,12 +135,12 @@ export interface BuiltPlaceRequest {
 }
 
 /**
- * Where it went: `current` (the editor loads the bytes it sent), `replaced`
- * (the earlier result's tab now shows it) or `new-tab`; `tab` names the tab
- * for a later rebuild.
+ * Where it went: `current` (the editor loads the bytes it sent, then reports
+ * the load under `commit`), `replaced` (the earlier result's tab now shows
+ * it) or `new-tab`; `tab` names the tab for a later rebuild.
  */
 export type BuiltPlaceResult =
-  | { ok: true; mode: 'current'; name: string }
+  | { ok: true; mode: 'current'; name: string; commit: string }
   | { ok: true; mode: 'replaced' | 'new-tab'; tab: number; name: string }
   | { ok: false; error: string }
 

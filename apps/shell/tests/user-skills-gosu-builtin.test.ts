@@ -130,16 +130,13 @@ describe('hangeul-gosu with the bundled Python', () => {
             'builtin:hwp-document': { enabled: true, invoke: 'manual', editors: ['docs'] },
             'builtin:school-documents': { enabled: false },
           },
-          hiddenBuiltins: ['hwp-worksheet', 'hangeul-gosu'],
+          hiddenBuiltins: ['hwp-worksheet'],
         },
       }),
     )
     const service = serviceWith(true)
     const listed = await names(service)
     for (const name of FOLDED) expect(listed, name).not.toContain(name)
-    // the person's own hiding of hangeul-gosu still holds
-    const gosu = (await service.list()).find((view) => view.name === 'hangeul-gosu')
-    expect(gosu).toMatchObject({ hidden: true, enabled: false })
     expect(await service.aiRead('builtin:hwp-document')).toMatchObject({
       ok: false,
       reason: 'not-found',
@@ -157,6 +154,46 @@ describe('hangeul-gosu with the bundled Python', () => {
       invoke: 'manual',
       editors: ['docs'],
     })
+  })
+})
+
+describe('with the bundled Python but hangeul-gosu turned off or hidden', () => {
+  const saved = {
+    off: { states: { 'builtin:hangeul-gosu': { enabled: false } } },
+    hidden: { hiddenBuiltins: ['hangeul-gosu'] },
+  }
+
+  for (const [how, skills] of Object.entries(saved)) {
+    it(`brings back the folded skills and the admin skills in the Hangul editor (${how})`, async () => {
+      writeFileSync(settingsPath, JSON.stringify({ skills }))
+      const service = serviceWith(true)
+      const listed = await names(service)
+      for (const name of FOLDED) expect(listed, name).toContain(name)
+      const gosu = (await service.list()).find((view) => view.name === 'hangeul-gosu')
+      expect(gosu).toMatchObject({ enabled: false, hidden: how === 'hidden' })
+      const hwp = await basicPanel(service, 'hwp')
+      expect(hwp).not.toContain('hangeul-gosu')
+      for (const name of [...ADMIN, 'hwp-document', 'school-documents', 'hwp-worksheet']) {
+        expect(hwp, name).toContain(name)
+      }
+      expect(await service.aiRead('builtin:hwp-document')).toMatchObject({ ok: true })
+      const agent = (await service.enabledForAgent()).map((skill) => skill.name)
+      expect(agent).not.toContain('hangeul-gosu')
+      for (const name of FOLDED) expect(agent, name).toContain(name)
+    })
+  }
+
+  it('folds them away again once hangeul-gosu is turned back on', async () => {
+    writeFileSync(settingsPath, JSON.stringify({ skills: saved.off }))
+    const service = serviceWith(true)
+    expect(await names(service)).toContain('hwp-document')
+    expect(await service.setState('builtin:hangeul-gosu', { enabled: true })).toMatchObject({
+      ok: true,
+    })
+    const listed = await names(service)
+    for (const name of FOLDED) expect(listed, name).not.toContain(name)
+    const hwp = await basicPanel(service, 'hwp')
+    for (const name of ADMIN) expect(hwp, name).not.toContain(name)
   })
 })
 

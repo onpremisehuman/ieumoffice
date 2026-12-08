@@ -59,7 +59,7 @@
 ## 그림
 
 - 파일 경로를 쓰지 않는다(`photo`, `figure`, `gallery`·`photo_story`의 경로, `images` 폴더, `qr`의 파일 모두). 이 창에서는 PC의 파일을 넣을 수 없다.
-- 쓸 수 있는 그림은 둘뿐이다. 내장 삽화 `["scene", "books"]`(school, hills, books, team, growth, notice, desk, city)와 아이콘 `["spot", "아이콘 이름"]`, 그리고 앱이 대화에서 준 그림 id(도구 설명이 적는 꼴로 쓴다).
+- 쓸 수 있는 그림은 세 가지뿐이다. 내장 삽화 `["scene", "books"]`(school, hills, books, team, growth, notice, desk, city), 아이콘 `["spot", "아이콘 이름"]`, 앱이 대화에서 준 그림 id(도구 설명이 적는 꼴로 쓴다).
 - 내장 삽화는 주제와 맞을 때만 쓴다. 기관에 내는 문서 표지는 제목·제출처·기관 이름만으로 충분하다. 받지 않은 사진의 빈 사진 틀은 넣지 않는다.
 
 ## 지킬 것

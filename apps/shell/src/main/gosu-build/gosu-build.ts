@@ -34,7 +34,7 @@
  */
 import type { SpawnOptions } from 'node:child_process'
 import { copyFile, mkdir, mkdtemp, readFile, rm, stat, writeFile } from 'node:fs/promises'
-import { extname, isAbsolute, join, win32 } from 'node:path'
+import { extname, isAbsolute, join } from 'node:path'
 
 import type {
   GosuBuildFailure,
@@ -43,15 +43,15 @@ import type {
   GosuBuildResult,
   GosuCheckCounts,
 } from '../../../../hwp/src/shared/gosu-build'
-import { windowsSystemDir } from '@genoffice/ai-provider/subscription'
-import type { BundledPythonStatus } from '../bundled-python/bundled-python'
+import { GOSU_PICTURE_EXTENSIONS } from '../../../../hwp/src/shared/gosu-build'
+import { pythonChildEnv, type BundledPythonStatus } from '../bundled-python/bundled-python'
 
 /** The variable the skill's render.py reads its render command from */
 export const GOSU_RENDER_ENV = 'GOSU_RENDER_CMD'
 /** Name prefix of each run's temp folder */
 export const GOSU_TEMP_PREFIX = 'gosu-'
 /** Picture file types the copy step accepts (by extension) */
-export const GOSU_IMAGE_EXTENSIONS = ['.png', '.jpg', '.jpeg', '.gif', '.bmp', '.webp'] as const
+export const GOSU_IMAGE_EXTENSIONS = GOSU_PICTURE_EXTENSIONS
 
 /** Top-level keys whose values are paths the build would read or write; dropped, `images` forced */
 const STRIPPED_TOP_KEYS = ['fit_state', 'tight_state', 'toc_state', 'art_dir', 'template'] as const
@@ -104,14 +104,24 @@ function fail(
     : { ok: false, reason, messages }
 }
 
-/** Strings the engine could take as a file outside the skill folder */
+/**
+ * Strings the engine could take as a file outside the skill folder. Only path
+ * shapes count: ordinary text that merely starts with "~", "/" or "A:"
+ * ("~3월", "/5점", "A:정답") is kept.
+ */
 export function isPathLike(value: string): boolean {
   // a lone slash or backslash (a table cell's "/") names a folder, which no part can read as a file
   if (/^[\s\\/]*$/.test(value)) return false
   return (
-    /^[A-Za-z]:(\S|$)/.test(value) || // drive-absolute or drive-relative
-    /^[\\/]/.test(value) || // root, UNC, \\?\
-    /^~/.test(value) || // home
+    /^[A-Za-z]:([\\/]|$)/.test(value) || // drive root, or the drive alone
+    /^[A-Za-z]:[\w.-]*\.[A-Za-z][A-Za-z0-9]{0,4}$/.test(value) || // drive-relative file (C:a.png)
+    /^[\\/]{2}[\w.?$-]/.test(value) || // UNC, \\?\, //host
+    /^\\[^\s\\/]/.test(value) || // root of the current drive (\Windows)
+    /^\/[^\s\\/]+[\\/]/.test(value) || // a root path with a folder (/home/u/…)
+    /^\/[^\s\\/]*\.[A-Za-z][A-Za-z0-9]{0,4}$/.test(value) || // a root file (/a.png)
+    /^\/[\w.-]*[A-Za-z][\w.-]*$/.test(value) || // a root name (/etc, /swapfile)
+    /^~([\\/]|$)/.test(value) || // home
+    /^~[A-Za-z_][\w.-]*[\\/]/.test(value) || // another user's home (~user/…)
     /^file:/i.test(value) ||
     /(^|[\\/])\.\.([\\/]|$)/.test(value) // parent-folder segment
   )
@@ -268,20 +278,12 @@ export function gosuChildEnv(options: {
   renderCommandJson: string
 }): Record<string, string> {
   const { platform, python, workDir } = options
-  const env: Record<string, string> = {}
-  if (platform === 'win32') {
-    const root = win32.dirname(windowsSystemDir(options.hostEnv))
-    env.SYSTEMROOT = root
-    env.WINDIR = root
-    env.PATH = [python.binDir!, win32.join(root, 'System32'), root].join(';')
-    env.TEMP = workDir
-    env.TMP = workDir
-  } else {
-    env.PATH = [python.binDir!, '/usr/bin', '/bin'].join(':')
-    env.HOME = workDir
-    env.TMPDIR = workDir
-    env.LANG = 'C.UTF-8'
-  }
+  const env = pythonChildEnv({
+    platform,
+    hostEnv: options.hostEnv,
+    binDir: python.binDir!,
+    tempDir: workDir,
+  })
   return {
     ...env,
     ...(python.env ?? {}),

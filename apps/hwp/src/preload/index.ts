@@ -297,9 +297,14 @@ const api: HwpApi = {
   gosuBuild: (request) => ipcRenderer.invoke(HWP_CHANNELS.gosuBuild, request),
   gosuCancel: (token) => ipcRenderer.invoke(HWP_CHANNELS.gosuCancel, token),
   placeBuiltDocument: (request) => ipcRenderer.invoke(HWP_CHANNELS.placeBuiltDocument, request),
+  settleBuiltDocument: (commit, loaded) =>
+    ipcRenderer.invoke(HWP_CHANNELS.settleBuiltDocument, commit, loaded),
   onReplaceBuiltDocument: (handler) => {
     const listener = (_e: Electron.IpcRendererEvent, replacement: BuiltReplacement) => {
-      void handler(replacement)
+      const claim = async (): Promise<boolean> =>
+        (await ipcRenderer.invoke(HWP_CHANNELS.claimBuiltReplacement, replacement.requestId)) ===
+        true
+      void handler(replacement, claim)
         .catch(() => false)
         .then((replaced) =>
           ipcRenderer.send(

@@ -2149,6 +2149,9 @@ export default function App() {
           documentText: () => agentBridge.readText(),
           place,
           load: (loaded, loadedName) => showBuiltDocument(loaded, loadedName, true),
+          settle: async (commit, loaded) => {
+            await window.hwpApi.settleBuiltDocument?.(commit, loaded)
+          },
         },
         bytes,
         name,
@@ -2165,10 +2168,12 @@ export default function App() {
   useEffect(() => {
     const listen = window.hwpApi.onReplaceBuiltDocument
     if (!listen) return
-    return listen(async ({ bytes, name }) => {
+    return listen(async ({ bytes, name }, claim) => {
       const editor = editorRef.current
       if (!editor || filePathRef.current) return false
       if ((await editor.commands.context()).isDirty === true) return false
+      // too late (the result went to a new tab meanwhile): leave this one as it is
+      if (!(await claim())) return false
       await showBuiltDocument(bytes, name, true)
       return true
     })

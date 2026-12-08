@@ -22,6 +22,7 @@ import {
   type AgentToolDef,
   type ToolExecution,
 } from '@genoffice/agent-core'
+import { isGosuPictureName } from '../../shared/gosu-build'
 import type {
   BuiltPlaceRequest,
   BuiltPlaceResult,
@@ -178,6 +179,23 @@ export class PictureIds {
   }
 }
 
+/**
+ * Give ids to the chat's attachments that a build can take: pictures only
+ * (by the file name or, failing that, the path), never a PDF or another file.
+ * The panel's order decides the numbering.
+ */
+export function addAttachedPictures(
+  ids: PictureIds,
+  names: readonly string[],
+  pathOf: (name: string) => string | null | undefined,
+): PictureIds {
+  for (const name of names) {
+    const path = pathOf(name)
+    if (path && (isGosuPictureName(name) || isGosuPictureName(path))) ids.idFor(path, name)
+  }
+  return ids
+}
+
 /** The context lines naming the picture ids, or '' when there are none */
 export function pictureIdsContext(ids: PictureIds): string {
   const entries = ids.list()
@@ -205,6 +223,8 @@ export interface BuiltDocumentHost {
   place(request: BuiltPlaceRequest): Promise<BuiltPlaceResult>
   /** this tab shows the built document */
   load(bytes: Uint8Array, name: string): Promise<void>
+  /** tells the main process whether the load under `commit` worked; it marks the tab only then */
+  settle(commit: string, loaded: boolean): Promise<void>
 }
 
 export type BuiltPlacement =
@@ -240,7 +260,15 @@ export async function placeBuiltDocument(
   const result = await host.place({ bytes, name, current, replaceTab })
   if (!result.ok) return result
   if (result.mode === 'current') {
-    await host.load(bytes, result.name)
+    try {
+      await host.load(bytes, result.name)
+    } catch (error) {
+      // the tab keeps its title and state; the AI hears the build could not be shown
+      await host.settle(result.commit, false).catch(() => {})
+      const why = error instanceof Error && error.message ? `: ${error.message}` : ''
+      return { ok: false, error: `the built document could not be shown in this tab${why}` }
+    }
+    await host.settle(result.commit, true)
     return { ok: true, mode: 'current', spot: { where: 'current' }, name: result.name }
   }
   return { ok: true, mode: result.mode, spot: { where: 'tab', tab: result.tab }, name: result.name }

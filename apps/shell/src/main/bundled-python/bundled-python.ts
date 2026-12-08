@@ -24,7 +24,8 @@
  * within a run.
  */
 
-import { join } from 'node:path'
+import { join, win32 } from 'node:path'
+import { windowsSystemDir } from '@genoffice/ai-provider/subscription'
 
 /** Set to 1 (tests, diagnosis) to make the runtime report unavailable without running it. */
 export const BUNDLED_PYTHON_OFF_ENV = 'IEUM_BUNDLED_PYTHON_OFF'
@@ -70,8 +71,15 @@ export interface BundledPythonDeps {
   /** app.getAppPath(): apps/shell in dev */
   appPath: string
   env: NodeJS.ProcessEnv
+  /** the folder the self-check may use as its temp and home folder */
+  tempDir: string
   exists: (path: string) => boolean
-  run: (exe: string, args: string[], timeoutMs: number) => Promise<RunResult>
+  run: (
+    exe: string,
+    args: string[],
+    timeoutMs: number,
+    env: Record<string, string>,
+  ) => Promise<RunResult>
 }
 
 export interface BundledPythonLayout {
@@ -96,6 +104,37 @@ export const BUNDLED_PYTHON_ENV: Readonly<Record<string, string>> = {
   PYTHONDONTWRITEBYTECODE: '1',
 }
 
+/**
+ * The environment the bundled interpreter runs with: none of the app's own
+ * variables, only what an interpreter needs (the system folders on Windows, a
+ * PATH that starts at the Python folder, a temp folder, a home and a UTF-8
+ * locale elsewhere). The self-check and the hangeul-gosu builds share it.
+ */
+export function pythonChildEnv(options: {
+  platform: NodeJS.Platform
+  hostEnv: NodeJS.ProcessEnv
+  binDir: string
+  tempDir: string
+}): Record<string, string> {
+  const { binDir, tempDir } = options
+  if (options.platform === 'win32') {
+    const root = win32.dirname(windowsSystemDir(options.hostEnv))
+    return {
+      SYSTEMROOT: root,
+      WINDIR: root,
+      PATH: [binDir, win32.join(root, 'System32'), root].join(';'),
+      TEMP: tempDir,
+      TMP: tempDir,
+    }
+  }
+  return {
+    PATH: [binDir, '/usr/bin', '/bin'].join(':'),
+    HOME: tempDir,
+    TMPDIR: tempDir,
+    LANG: 'C.UTF-8',
+  }
+}
+
 /** The import line; -I ignores PYTHON* variables and the user site, -B writes no caches. */
 export function selfCheckArgs(): string[] {
   return ['-I', '-B', '-c', `import ${SELF_CHECK_MODULES.join(', ')}`]
@@ -114,7 +153,16 @@ async function check(deps: BundledPythonDeps): Promise<BundledPythonStatus> {
   }
   let result: RunResult
   try {
-    result = await deps.run(layout.exe, selfCheckArgs(), SELF_CHECK_TIMEOUT_MS)
+    const env = {
+      ...pythonChildEnv({
+        platform: deps.platform,
+        hostEnv: deps.env,
+        binDir: layout.binDir,
+        tempDir: deps.tempDir,
+      }),
+      ...BUNDLED_PYTHON_ENV,
+    }
+    result = await deps.run(layout.exe, selfCheckArgs(), SELF_CHECK_TIMEOUT_MS, env)
   } catch (err) {
     result = { code: null, detail: err instanceof Error ? err.message : String(err) }
   }

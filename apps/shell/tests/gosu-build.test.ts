@@ -144,16 +144,48 @@ describe('path-like strings', () => {
     '../../x.png',
     'images\\..\\..\\x',
     '..',
+    'C:\\a\\b.png',
+    'D:/x.jpg',
+    '\\\\server\\share\\a.png',
+    '\\\\?\\C:\\a.png',
+    '/home/u/a.png',
+    '/a.png',
+    '/etc',
+    '~/a.png',
+    '~\\a.png',
+    '~',
+    '~bob/a.png',
+    '../a.png',
+    'file:///c/a.png',
+    'C:a.png',
+    '\\Windows\\win.ini',
   ])('refuses %s', (value) => {
     expect(isPathLike(value)).toBe(true)
   })
 
-  it.each(['안녕하세요', '2026/03/05', 'A: yes', '/', '...', '그리고..', 'books', 'a/b 비교'])(
-    'keeps text %s',
-    (value) => {
-      expect(isPathLike(value)).toBe(false)
-    },
-  )
+  it.each([
+    '안녕하세요',
+    '2026/03/05',
+    'A: yes',
+    '/',
+    '...',
+    '그리고..',
+    'books',
+    'a/b 비교',
+    '~3월',
+    '~ 12. 31.',
+    '~12월 31일',
+    'A:정답',
+    'Q:질문',
+    'Q:yes',
+    '/5점',
+    '/ 5점',
+    '/5',
+    '// 메모',
+    'images/a.png',
+  ])('keeps text %s', (value) => {
+    expect(isPathLike(value)).toBe(false)
+  })
 })
 
 describe('prepareGosuSpec', () => {

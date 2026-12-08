@@ -3,8 +3,9 @@
  * for the folder layout and the status shape).
  */
 
-import { spawn } from 'node:child_process'
+import { spawn, type ChildProcess } from 'node:child_process'
 import { existsSync } from 'node:fs'
+import { tmpdir } from 'node:os'
 import { app } from 'electron'
 import { createBundledPython, type BundledPythonStatus, type RunResult } from './bundled-python'
 
@@ -16,8 +17,19 @@ export {
 
 const STDERR_TAIL = 2000
 
-/** Runs the interpreter without a shell or window; resolves (never rejects) with its outcome. */
-export function runPython(exe: string, args: string[], timeoutMs: number): Promise<RunResult> {
+/** self-checks still running, ended on app quit */
+const running = new Set<ChildProcess>()
+
+/**
+ * Runs the interpreter without a shell or window, with only `env` (never the
+ * app's own environment); resolves (never rejects) with its outcome.
+ */
+export function runPython(
+  exe: string,
+  args: string[],
+  timeoutMs: number,
+  env: Record<string, string>,
+): Promise<RunResult> {
   return new Promise((resolve) => {
     let stderr = ''
     let settled = false
@@ -25,13 +37,16 @@ export function runPython(exe: string, args: string[], timeoutMs: number): Promi
       if (settled) return
       settled = true
       clearTimeout(timer)
+      running.delete(child)
       resolve(r)
     }
     const child = spawn(exe, args, {
       stdio: ['ignore', 'ignore', 'pipe'],
       windowsHide: true,
       shell: false,
+      env,
     })
+    running.add(child)
     const timer = setTimeout(() => {
       child.kill()
       finish({ code: null, detail: `timed out after ${timeoutMs} ms` })
@@ -55,6 +70,7 @@ function bundledPython(): ReturnType<typeof createBundledPython> {
     resourcesPath: process.resourcesPath,
     appPath: app.getAppPath(),
     env: process.env,
+    tempDir: tmpdir(),
     exists: existsSync,
     run: runPython,
   })
@@ -69,4 +85,16 @@ export function startBundledPythonCheck(): void {
 /** The run's verdict; awaits the self-check if it is still running. */
 export function bundledPythonStatus(): Promise<BundledPythonStatus> {
   return bundledPython().status()
+}
+
+/** Ends a self-check still running (app quit); safe to call more than once */
+export function stopBundledPythonCheck(): void {
+  for (const child of running) {
+    try {
+      child.kill()
+    } catch {
+      // already gone
+    }
+  }
+  running.clear()
 }

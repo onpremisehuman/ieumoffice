@@ -113,6 +113,10 @@ export const HWP_CHANNELS = {
   replaceBuiltDocument: 'hwp:replace-built-document',
   /** send(requestId, replaced): the tab's answer to a replaceBuiltDocument */
   replaceBuiltDocumentDone: 'hwp:replace-built-document-done',
+  /** invoke(requestId) → boolean: the tab takes up a replaceBuiltDocument before loading it */
+  claimBuiltReplacement: 'hwp:claim-built-replacement',
+  /** invoke(commit, loaded) → boolean: this tab's editor loaded (or failed) a result placed here */
+  settleBuiltDocument: 'hwp:settle-built-document',
   /** invoke -> OutlineStyleMap: app-wide style-to-outline-level mapping */
   getOutlineStyleMap: 'hwp:get-outline-style-map',
   /** invoke(map | null) -> OutlineStyleMap: save or reset the app-wide outline style mapping */
@@ -1114,10 +1118,19 @@ export interface HwpApi {
    */
   placeBuiltDocument?(request: BuiltPlaceRequest): Promise<BuiltPlaceResult>
   /**
-   * This tab shows an earlier built document that the AI built again: the handler loads the
-   * new one when the person has not edited this one, and resolves whether it did
+   * After a `current` placement: whether this tab's editor shows the result. The tab is
+   * marked as holding an unsaved result only then; a failed load leaves it as it was.
    */
-  onReplaceBuiltDocument?(handler: (replacement: BuiltReplacement) => Promise<boolean>): () => void
+  settleBuiltDocument?(commit: string, loaded: boolean): Promise<boolean>
+  /**
+   * This tab shows an earlier built document that the AI built again: the handler loads the
+   * new one when the person has not edited this one, and resolves whether it did. It calls
+   * `claim` before loading and loads only when that gives true (false: the wait ran out and
+   * the result went to a new tab).
+   */
+  onReplaceBuiltDocument?(
+    handler: (replacement: BuiltReplacement, claim: () => Promise<boolean>) => Promise<boolean>,
+  ): () => void
   /** Read the app-wide Hangul outline style-to-level mapping */
   getOutlineStyleMap?(): Promise<OutlineStyleMap>
   /** Save the app-wide Hangul outline style-to-level mapping, or pass null to reset defaults */
