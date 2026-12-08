@@ -358,6 +358,15 @@ Windows에서 Rust `xlsx-engine` 458개, 엔진 10개(`docx-engine`·`doc2docx`�
     - 후속 정리·판단: 모바일 ChatGPT 바로 연결 약관 판단(2판에서도 뺌, 결정 0194).
     - 실기기 확인: Android·iOS 실기기 전반(iOS Swift 플러그인 구현·빌드·Xcode 엔진 심볼 숨김·WKWebView 메모리), S펜/Apple Pencil 구분 및 팜 리젝션, 외부 앱 `VIEW`/`SEND`/`SEND_MULTIPLE` 인텐트, 연결 폴더 재부팅 유지 및 클라우드 `DocumentsProvider`, 대용량 파일(수백 쪽·수백 MB·10만 행), TalkBack/VoiceOver, 실제 API 키 봉인 중계(Keystore/Keychain) 및 IPv6 망.
 
+36. **한글 고수 기본 스킬과 내장 Python(결정 0232, 0233, 0234)의 사람 확인.** 코드·단위 시험·E2E(가짜 AI)·문서는 됐다. 남은 것:
+    - Mac CI에서 내장 Python이 든 판의 서명·공증이 통과하는지 본다(Developer ID 배포판). Python을 넣지 못한 판은 경고와 함께 Python 없이 나간다.
+    - Mac·Linux에서 내장 Python 자체 점검, 한글 고수 목록, `build_document`, 에이전트 창의 `python`이 실제로 도는지는 사용자 보고로 확인한다.
+    - macOS 12: pypdfium2(pdfplumber가 씀)는 macOS 13 이상용 휠만 있다. macOS 12에서 그 import가 실패하는지 본다. 실패해도 자체 점검 목록에는 없어 한글 고수는 돈다. `pdf` 스킬의 일부 단계만 실패한다.
+    - Windows: SmartScreen·백신이 설치본 안의 `python.exe`를 막거나 격리하는지 본다. 격리되면 자체 점검이 실패해 대체 스킬로 돈다.
+    - 실제 구독 한 번씩: 일반 AI 창에서 기안문·형성평가지·보고서, 에이전트 창에서 보고서. 결과 파일을 남긴다. 학교 문서 시험은 주인이 미리 허락했다.
+    - 한컴 대조: 보고서 A·B, 기안문, 활동지, 형성평가지 견본을 한컴 PDF와 이음오피스 PDF로 나란히 놓고 본다.
+    - 원 저장소(`yoorrard/hangeul-gosu`)에 낼 PR 다섯(Windows 동작, 쪽 그리기 명령 변수, 보고서 프리셋, 활동지·형성평가지 갈래, 설계서 길 쪽 맞춤)의 진행을 지켜본다. 병합되면 사본을 다시 맞춘다(`docs/operations.md`의 "한글 고수 사본 다시 맞추기").
+
 ## 막힌 것
 
 저장소 주인의 Anthropic 상업 약관 동의와 GitHub 저장소의 비공개 취약점 신고 켜기는 끝났다(2026-10-15). 첫 릴리스는 합친 설치본의 확인과 자동 업데이트 확인을 기다린다.

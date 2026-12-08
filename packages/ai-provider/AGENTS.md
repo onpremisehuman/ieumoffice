@@ -17,6 +17,8 @@
 - ChatGPT 직접 연결 `src/chatgpt/`(Node 전용, 결정 0081): OAuth(`oauth.ts`: 로그인 주소, `127.0.0.1` 루프백 서버, 코드 교환, 갱신, 폐기, ID 토큰 서명 확인), 토큰 보관(`credentials.ts`: `chatgpt-connection.json`, 봉인), 프로세스의 연결(`connection.ts`: 로그인·갱신·끊기, `setChatGptConnection`·`chatGptConnection`), 상태(`status.ts`: `detectChatGptConnection`), 한 턴(`responses.ts`: `/v1/responses` 스트림, `/v1/models`).
 - 무료 연결: 화면용 규칙과 상수(`src/free-ai.ts`, `/browser`로 내보냄: 무료 모델 목록, 연결·해제한 설정, 카드의 "연결됨" 판정, IPC 채널 이름과 답 판독, 오늘 무료 사용량 소진 판정 `freeLimitOf`)와 뒷단 전용 연결부(`src/free-connect.ts`, `/free-connect`: OpenRouter OAuth PKCE와 루프백 서버, Gemini 키 확인, 무료 모델 고르기, 남은 무료 요청 수).
 - 키 제공자의 모델 목록(결정 0087): 회사에 묻고 대화 모델만 거르는 `src/key-models.ts`와, 언제 묻고 설정 파일에 어떻게 쓰는지 맡는 `src/key-model-refresh.ts`(`/key-models`). 선택기와 설정 화면이 보이는 목록은 `keyProviderModels(provider, stored, listed)`가 만든다(고정 목록 다음에 회사 목록에만 있는 모델). 묻는 때는 앱을 켠 뒤, 키나 주소가 바뀌었을 때, 마지막으로 물은 지 하루(`KEY_MODEL_RELIST_AFTER_MS`)가 지났을 때다. 하루가 지났는지는 `refreshChanged()`를 부를 때 벽시계로 보고, 부르는 쪽(공용 AI 창구)이 한 시간마다 부른다(결정 0138).
+- 에이전트 세션의 환경 더하기(결정 0232): `AgentCommandEnv`(`src/agent-session/types.ts`: PATH 앞 폴더, 변수, 읽기 폴더)와 `agentCommandSpawnEnv`·`agentCommandReadablePathValue`(`src/agent-session/command-env.ts`). 정리한 환경 뒤에 얹고, 지운 변수와 `PATH` 자체는 버린다. 구독 환경의 `pathPrepend`(`src/subscription/env.ts`). Codex는 읽기 폴더를 격리의 읽기 목록에 더한다.
+- 기본 스킬 목록의 선택 필드(결정 0233, `src/user-skills/`): `requires`(`bundled-python`), `fallbackFor`, `fallbackInEditors`, `basicBody`. 읽기와 걸러내기는 `sources.ts`·`states.ts`, 이번 실행이 주는 것은 `BuiltinSkillRuntime`.
 
 ## 맡지 않는 것 (경계)
 

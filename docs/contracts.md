@@ -409,6 +409,67 @@ metadata:
 - 알 수 없는 값은 무시하고 처음 상태로 읽는다. 처음 상태는 `builtin`·`app`이 켜짐·스스로 쓰기, `user`·`plugin`·`codex`가 꺼짐이다.
 - `editors`·`aiFeatures`·`editorPickSeen`은 처음 상태와 다른 것만 적는다. 모두 켜면 `editors`는 빈 `{}`가 되고, AI를 다시 켜면 `aiFeatures`를 지운다. 읽는 길은 껍데기 뒷단의 `effectiveAppChoice` 하나이고, 편집기 뒷단은 파일을 따로 읽지 않는다(나중에 관리자 정책이 덮을 자리, `docs/plans/editor-choice.md`). 명령어와 MCP는 세 값을 읽지 않는다.
 
+## 기본 스킬 목록 (`builtin-skills.json`)
+
+`apps/shell/resources/builtin-skills/builtin-skills.json`은 앱에 든 스킬의 목록이다. 항목마다 `name`, `source`, `path`, `commit`, `license`, `agentOnly`, `modified`가 있다. 이 필드의 뜻은 바꾸지 않는다. 결정 0233에서 선택 필드 넷을 더했다. 사용자 스킬에는 쓰지 않는다.
+
+| 필드                | 값                                           | 뜻                                                                                                                                                           |
+| ------------------- | -------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------ |
+| `requires`          | 문자열 배열. 지금 아는 값은 `bundled-python` | 그 실행에서 내장 Python 자체 점검이 실패했거나 `IEUM_BUNDLED_PYTHON_OFF=1`이면 이 스킬은 모든 목록에서 빠진다(결정 0232)                                     |
+| `fallbackFor`       | 기본 스킬 이름                               | 그 스킬이 목록에 있고 읽힐 수 있는 동안 이 스킬은 모든 목록에서 빠진다. 그 스킬이 빠지면 돌아온다                                                            |
+| `fallbackInEditors` | 편집기 id 배열(`fallbackFor`와 함께)         | 모든 목록에서 빠지지 않고 이 편집기에서만 물러난다                                                                                                           |
+| `basicBody`         | 스킬 폴더 안의 `/` 경로                      | 기본 AI 창의 `use_skill`이 `SKILL.md` 대신 이 파일을 돌려주고, 파일 목록에서 뺀다. 에이전트 창은 `SKILL.md`를 읽는다. `..`·역슬래시·빈 조각이 든 값은 버린다 |
+
+- 목록에서 빠진 스킬의 저장된 상태(켜기·끄기·숨기기, `skills.states`·`skills.hiddenBuiltins`)는 지우지 않는다. 빠진 동안 그 식별자로 오는 요청은 "없음"(`not-found`)이다.
+- 지금 쓰는 값: `hangeul-gosu`(`requires: ["bundled-python"]`, `basicBody: "ieumoffice-basic.md"`), `hwp-document`·`school-documents`·`hwp-worksheet`·`hwp-official-prose`(`fallbackFor: "hangeul-gosu"`), `administration-report`·`administration-report-draft`(`fallbackFor: "hangeul-gosu"`, `fallbackInEditors: ["hwp"]`).
+
+## 쪽 그리기 명령 (결정 0234)
+
+한글 고수의 쪽 그리기(`tools/render.py`)가 부르는 앱 명령이다. 출력 약속은 `render.py`와 같고, 한글 고수 사본과 원 저장소에 낸 PR이 이 약속에 기댄다.
+
+**변수 `GOSU_RENDER_CMD`.** 값은 둘 중 하나다.
+
+- JSON 배열: 명령줄의 앞쪽 조각.
+- JSON 객체 `{"cmd": [...], "env": {...}}`: `cmd`가 앞쪽 조각이고, 부르는 쪽은 `env`를 자기 환경에 얹어 그 명령에만 쓴다.
+
+부르는 쪽은 그 뒤에 `<in.hwpx> <outdir>`를 붙여 셸 없이 인자 목록으로 실행한다. 경로에 빈칸이 있어도 된다.
+
+**앱이 넣는 값(에이전트 세션, 기본 AI 창의 `build_document`).** 객체 꼴이다.
+
+```json
+{
+  "cmd": [
+    "<앱 실행 파일>",
+    "--preserve-symlinks-main",
+    "--preserve-symlinks",
+    "<Resources>/render-pages/render-pages.cjs"
+  ],
+  "env": { "ELECTRON_RUN_AS_NODE": "1" }
+}
+```
+
+- 개발 실행에서는 스크립트가 `apps/shell/out/render-pages/render-pages.cjs`이고, 엔진 wasm이 그 옆에 있다. 설치본은 `Resources/wasm/rhwp_bg.wasm`을 읽는다.
+- 배열 꼴 `[<앱 실행 파일>, "--headless-render-pages"]`(창 없는 앱 모드)도 다른 호출자를 위해 남아 있다. 출력 약속은 같다. Codex의 Windows 격리 안에서는 앱 모드가 뜨지 못하므로 앱은 세션에 이 꼴을 넣지 않는다.
+
+**출력.**
+
+- 성공: 표준 출력에 `pages N` 한 줄을 쓰고 종료 코드 0. Windows에서는 그 앞에 빈 줄이 올 수 있으니 읽는 쪽은 빈 줄을 건너뛴다.
+- 출력 폴더에 쪽마다 `r00.svg`, `r01.svg` …를 쓴다. 번호는 0부터, 두 자리 이상이다. 쓰기 전에 그 폴더의 옛 `rNN.svg`를 지운다. PNG는 만들지 않는다(`render.py`가 `PNG=1`일 때 SVG에서 만든다).
+- 실패: 표준 출력에는 아무것도 쓰지 않고, 표준 오류에 짧은 한 줄을 쓴다. 종료 코드는 1(인자), 2(입력 파일), 3(엔진)이다. `--headless-export`의 코드와 같다.
+
+## 에이전트 세션의 환경 (결정 0232)
+
+에이전트 창 세션의 프로그램(Claude·Codex·Antigravity)과 그 명령이 받는 값이다. 내장 Python이 그 실행의 자체 점검을 통과했을 때만 더한다.
+
+| 이름                      | 값                                                                                                                |
+| ------------------------- | ----------------------------------------------------------------------------------------------------------------- |
+| `PATH`                    | 맨 앞에 내장 Python 폴더(Windows는 `python.exe`·`python3.exe`가 있는 폴더, macOS·Linux는 `bin/`). 나머지는 그대로 |
+| `PYTHONDONTWRITEBYTECODE` | `1`. 서명된 설치 폴더에 바이트코드 캐시를 쓰지 않게 한다                                                          |
+| `GOSU_RENDER_CMD`         | 위 "쪽 그리기 명령"의 객체 꼴                                                                                     |
+
+- 설치본의 Python 자리: `<Resources>/python`. 개발 실행은 `apps/shell/python-runtime/<운영체제>-<CPU>`.
+- `IEUM_BUNDLED_PYTHON_OFF=1`로 앱을 켜면 내장 Python을 "쓸 수 없음"으로 본다(시험용). 그때는 아무것도 더하지 않는다.
+
 ## 설정 파일 (`ai-settings.json`)
 
 데이터 폴더(`%APPDATA%\IeumOffice`, 개발 실행은 `IeumOffice-Dev`)에 있다. 사람이 직접 고칠 수 있고, 명령어와 MCP는 읽기만 한다.
