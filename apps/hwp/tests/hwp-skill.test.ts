@@ -24,6 +24,13 @@ import {
   typedTabs,
 } from '../src/renderer/ai/hwp-skill'
 import type { HwpSkillDeps } from '../src/renderer/ai/hwp-skill'
+import {
+  BUILD_DOCUMENT_NOTE,
+  BUILD_DOCUMENT_TOOL,
+  BUILD_DOCUMENT_TOOL_NAME,
+  BUILD_ROUTE_LINES,
+  gosuBuildOffered,
+} from '../src/renderer/ai/gosu-build-tool'
 
 /** where a change is, as the editor hands it back */
 const PLACE = { sec: 0, para: 1, offset: 0, length: 3 }
@@ -135,6 +142,7 @@ function setup(
   pictureAnalysisAvailable?: () => boolean,
   importAttachment?: HwpSkillDeps['importAttachment'],
   webAvailable?: () => boolean,
+  gosu?: HwpSkillDeps['gosu'],
 ) {
   const bridge: AgentBridge = {
     foreignChanges: vi.fn(async () => 0),
@@ -595,7 +603,7 @@ function setup(
     ...overrides,
   }
   const changes: HwpChange[] = []
-  const { skill, refreshContext, setSelection, beginRun } = createHwpSkill({
+  const { skill, refreshContext, setSelection, beginRun, resetConversation } = createHwpSkill({
     bridge,
     // the key and its parameters, so a test can tell which label was asked for
     label: (key, params) => (params ? `${key}:${JSON.stringify(params)}` : key),
@@ -607,15 +615,17 @@ function setup(
     ...(pictureAnalysisAvailable ? { pictureAnalysisAvailable } : {}),
     ...(importAttachment ? { importAttachment } : {}),
     ...(webAvailable ? { webAvailable } : {}),
+    ...(gosu ? { gosu } : {}),
   })
-  const call = (name: string, input: Record<string, unknown> = {}) =>
-    skill.executeTool({ id: '1', name, input } satisfies AgentToolCall)
+  const call = (name: string, input: Record<string, unknown> = {}, signal?: AbortSignal) =>
+    skill.executeTool({ id: '1', name, input } satisfies AgentToolCall, signal)
   return {
     bridge,
     skill,
     refreshContext,
     setSelection,
     beginRun,
+    resetConversation,
     changes,
     call,
     confirmMemoRemoval,
@@ -7507,5 +7517,312 @@ describe('citations and bibliography tools', () => {
 
     const emptyErr = await call('parse_reference_lines', { raw_lines: [] })
     expect(emptyErr.isError).toBe(true)
+  })
+})
+
+describe('build_document (hangeul-gosu)', () => {
+  const BUILT = new Uint8Array([0x50, 0x4b, 3, 4])
+  const SUCCESS = {
+    ok: true as const,
+    bytes: BUILT,
+    pages: 2,
+    pages_from: 'renderer' as const,
+    fitted: true,
+    check: { must_fix: 1, to_review: 2 },
+    messages: ['표지 아래가 비었습니다'],
+  }
+
+  /** the panel's side of build_document, with the build and the placement faked */
+  function gosuDeps(overrides: Partial<NonNullable<HwpSkillDeps['gosu']>> = {}) {
+    let earlierSeen: unknown = 'unset'
+    const deps = {
+      offered: vi.fn(() => true),
+      build: vi.fn(async (_request: { token: string; spec: string; images?: object }) => {
+        return SUCCESS as Awaited<ReturnType<NonNullable<HwpSkillDeps['gosu']>['build']>>
+      }),
+      cancel: vi.fn(async () => true),
+      place: vi.fn(async (_bytes: Uint8Array, name: string, earlier: unknown) => {
+        earlierSeen = earlier
+        return {
+          ok: true as const,
+          mode: 'new-tab' as const,
+          spot: { where: 'tab' as const, tab: 7 },
+          name: `${name || '제목 없음'}.hwpx`,
+        }
+      }),
+      ...overrides,
+    }
+    return { deps, earlier: () => earlierSeen }
+  }
+
+  const build = (
+    gosu: HwpSkillDeps['gosu'],
+    names?: () => string[],
+    paths?: (n: string) => string | null,
+  ) => setup({}, undefined, () => true, paths, names, undefined, undefined, undefined, gosu)
+
+  const OLD_ROUTES = [
+    'read the skill hwp-worksheet with use_skill before the first change',
+    'read the skill school-documents with use_skill before the first change',
+  ]
+  const EXAM_ROUTE =
+    '- A test paper (시험지, 평가, 고사), from scratch or in a form that is open: read the skill hwp-exam-paper with use_skill before the first change, and follow it.'
+
+  it('is offered only while the skill is on, the window builds and a tab can take it', () => {
+    expect(gosuBuildOffered({ skillOn: true, canBuild: true, canPlace: true })).toBe(true)
+    expect(gosuBuildOffered({ skillOn: false, canBuild: true, canPlace: true })).toBe(false)
+    expect(gosuBuildOffered({ skillOn: true, canBuild: false, canPlace: true })).toBe(false)
+    expect(gosuBuildOffered({ skillOn: true, canBuild: true, canPlace: false })).toBe(false)
+
+    const names = (skill: { tools: { name: string }[] }) => skill.tools.map((tool) => tool.name)
+    expect(names(setup().skill)).not.toContain(BUILD_DOCUMENT_TOOL_NAME)
+    const { deps } = gosuDeps({ offered: vi.fn(() => false) })
+    expect(names(build(deps).skill)).not.toContain(BUILD_DOCUMENT_TOOL_NAME)
+    deps.offered.mockReturnValue(true)
+    expect(names(build(deps).skill)).toContain(BUILD_DOCUMENT_TOOL_NAME)
+  })
+
+  it('refuses a call while it is not offered', async () => {
+    const { deps } = gosuDeps({ offered: vi.fn(() => false) })
+    const result = await build(deps).call(BUILD_DOCUMENT_TOOL_NAME, { spec: { blocks: [] } })
+    expect(result.isError).toBe(true)
+    expect(deps.build).not.toHaveBeenCalled()
+  })
+
+  it('keeps the old routes while not offered, the exam route in both', () => {
+    for (const prompt of [
+      setup().skill.systemPrompt,
+      build(gosuDeps({ offered: vi.fn(() => false) }).deps).skill.systemPrompt,
+    ]) {
+      for (const route of OLD_ROUTES) expect(prompt).toContain(route)
+      expect(prompt).toContain(EXAM_ROUTE)
+      expect(prompt).not.toContain(BUILD_DOCUMENT_TOOL_NAME)
+    }
+    const offered = build(gosuDeps().deps).skill.systemPrompt
+    for (const route of OLD_ROUTES) expect(offered).not.toContain(route)
+    expect(offered).toContain(EXAM_ROUTE)
+    expect(offered).toContain('A test paper or an exam draft is never built')
+    expect(offered).toContain('read the skill hangeul-gosu with use_skill')
+    expect(offered).toContain('1. The open document is a form for what is asked')
+    expect(offered).toContain('never write "결재하여 주시기 바랍니다"')
+    expect(offered).toContain('"1. 관련: …"')
+    expect(offered).toContain('lines of running text, not a table')
+    for (const genre of [
+      '보고서',
+      '계획서',
+      '기안문',
+      '공문',
+      '가정통신문',
+      '안내문',
+      '소식지',
+      '활동지',
+      '형성평가지',
+    ]) {
+      expect(BUILD_DOCUMENT_NOTE).toContain(genre)
+    }
+  })
+
+  it('stays within the 6,000 characters of one tool with its instructions (decision 0164)', () => {
+    const total =
+      BUILD_DOCUMENT_TOOL.description.length +
+      JSON.stringify(BUILD_DOCUMENT_TOOL.inputSchema).length +
+      BUILD_DOCUMENT_NOTE.length +
+      BUILD_ROUTE_LINES.length
+    expect(total).toBeLessThanOrEqual(6_000)
+  })
+
+  it('names only tools and arguments there are while offered', () => {
+    const { skill } = build(gosuDeps().deps)
+    const known = new Set<string>(['use_skill'])
+    const walk = (schema: unknown): void => {
+      if (!schema || typeof schema !== 'object') return
+      const { properties, items } = schema as {
+        properties?: Record<string, unknown>
+        items?: unknown
+      }
+      for (const [name, inner] of Object.entries(properties ?? {})) {
+        known.add(name)
+        walk(inner)
+      }
+      walk(items)
+    }
+    for (const tool of skill.tools) {
+      known.add(tool.name)
+      walk(tool.inputSchema)
+    }
+    const text = BUILD_DOCUMENT_NOTE + BUILD_ROUTE_LINES + BUILD_DOCUMENT_TOOL.description
+    const words = [...text.matchAll(/\b[a-z]+(?:_[a-z]+)+\b/g)].map((m) => m[0])
+    expect(words.filter((word) => !known.has(word))).toEqual([])
+  })
+
+  it('offers the insert option of generate_image only with build_document', () => {
+    const props = (skill: { tools: { name: string; inputSchema: unknown }[] }) =>
+      skill.tools.find((tool) => tool.name === 'generate_image')!.inputSchema as {
+        properties: Record<string, unknown>
+        required: string[]
+      }
+    const plain = props(setup({}, undefined, () => true).skill)
+    expect(plain.properties.insert).toBeUndefined()
+    expect(plain.required).toEqual(['where', 'prompt'])
+    const building = props(build(gosuDeps().deps).skill)
+    expect(building.properties.insert).toMatchObject({ type: 'boolean' })
+    expect(building.required).toEqual(['prompt'])
+  })
+
+  it('builds, answers pages, fit, checks and messages, and remembers where the result went', async () => {
+    const { deps, earlier } = gosuDeps()
+    const { call } = build(deps)
+    const result = await call(BUILD_DOCUMENT_TOOL_NAME, {
+      spec: { preset: 'report-box', blocks: [['para', '본문']] },
+      name: '운영 계획',
+    })
+    expect(result.isError).toBeUndefined()
+    const request = deps.build.mock.calls[0]![0]
+    expect(JSON.parse(request.spec)).toEqual({ preset: 'report-box', blocks: [['para', '본문']] })
+    expect(request.token).toMatch(/^build-/)
+    expect(earlier()).toBeNull()
+    expect(result.output).toContain('Built "운영 계획.hwpx". It opened in a new tab')
+    expect(result.output).toContain('Pages: 2. Pages filled: yes. Check: 1 to fix, 2 to review.')
+    expect(result.output).toContain('- 표지 아래가 비었습니다')
+    expect(result.mutated).toBe(false)
+
+    // a rebuild names the earlier result; a new conversation forgets it
+    await call(BUILD_DOCUMENT_TOOL_NAME, { spec: '{"blocks": []}' })
+    expect(earlier()).toEqual({ where: 'tab', tab: 7 })
+    expect(deps.build.mock.calls[1]![0].spec).toBe('{"blocks": []}')
+    const fresh = build(deps)
+    await fresh.call(BUILD_DOCUMENT_TOOL_NAME, { spec: {} })
+    fresh.resetConversation()
+    await fresh.call(BUILD_DOCUMENT_TOOL_NAME, { spec: {} })
+    expect(earlier()).toBeNull()
+  })
+
+  it('reports where the result went: this tab, or over the earlier result', async () => {
+    const { deps } = gosuDeps({
+      place: vi.fn(async () => ({
+        ok: true as const,
+        mode: 'current' as const,
+        spot: { where: 'current' as const },
+        name: '안내.hwpx',
+      })),
+    })
+    const here = await build(deps).call(BUILD_DOCUMENT_TOOL_NAME, { spec: {} })
+    expect(here.output).toContain('It is now the document of this tab, unsaved.')
+    expect(here.mutated).toBe(true)
+    deps.place.mockResolvedValue({
+      ok: true,
+      mode: 'replaced',
+      spot: { where: 'tab', tab: 3 },
+      name: '안내.hwpx',
+    } as never)
+    const over = await build(deps).call(BUILD_DOCUMENT_TOOL_NAME, { spec: {} })
+    expect(over.output).toContain('It replaced the earlier result in its tab')
+  })
+
+  it('passes the failure reason, its places and the messages back for the next try', async () => {
+    const { deps } = gosuDeps({
+      build: vi.fn(async () => ({
+        ok: false as const,
+        reason: 'unknown-image' as const,
+        messages: ['picture "pic9" is not known'],
+        keys: ['blocks[2][1]'],
+      })),
+    })
+    const { call } = build(
+      deps,
+      () => ['사진.png'],
+      (name) => `C:\\att\\${name}`,
+    )
+    const result = await call(BUILD_DOCUMENT_TOOL_NAME, { spec: { blocks: [] } })
+    expect(result.isError).toBe(true)
+    expect(result.output).toContain(
+      'Not built (unknown-image). At: blocks[2][1]. Ids there are: pic1.',
+    )
+    expect(result.output).toContain('picture "pic9" is not known')
+    expect(deps.place).not.toHaveBeenCalled()
+    const bad = await call(BUILD_DOCUMENT_TOOL_NAME, { spec: 42 })
+    expect(bad.isError).toBe(true)
+  })
+
+  it('cancels the build with its own token when the run is stopped', async () => {
+    let release: (value: unknown) => void = () => {}
+    const { deps } = gosuDeps({
+      build: vi.fn(
+        () =>
+          new Promise((resolve) => {
+            release = resolve
+          }) as never,
+      ),
+    })
+    const { call } = build(deps)
+    const stop = new AbortController()
+    const pending = call(BUILD_DOCUMENT_TOOL_NAME, { spec: {} }, stop.signal)
+    await Promise.resolve()
+    stop.abort()
+    expect(deps.cancel).toHaveBeenCalledWith(deps.build.mock.calls[0]![0].token)
+    release({ ok: false, reason: 'cancelled', messages: [] })
+    const result = await pending
+    expect(result.isError).toBe(true)
+    expect(result.output).toContain('nothing was built')
+    expect(deps.place).not.toHaveBeenCalled()
+  })
+
+  it('lists attached pictures by id and sends their paths with the build', async () => {
+    const { deps } = gosuDeps()
+    const { skill, call } = build(
+      deps,
+      () => ['교실.jpg', '운동장.png'],
+      (name) => `C:\\att\\${name}`,
+    )
+    const context = skill.buildContext!()
+    expect(context).toContain('## Pictures for build_document (id | picture)')
+    expect(context).toContain('pic1 | 교실.jpg')
+    expect(context).toContain('pic2 | 운동장.png')
+    expect(
+      setup(
+        {},
+        undefined,
+        () => true,
+        (n) => n,
+        () => ['a.png'],
+      ).skill.buildContext!(),
+    ).not.toContain('Pictures for build_document')
+    await call(BUILD_DOCUMENT_TOOL_NAME, { spec: { blocks: [['photo', { image: 'pic2' }, 80]] } })
+    expect(deps.build.mock.calls[0]![0].images).toEqual({
+      pic1: 'C:\\att\\교실.jpg',
+      pic2: 'C:\\att\\운동장.png',
+    })
+  })
+
+  it('makes a picture for a build without touching the document, an empty one stays empty', async () => {
+    const hwpApi = {
+      generateImage: vi.fn(async () => ({ url: 'file:///C:/Temp/genoffice-ai-images/abc.png' })),
+      fetchImage: vi.fn(),
+    }
+    ;(globalThis as unknown as { window: { hwpApi: unknown } }).window = { hwpApi }
+    try {
+      const { deps } = gosuDeps()
+      const { bridge, call, changes, skill } = build(deps)
+      const made = await call('generate_image', { prompt: 'a kite over a school', insert: false })
+      expect(made.isError).toBeUndefined()
+      expect(made.mutated).toBe(false)
+      expect(made.output).toContain('Its id is "pic1"')
+      expect(bridge.insertPicture).not.toHaveBeenCalled()
+      expect(hwpApi.fetchImage).not.toHaveBeenCalled()
+      expect(changes).toEqual([])
+      expect(skill.buildContext!()).toContain('pic1 | made: a kite over a school')
+      await call(BUILD_DOCUMENT_TOOL_NAME, { spec: {} })
+      expect(deps.build.mock.calls[0]![0].images).toEqual({
+        pic1: 'C:\\Temp\\genoffice-ai-images\\abc.png',
+      })
+
+      // without build_document the option is refused before anything is made
+      const plain = setup({}, undefined, () => true)
+      const refused = await plain.call('generate_image', { prompt: 'x', insert: false })
+      expect(refused.isError).toBe(true)
+      expect(hwpApi.generateImage).toHaveBeenCalledTimes(1)
+    } finally {
+      delete (globalThis as unknown as { window?: unknown }).window
+    }
   })
 })
