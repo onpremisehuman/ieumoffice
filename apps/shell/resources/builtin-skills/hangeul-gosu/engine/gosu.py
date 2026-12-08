@@ -267,7 +267,7 @@ class Book(Deco, Blocks, Show, School, Thinking):
         d.title = running_head or '문서'
         d.wrap_wide = 95      # 안쪽 너비 95mm 이상인 칸의 문장은 글자 단위 줄 나눔 + 양쪽 정렬, 그보다 좁으면 어절 단위 + 왼쪽 정렬
         self.W = float(self.T.get('width', 180.0))      # 본문 너비(mm): 서식 파일의 쪽 여백이 정한다(A4, 좌우 15mm)
-        margins = margins or (tuple(self.T['margins']) if self.T.get('margins') else None)      # 프리셋이 쪽 여백을 정할 수 있다(개조식 보고서·학습지형 school)
+        margins = margins or (tuple(self.T['margins']) if self.T.get('margins') else None)      # 프리셋이 쪽 여백을 정할 수 있다(개조식 보고서 꼴, 학습지형 school)
         self.margins = margins
         if margins:
             self.W = round(210.0 - margins[2] - margins[3], 2)

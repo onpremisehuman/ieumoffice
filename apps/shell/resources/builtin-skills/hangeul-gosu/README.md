@@ -1,7 +1,7 @@
 # 한글 고수 (hangeul-gosu)
 
 [![selftest](https://github.com/yoorrard/hangeul-gosu/actions/workflows/selftest.yml/badge.svg)](https://github.com/yoorrard/hangeul-gosu/actions/workflows/selftest.yml)
-![version](https://img.shields.io/badge/version-3.6.1-1F3A5F)
+![version](https://img.shields.io/badge/version-3.7.0-1F3A5F)
 ![license](https://img.shields.io/badge/license-MIT-2E7D5B)
 ![HWPX](https://img.shields.io/badge/HWPX-%EA%B8%B0%EB%B3%B8%20%ED%98%95%EC%8B%9D-2F6DB5)
 ![한글 2018~2024 · 한컴독스](https://img.shields.io/badge/%ED%95%9C%EA%B8%80-2018~2024%20%C2%B7%20%ED%95%9C%EC%BB%B4%EB%8F%85%EC%8A%A4%20%EB%8C%80%EC%9D%91-1F7A6E)
@@ -105,7 +105,7 @@ AI마다 자세한 설정과 MCP 연결은 [docs/ai-platforms.md](docs/ai-platfo
 
 ## 견본
 
-견본 한글 파일 열한 편(`sample-*.hwpx`: 계획서, 짧은 계획서, 결과 보고서, 기관 보고서, 공문 기안문, 도식 모음, 소식지, 한 쪽 안내문, 행사 안내, 색상 테마, 글꼴 조합)은 [Releases](https://github.com/yoorrard/hangeul-gosu/releases/latest)에서 받아 한글에서 바로 열어 볼 수 있습니다. 모두 한글 2022에서 쪽수, 쪽 나눔, 쪽 아래 채움을 확인했습니다.
+견본 한글 파일 열다섯 편(`sample-*.hwpx`: 계획서, 짧은 계획서, 결과 보고서, 기관 보고서, 개조식 보고서 두 가지(요약 상자형·굵은 띠형), 공문 기안문, 도식 모음, 소식지, 한 쪽 안내문, 행사 안내, 활동지, 형성평가지, 색상 테마, 글꼴 조합)은 [Releases](https://github.com/yoorrard/hangeul-gosu/releases/latest)에서 받아 한글에서 바로 열어 볼 수 있습니다. 모두 한글 2022에서 쪽수와 쪽 나눔을 확인했습니다.
 
 ### 사업 계획: 도식 모음(정제형, 색상 테마 `cool-persimmon`, 표지 + 6쪽)
 
@@ -236,9 +236,11 @@ b.save('out/plan.hwpx')
 | 계획서·보고서 | `evidence`, `summary`, `system`(체계도), `acronym`, `cycle`, `gantt`, `task`, `flow`, `org`, `steps`, `timeline`, `compare` |
 | 숫자·그래프 | `colchart`(한글 도형 막대·꺾은선), `tiles`, `bars`, `likert`, `prepost`, `donuts`, `linechart` |
 | 안내·소식 | `hero`(제호), `info`, `icon_cards`, `checklist`, `tags`, `quote`, `calendar`, `qr`, `columns`(다단), `cutline`·`slip`(회신서), `approval`(결재란), `sign` |
+| 개조식 보고서 머리 | `rule_title`(겹밑줄 제목), `band_title`(두 색 굵은 띠 제목), `byline`(부서 이름), `lead_box`(요약 상자) |
+| 학습지 | `sheet_head`(이름 칸), `goal`(학습 목표), `step_head`·`step_band`(활동 단계), `poem`, `rule_table`, `tag_box`, `question`(선택형·단답형·서술형), `write_area`, `self_check`, `answer_key`(정답·해설) |
 | 그림 | `slot`(그림 자리), `photo`, `gallery`, `photo_story`, `spot_text`, 내장 장면 삽화 8종, Lucide 아이콘 2,500여 개 |
 
-네 프리셋(`formal` 격식형, `refined` 정제형, `casual` 캐주얼형, `plain` 담백형: 공문·회의 자료처럼 꾸밈 없이)에 따라 색뿐 아니라 글꼴, 표지, 장·절 제목, 표, 개조식 기호, 수치 표시가 함께 바뀝니다. 전체 목록은 [docs/parts.md](docs/parts.md).
+네 프리셋(`formal` 격식형, `refined` 정제형, `casual` 캐주얼형, `plain` 담백형: 공문·회의 자료처럼 꾸밈 없이)과 갈래 전용 프리셋(`report-box`·`report-band`: 표지 없는 개조식 보고서, `school`: 활동지·형성평가지)에 따라 색뿐 아니라 글꼴, 표지, 장·절 제목, 표, 개조식 기호, 수치 표시가 함께 바뀝니다. 전체 목록은 [docs/parts.md](docs/parts.md).
 
 ## 한글 버전과 호환
 
@@ -304,3 +306,5 @@ samples/        견본 만드는 스크립트와 쪽 채움 상태
 ## 기여
 
 문제 알리기와 제안은 [Issues](https://github.com/yoorrard/hangeul-gosu/issues)에, 고친 코드는 끌어오기 요청으로 보내 주세요. 기여 방법은 [CONTRIBUTING.md](CONTRIBUTING.md)에 있습니다.
+
+3.7.0의 윈도 지원, 다른 쪽 그리기 명령, 설계서 쪽 채움, 개조식 보고서, 활동지·형성평가지는 [@pblsketch](https://github.com/pblsketch)님이 이음오피스에 한글 고수를 기본 스킬로 넣으면서 보내 주셨습니다.

@@ -36,4 +36,4 @@
 - 견본 설계서 다섯: `spec_worksheet.json`(시 활동지), `spec_worksheet_organizers.json`, `spec_worksheet_routines.json`, `spec_formative.json`, `spec_formative_passage.json`.
 - 한글 고수 자체 시험 195개 통과(쪽 그리기 포함). 한컴 2024 PDF와 이음오피스 쪽 그림을 견본마다 대조했다.
 - 한컴은 묶음 개체 안 자식들이 차지한 범위를 묶음 크기로 늘려 그린다. 도형 부품은 자식이 묶음 가장자리에 닿게 놓는다(`docs/engineering-notes.md`).
-- 원 저장소에 낼지는 따로 정한다.
+- 원 저장소 PR #8로 냈다. 사본은 원 저장소 3.7.0(PR #1~#5가 들어간 판) 위에 이 변경을 얹어 다시 맞췄다.
