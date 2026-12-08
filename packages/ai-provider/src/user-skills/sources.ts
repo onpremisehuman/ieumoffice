@@ -7,10 +7,17 @@
 import type { Dirent } from 'node:fs'
 import { readFile, readdir, realpath, stat } from 'node:fs/promises'
 import { join } from 'node:path'
+import { skillEditorsOf } from '@genoffice/agent-core/skill-editors'
 import { BUILTIN_SKILLS_MANIFEST } from './constants'
 import { isInsideDir, readUserSkillFolder } from './folder'
 import { isReservedUserSkillName } from './names'
-import type { BuiltinSkillManifestEntry, UserSkill, UserSkillSourceDir } from './types'
+import type {
+  BuiltinSkillManifestEntry,
+  BuiltinSkillRequirement,
+  BuiltinSkillRuntime,
+  UserSkill,
+  UserSkillSourceDir,
+} from './types'
 
 export interface UserSkillSourceOptions {
   homeDir: string
@@ -20,6 +27,8 @@ export interface UserSkillSourceOptions {
   appSkillsDir?: string | undefined
   /** the agent window's project folder; its skills are read only when given */
   projectRoot?: string | undefined
+  /** what this run offers the builtins' `requires`; not given: everything is there */
+  runtime?: BuiltinSkillRuntime | undefined
 }
 
 /** `~/.codex`: Codex's own folder, which holds its sign-in */
@@ -112,6 +121,11 @@ export async function readBuiltinSkillsManifest(
   if (!Array.isArray(raw)) return []
   const text = (value: unknown) => (typeof value === 'string' ? value : '')
   const entries: BuiltinSkillManifestEntry[] = []
+  const requirements = (value: unknown): BuiltinSkillRequirement[] | undefined => {
+    if (!Array.isArray(value)) return undefined
+    const known = value.filter((item): item is BuiltinSkillRequirement => item === 'bundled-python')
+    return known.length > 0 ? known : undefined
+  }
   for (const item of raw as unknown[]) {
     if (!item || typeof item !== 'object') continue
     const entry = item as Record<string, unknown>
@@ -124,9 +138,84 @@ export async function readBuiltinSkillsManifest(
       license: text(entry.license),
       agentOnly: entry.agentOnly === true,
       modified: entry.modified === true,
+      ...optionalManifestFields(entry, requirements(entry.requires)),
     })
   }
   return entries
+}
+
+/** A path inside a skill folder, written with `/`, that cannot leave it */
+function insideFolderPath(value: unknown): string | undefined {
+  if (typeof value !== 'string' || !value || value.includes('\\')) return undefined
+  const parts = value.split('/')
+  return parts.every((part) => part && part !== '.' && part !== '..') ? value : undefined
+}
+
+/** The manifest's optional fields, each only when its value is usable */
+function optionalManifestFields(
+  entry: Record<string, unknown>,
+  requires: BuiltinSkillRequirement[] | undefined,
+): Partial<BuiltinSkillManifestEntry> {
+  const fields: Partial<BuiltinSkillManifestEntry> = {}
+  const basicBody = insideFolderPath(entry.basicBody)
+  if (basicBody) fields.basicBody = basicBody
+  if (requires) fields.requires = requires
+  if (typeof entry.fallbackFor === 'string' && entry.fallbackFor) {
+    fields.fallbackFor = entry.fallbackFor
+    const editors = skillEditorsOf(entry.fallbackInEditors)
+    if (editors) fields.fallbackInEditors = editors
+  }
+  return fields
+}
+
+function requirementsMet(
+  entry: BuiltinSkillManifestEntry | undefined,
+  runtime: BuiltinSkillRuntime,
+): boolean {
+  return (entry?.requires ?? []).every((need) => need !== 'bundled-python' || runtime.bundledPython)
+}
+
+/**
+ * The builtins this run offers, by the manifest: a builtin whose `requires`
+ * this run lacks is left out; one that stands in for another (`fallbackFor`)
+ * is left out while that other one is listed and readable, or with
+ * `fallbackInEditors` steps aside only in those editors. Each builtin also
+ * takes its `basicBody`. Other sources pass through unchanged.
+ */
+export function applyBuiltinSkillManifest(
+  skills: UserSkill[],
+  manifest: readonly BuiltinSkillManifestEntry[],
+  runtime: BuiltinSkillRuntime,
+): UserSkill[] {
+  const entryOf = (name: string) =>
+    manifest.find((entry) => entry.name.toLowerCase() === name.toLowerCase())
+  const offered = skills.filter(
+    (skill) => skill.source !== 'builtin' || requirementsMet(entryOf(skill.name), runtime),
+  )
+  const available = (name: string) =>
+    !!entryOf(name) &&
+    offered.some(
+      (skill) =>
+        skill.source === 'builtin' &&
+        skill.name.toLowerCase() === name.toLowerCase() &&
+        skill.unreadable === undefined,
+    )
+  const kept: UserSkill[] = []
+  for (const skill of offered) {
+    const entry = skill.source === 'builtin' ? entryOf(skill.name) : undefined
+    if (!entry) {
+      kept.push(skill)
+      continue
+    }
+    const standsIn = !!entry.fallbackFor && available(entry.fallbackFor)
+    if (standsIn && !entry.fallbackInEditors) continue
+    kept.push({
+      ...skill,
+      ...(entry.basicBody ? { basicBody: entry.basicBody } : {}),
+      ...(standsIn ? { stepsAsideIn: entry.fallbackInEditors } : {}),
+    })
+  }
+  return kept
 }
 
 /** Child folders of a source (links to folders followed), sorted by name */
@@ -195,8 +284,9 @@ export async function readUserSkillsFrom(
 /** Every skill of every source the options name, with builtin flags read from the builtin list */
 export async function listUserSkills(options: UserSkillSourceOptions): Promise<UserSkill[]> {
   const manifest = options.builtinDir ? await readBuiltinSkillsManifest(options.builtinDir) : []
-  return readUserSkillsFrom(await userSkillSources(options), {
+  const skills = await readUserSkillsFrom(await userSkillSources(options), {
     homeDir: options.homeDir,
     agentOnlyNames: new Set(manifest.filter((entry) => entry.agentOnly).map((entry) => entry.name)),
   })
+  return applyBuiltinSkillManifest(skills, manifest, options.runtime ?? { bundledPython: true })
 }
