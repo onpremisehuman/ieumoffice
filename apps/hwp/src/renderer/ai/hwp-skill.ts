@@ -94,6 +94,7 @@ import {
   BUILD_DOCUMENT_TOOL_NAME,
   BUILD_ROUTE_LINES,
   PictureIds,
+  addAttachedPictures,
   fileUrlPath,
   pictureIdsContext,
   runBuildDocument,
@@ -4318,14 +4319,11 @@ export function createHwpSkill(deps: HwpSkillDeps): HwpSkill {
   const pictureIds = new PictureIds()
   /** where this conversation's last built document went; the count names each build */
   const builds: { earlier: BuiltSpot | null; seq: number } = { earlier: null, seq: 0 }
-  /** the pictures attached to this chat get their ids (in the order the panel lists them) */
-  const pictureIdsNow = (): PictureIds => {
-    for (const name of deps.attachmentNames?.() ?? []) {
-      const path = deps.attachmentPath?.(name)
-      if (path) pictureIds.idFor(path, name)
-    }
-    return pictureIds
-  }
+  /** the pictures attached to this chat get their ids (in the order the panel lists them); other files none */
+  const pictureIdsNow = (): PictureIds =>
+    addAttachedPictures(pictureIds, deps.attachmentNames?.() ?? [], (name) =>
+      deps.attachmentPath?.(name),
+    )
   /** the runs the user selected, as they stand now (a replacement moves them on) */
   let selection: AgentSegment[] | null = null
   let selectionInTable = false

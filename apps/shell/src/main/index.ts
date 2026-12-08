@@ -798,7 +798,11 @@ import {
   takeTornTab,
 } from './detached-windows'
 import { applyUpdateChannel, checkForUpdatesNow, initAutoUpdater } from './updater'
-import { bundledPythonStatus, startBundledPythonCheck } from './bundled-python'
+import {
+  bundledPythonStatus,
+  startBundledPythonCheck,
+  stopBundledPythonCheck,
+} from './bundled-python'
 import { gosuBuilder, stopGosuBuilds } from './gosu-build'
 import { agentCommandEnvOf, appInstallDirs } from './agent/agent-command-env'
 import { cancelUpdateRestart, reopenedByInstaller, updateRestartRequested } from './update-restart'
@@ -12082,6 +12086,7 @@ function releaseAppResources(): void {
   stopQuickLookRuntime()
   cleanupPdfToolsOnQuit()
   stopGosuBuilds()
+  stopBundledPythonCheck()
   shutdownSubscriptionChildren()
   // after the programs were told to end: their folders hold conversation records
   removeTrackedTempDirsSync()
@@ -12096,5 +12101,6 @@ process.on('exit', () => {
   stopParseSidecar()
   cleanupPdfToolsOnQuit()
   stopGosuBuilds()
+  stopBundledPythonCheck()
   shutdownSubscriptionChildren()
 })

@@ -7,6 +7,7 @@ import {
   SELF_CHECK_MODULES,
   bundledPythonLayout,
   createBundledPython,
+  pythonChildEnv,
   type BundledPythonDeps,
   type RunResult,
 } from '../src/main/bundled-python/bundled-python'
@@ -19,11 +20,68 @@ function deps(over: Partial<BundledPythonDeps> = {}): BundledPythonDeps {
     resourcesPath: 'C:\\App\\resources',
     appPath: 'C:\\repo\\apps\\shell',
     env: {},
+    tempDir: 'C:\\Temp',
     exists: () => true,
     run: vi.fn(async (): Promise<RunResult> => ({ code: 0, detail: '' })),
     ...over,
   }
 }
+
+describe('the self-check environment', () => {
+  const secrets = {
+    ANTHROPIC_API_KEY: 'sk-secret',
+    OPENAI_API_KEY: 'sk-other',
+    PYTHONPATH: 'C:\\evil',
+    PYTHONHOME: 'C:\\evil',
+    GENOFFICE_TOKEN: 'x',
+    USERPROFILE: 'C:\\Users\\me',
+  }
+
+  it('gives the interpreter only what it needs on Windows', async () => {
+    const d = deps({ env: { ...secrets, SystemRoot: 'D:\\Win' } })
+    await createBundledPython(d).status()
+    const env = vi.mocked(d.run).mock.calls[0]![3]
+    const dir = join('C:\\App\\resources', 'python')
+    expect(env).toEqual({
+      SYSTEMROOT: 'D:\\Win',
+      WINDIR: 'D:\\Win',
+      PATH: [dir, 'D:\\Win\\System32', 'D:\\Win'].join(';'),
+      TEMP: 'C:\\Temp',
+      TMP: 'C:\\Temp',
+      PYTHONDONTWRITEBYTECODE: '1',
+    })
+  })
+
+  it('gives PATH, HOME, a temp folder and a UTF-8 locale on macOS and Linux', async () => {
+    const d = deps({
+      platform: 'linux',
+      resourcesPath: '/opt/app/resources',
+      tempDir: '/tmp',
+      env: { ...secrets, HOME: '/home/me', PATH: '/home/me/bin:/usr/bin' },
+    })
+    await createBundledPython(d).status()
+    const env = vi.mocked(d.run).mock.calls[0]![3]
+    expect(env).toEqual({
+      PATH: [join('/opt/app/resources', 'python', 'bin'), '/usr/bin', '/bin'].join(':'),
+      HOME: '/tmp',
+      TMPDIR: '/tmp',
+      LANG: 'C.UTF-8',
+      PYTHONDONTWRITEBYTECODE: '1',
+    })
+  })
+
+  it('is the same base the builds use', () => {
+    expect(
+      pythonChildEnv({ platform: 'win32', hostEnv: {}, binDir: 'C:\\py', tempDir: 'C:\\w' }),
+    ).toEqual({
+      SYSTEMROOT: 'C:\\Windows',
+      WINDIR: 'C:\\Windows',
+      PATH: 'C:\\py;C:\\Windows\\System32;C:\\Windows',
+      TEMP: 'C:\\w',
+      TMP: 'C:\\w',
+    })
+  })
+})
 
 describe('bundled Python layout', () => {
   it('lives in resources/python when packaged, python.exe at its root on Windows', () => {

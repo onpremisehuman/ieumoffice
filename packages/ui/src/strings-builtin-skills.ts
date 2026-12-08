@@ -46,13 +46,13 @@ const zh = {
   'builtinSkillDesc.administration-report-draft':
     '按行政安全部格式从头撰写行政文书：章节结构、Ⅰ·1·가 编号、叙述式语句、表题与通用字体。',
   'builtinSkillDesc.docx':
-    '仅在智能体窗口中可用。运行脚本，在项目文件夹中创建、修改和读取 .docx 文件。这台电脑上需要装有 Python 等程序。',
+    '仅在智能体窗口中可用。运行脚本，在项目文件夹中创建、修改和读取 .docx 文件。Python 及其所用的软件包已随应用附带。部分步骤需要这台电脑上装有 LibreOffice、pandoc 等程序。',
   'builtinSkillDesc.pptx':
-    '仅在智能体窗口中可用。运行脚本，在项目文件夹中创建、修改和读取 .pptx 文件。这台电脑上需要装有 Python 等程序。',
+    '仅在智能体窗口中可用。运行脚本，在项目文件夹中创建、修改和读取 .pptx 文件。Python 及其所用的软件包已随应用附带。部分步骤需要这台电脑上装有 LibreOffice、Poppler 等程序。',
   'builtinSkillDesc.xlsx':
-    '仅在智能体窗口中可用。运行脚本，在项目文件夹中创建和修改 .xlsx 文件，并重新计算公式。这台电脑上需要装有 Python 等程序。',
+    '仅在智能体窗口中可用。运行脚本，在项目文件夹中创建和修改 .xlsx 文件，并重新计算公式。Python 及其所用的软件包已随应用附带。部分步骤需要这台电脑上装有 LibreOffice 等程序。',
   'builtinSkillDesc.pdf':
-    '仅在智能体窗口中可用。运行脚本，在项目文件夹中读取、合并和拆分 .pdf 文件，并填写表单。这台电脑上需要装有 Python 等程序。',
+    '仅在智能体窗口中可用。运行脚本，在项目文件夹中读取、合并和拆分 .pdf 文件，并填写表单。Python 及其所用的软件包已随应用附带。部分步骤需要这台电脑上装有 Poppler、qpdf 等程序。',
   'builtinSkillDesc.hwp-document':
     '从头撰写 .hwp、.hwpx 文档：按报告、计划、通知、公文、会议记录选定结构，用公文语体撰写，最后进行检查。',
   'builtinSkillDesc.hwp-exam-paper':
@@ -108,13 +108,13 @@ export const BUILTIN_SKILL_STRINGS = defineStrings({
     'builtinSkillDesc.administration-report-draft':
       'Writes an administrative report from scratch in the ministry format: sections, the Ⅰ·1·가 numbering, prose, table titles and compatible fonts.',
     'builtinSkillDesc.docx':
-      'Works only in the agent window. Runs scripts to create, edit and read .docx files in the project folder. Python and other programs must be installed on this PC.',
+      'Works only in the agent window. Runs scripts to create, edit and read .docx files in the project folder. Python and the packages it uses come with the app. Some steps need LibreOffice or pandoc installed on this PC.',
     'builtinSkillDesc.pptx':
-      'Works only in the agent window. Runs scripts to create, edit and read .pptx files in the project folder. Python and other programs must be installed on this PC.',
+      'Works only in the agent window. Runs scripts to create, edit and read .pptx files in the project folder. Python and the packages it uses come with the app. Some steps need LibreOffice or Poppler installed on this PC.',
     'builtinSkillDesc.xlsx':
-      'Works only in the agent window. Runs scripts to create and edit .xlsx files in the project folder and recalculate their formulas. Python and other programs must be installed on this PC.',
+      'Works only in the agent window. Runs scripts to create and edit .xlsx files in the project folder and recalculate their formulas. Python and the packages it uses come with the app. Some steps need LibreOffice installed on this PC.',
     'builtinSkillDesc.pdf':
-      'Works only in the agent window. Runs scripts to read, merge and split .pdf files in the project folder and fill in forms. Python and other programs must be installed on this PC.',
+      'Works only in the agent window. Runs scripts to read, merge and split .pdf files in the project folder and fill in forms. Python and the packages it uses come with the app. Some steps need Poppler or qpdf installed on this PC.',
     'builtinSkillDesc.hwp-document':
       'Writes a new .hwp or .hwpx document from scratch: picks the parts for a report, plan, notice, official letter or minutes, writes it in document style, and checks it at the end.',
     'builtinSkillDesc.hwp-exam-paper':
@@ -161,13 +161,13 @@ export const BUILTIN_SKILL_STRINGS = defineStrings({
     'builtinSkillDesc.administration-report-draft':
       '行政文書を最初から行政安全部の形式で書きます。節構成、Ⅰ・1・가の番号、叙述式の文章、表の題名と通用するフォント。',
     'builtinSkillDesc.docx':
-      'エージェントのウィンドウでのみ使えます。スクリプトを実行して、プロジェクトのフォルダーの .docx ファイルを作成・編集・読み取りします。この PC に Python などのプログラムが入っている必要があります。',
+      'エージェントのウィンドウでのみ使えます。スクリプトを実行して、プロジェクトのフォルダーの .docx ファイルを作成・編集・読み取りします。Python と使うパッケージはアプリに含まれています。一部の手順では、この PC に LibreOffice、pandoc などのプログラムが入っている必要があります。',
     'builtinSkillDesc.pptx':
-      'エージェントのウィンドウでのみ使えます。スクリプトを実行して、プロジェクトのフォルダーの .pptx ファイルを作成・編集・読み取りします。この PC に Python などのプログラムが入っている必要があります。',
+      'エージェントのウィンドウでのみ使えます。スクリプトを実行して、プロジェクトのフォルダーの .pptx ファイルを作成・編集・読み取りします。Python と使うパッケージはアプリに含まれています。一部の手順では、この PC に LibreOffice、Poppler などのプログラムが入っている必要があります。',
     'builtinSkillDesc.xlsx':
-      'エージェントのウィンドウでのみ使えます。スクリプトを実行して、プロジェクトのフォルダーの .xlsx ファイルを作成・編集し、数式を再計算します。この PC に Python などのプログラムが入っている必要があります。',
+      'エージェントのウィンドウでのみ使えます。スクリプトを実行して、プロジェクトのフォルダーの .xlsx ファイルを作成・編集し、数式を再計算します。Python と使うパッケージはアプリに含まれています。一部の手順では、この PC に LibreOffice などのプログラムが入っている必要があります。',
     'builtinSkillDesc.pdf':
-      'エージェントのウィンドウでのみ使えます。スクリプトを実行して、プロジェクトのフォルダーの .pdf ファイルを読み取り、結合・分割し、フォームに入力します。この PC に Python などのプログラムが入っている必要があります。',
+      'エージェントのウィンドウでのみ使えます。スクリプトを実行して、プロジェクトのフォルダーの .pdf ファイルを読み取り、結合・分割し、フォームに入力します。Python と使うパッケージはアプリに含まれています。一部の手順では、この PC に Poppler、qpdf などのプログラムが入っている必要があります。',
     'builtinSkillDesc.hwp-document':
       '.hwp・.hwpx の文書を最初から書きます。報告書・計画書・案内文・公文書・議事録に合った構成を選び、文書の文体で書き、最後に点検します。',
     'builtinSkillDesc.hwp-exam-paper':
@@ -215,13 +215,13 @@ export const BUILTIN_SKILL_STRINGS = defineStrings({
     'builtinSkillDesc.administration-report-draft':
       '행안부 형식으로 행정문서를 처음부터 씁니다. 절 구성, Ⅰ·1·가 번호, 서술식 문장, 표 제목과 호환 글꼴.',
     'builtinSkillDesc.docx':
-      '에이전트 창에서만 쓸 수 있습니다. 스크립트를 실행해 프로젝트 폴더의 .docx 파일을 만들고 고치고 읽습니다. 이 PC에 Python 같은 프로그램이 설치되어 있어야 합니다.',
+      '에이전트 창에서만 쓸 수 있습니다. 스크립트를 실행해 프로젝트 폴더의 .docx 파일을 만들고 고치고 읽습니다. Python과 필요한 패키지는 앱에 들어 있습니다. 일부 단계는 이 PC에 LibreOffice, pandoc 같은 프로그램이 설치되어 있어야 합니다.',
     'builtinSkillDesc.pptx':
-      '에이전트 창에서만 쓸 수 있습니다. 스크립트를 실행해 프로젝트 폴더의 .pptx 파일을 만들고 고치고 읽습니다. 이 PC에 Python 같은 프로그램이 설치되어 있어야 합니다.',
+      '에이전트 창에서만 쓸 수 있습니다. 스크립트를 실행해 프로젝트 폴더의 .pptx 파일을 만들고 고치고 읽습니다. Python과 필요한 패키지는 앱에 들어 있습니다. 일부 단계는 이 PC에 LibreOffice, Poppler 같은 프로그램이 설치되어 있어야 합니다.',
     'builtinSkillDesc.xlsx':
-      '에이전트 창에서만 쓸 수 있습니다. 스크립트를 실행해 프로젝트 폴더의 .xlsx 파일을 만들고 고치고 수식을 다시 계산합니다. 이 PC에 Python 같은 프로그램이 설치되어 있어야 합니다.',
+      '에이전트 창에서만 쓸 수 있습니다. 스크립트를 실행해 프로젝트 폴더의 .xlsx 파일을 만들고 고치고 수식을 다시 계산합니다. Python과 필요한 패키지는 앱에 들어 있습니다. 일부 단계는 이 PC에 LibreOffice 같은 프로그램이 설치되어 있어야 합니다.',
     'builtinSkillDesc.pdf':
-      '에이전트 창에서만 쓸 수 있습니다. 스크립트를 실행해 프로젝트 폴더의 .pdf 파일을 읽고 합치고 나누고 양식을 채웁니다. 이 PC에 Python 같은 프로그램이 설치되어 있어야 합니다.',
+      '에이전트 창에서만 쓸 수 있습니다. 스크립트를 실행해 프로젝트 폴더의 .pdf 파일을 읽고 합치고 나누고 양식을 채웁니다. Python과 필요한 패키지는 앱에 들어 있습니다. 일부 단계는 이 PC에 Poppler, qpdf 같은 프로그램이 설치되어 있어야 합니다.',
     'builtinSkillDesc.hwp-document':
       '한글 문서(.hwp, .hwpx)를 처음부터 씁니다. 보고서·계획서·안내문·공문·회의록에 맞는 짜임을 고르고, 문서 문체로 쓴 뒤 마지막에 점검합니다.',
     'builtinSkillDesc.hwp-exam-paper':
@@ -269,13 +269,13 @@ export const BUILTIN_SKILL_STRINGS = defineStrings({
     'builtinSkillDesc.administration-report-draft':
       'Rédige un rapport administratif de zéro au format du ministère : sections, numérotation Ⅰ·1·가, phrases rédigées, titres de tableaux et polices disponibles partout.',
     'builtinSkillDesc.docx':
-      'Fonctionne uniquement dans la fenêtre Agent. Exécute des scripts pour créer, modifier et lire des fichiers .docx dans le dossier du projet. Python et d’autres programmes doivent être installés sur ce PC.',
+      'Fonctionne uniquement dans la fenêtre Agent. Exécute des scripts pour créer, modifier et lire des fichiers .docx dans le dossier du projet. Python et les paquets nécessaires sont fournis avec l’application. Certaines étapes demandent un programme comme LibreOffice ou pandoc installé sur ce PC.',
     'builtinSkillDesc.pptx':
-      'Fonctionne uniquement dans la fenêtre Agent. Exécute des scripts pour créer, modifier et lire des fichiers .pptx dans le dossier du projet. Python et d’autres programmes doivent être installés sur ce PC.',
+      'Fonctionne uniquement dans la fenêtre Agent. Exécute des scripts pour créer, modifier et lire des fichiers .pptx dans le dossier du projet. Python et les paquets nécessaires sont fournis avec l’application. Certaines étapes demandent un programme comme LibreOffice ou Poppler installé sur ce PC.',
     'builtinSkillDesc.xlsx':
-      'Fonctionne uniquement dans la fenêtre Agent. Exécute des scripts pour créer et modifier des fichiers .xlsx dans le dossier du projet et recalculer leurs formules. Python et d’autres programmes doivent être installés sur ce PC.',
+      'Fonctionne uniquement dans la fenêtre Agent. Exécute des scripts pour créer et modifier des fichiers .xlsx dans le dossier du projet et recalculer leurs formules. Python et les paquets nécessaires sont fournis avec l’application. Certaines étapes demandent un programme comme LibreOffice installé sur ce PC.',
     'builtinSkillDesc.pdf':
-      'Fonctionne uniquement dans la fenêtre Agent. Exécute des scripts pour lire, fusionner et diviser des fichiers .pdf dans le dossier du projet et remplir des formulaires. Python et d’autres programmes doivent être installés sur ce PC.',
+      'Fonctionne uniquement dans la fenêtre Agent. Exécute des scripts pour lire, fusionner et diviser des fichiers .pdf dans le dossier du projet et remplir des formulaires. Python et les paquets nécessaires sont fournis avec l’application. Certaines étapes demandent un programme comme Poppler ou qpdf installé sur ce PC.',
     'builtinSkillDesc.hwp-document':
       'Rédige un nouveau document .hwp ou .hwpx à partir de zéro : choisit la structure d’un rapport, d’un plan, d’un avis, d’une lettre officielle ou d’un compte rendu, écrit dans le style du document et vérifie le résultat.',
     'builtinSkillDesc.hwp-exam-paper':
@@ -323,13 +323,13 @@ export const BUILTIN_SKILL_STRINGS = defineStrings({
     'builtinSkillDesc.administration-report-draft':
       'Schreibt einen Verwaltungsbericht von Grund auf im Format des Ministeriums: Abschnitte, Nummerierung Ⅰ·1·가, Fließtext, Tabellenüberschriften und verfügbare Schriften.',
     'builtinSkillDesc.docx':
-      'Funktioniert nur im Agent-Fenster. Führt Skripte aus, um .docx-Dateien im Projektordner zu erstellen, zu bearbeiten und zu lesen. Auf diesem PC müssen Python und weitere Programme installiert sein.',
+      'Funktioniert nur im Agent-Fenster. Führt Skripte aus, um .docx-Dateien im Projektordner zu erstellen, zu bearbeiten und zu lesen. Python und die nötigen Pakete sind in der App enthalten. Für manche Schritte werden Programme wie LibreOffice oder pandoc auf diesem PC benötigt.',
     'builtinSkillDesc.pptx':
-      'Funktioniert nur im Agent-Fenster. Führt Skripte aus, um .pptx-Dateien im Projektordner zu erstellen, zu bearbeiten und zu lesen. Auf diesem PC müssen Python und weitere Programme installiert sein.',
+      'Funktioniert nur im Agent-Fenster. Führt Skripte aus, um .pptx-Dateien im Projektordner zu erstellen, zu bearbeiten und zu lesen. Python und die nötigen Pakete sind in der App enthalten. Für manche Schritte werden Programme wie LibreOffice oder Poppler auf diesem PC benötigt.',
     'builtinSkillDesc.xlsx':
-      'Funktioniert nur im Agent-Fenster. Führt Skripte aus, um .xlsx-Dateien im Projektordner zu erstellen und zu bearbeiten und ihre Formeln neu zu berechnen. Auf diesem PC müssen Python und weitere Programme installiert sein.',
+      'Funktioniert nur im Agent-Fenster. Führt Skripte aus, um .xlsx-Dateien im Projektordner zu erstellen und zu bearbeiten und ihre Formeln neu zu berechnen. Python und die nötigen Pakete sind in der App enthalten. Für manche Schritte werden Programme wie LibreOffice auf diesem PC benötigt.',
     'builtinSkillDesc.pdf':
-      'Funktioniert nur im Agent-Fenster. Führt Skripte aus, um .pdf-Dateien im Projektordner zu lesen, zusammenzuführen und zu teilen und Formulare auszufüllen. Auf diesem PC müssen Python und weitere Programme installiert sein.',
+      'Funktioniert nur im Agent-Fenster. Führt Skripte aus, um .pdf-Dateien im Projektordner zu lesen, zusammenzuführen und zu teilen und Formulare auszufüllen. Python und die nötigen Pakete sind in der App enthalten. Für manche Schritte werden Programme wie Poppler oder qpdf auf diesem PC benötigt.',
     'builtinSkillDesc.hwp-document':
       'Schreibt ein neues .hwp- oder .hwpx-Dokument von Grund auf: wählt den Aufbau für Bericht, Plan, Mitteilung, amtliches Schreiben oder Protokoll, schreibt im Dokumentstil und prüft das Ergebnis.',
     'builtinSkillDesc.hwp-exam-paper':
@@ -377,13 +377,13 @@ export const BUILTIN_SKILL_STRINGS = defineStrings({
     'builtinSkillDesc.administration-report-draft':
       'Escribe un informe administrativo desde cero con el formato del ministerio: secciones, numeración Ⅰ·1·가, frases redactadas, títulos de tablas y fuentes disponibles.',
     'builtinSkillDesc.docx':
-      'Solo funciona en la ventana del agente. Ejecuta scripts para crear, editar y leer archivos .docx en la carpeta del proyecto. Este PC debe tener instalados Python y otros programas.',
+      'Solo funciona en la ventana del agente. Ejecuta scripts para crear, editar y leer archivos .docx en la carpeta del proyecto. Python y los paquetes que usa vienen con la aplicación. Algunos pasos necesitan que este PC tenga instalado un programa como LibreOffice o pandoc.',
     'builtinSkillDesc.pptx':
-      'Solo funciona en la ventana del agente. Ejecuta scripts para crear, editar y leer archivos .pptx en la carpeta del proyecto. Este PC debe tener instalados Python y otros programas.',
+      'Solo funciona en la ventana del agente. Ejecuta scripts para crear, editar y leer archivos .pptx en la carpeta del proyecto. Python y los paquetes que usa vienen con la aplicación. Algunos pasos necesitan que este PC tenga instalado un programa como LibreOffice o Poppler.',
     'builtinSkillDesc.xlsx':
-      'Solo funciona en la ventana del agente. Ejecuta scripts para crear y editar archivos .xlsx en la carpeta del proyecto y recalcular sus fórmulas. Este PC debe tener instalados Python y otros programas.',
+      'Solo funciona en la ventana del agente. Ejecuta scripts para crear y editar archivos .xlsx en la carpeta del proyecto y recalcular sus fórmulas. Python y los paquetes que usa vienen con la aplicación. Algunos pasos necesitan que este PC tenga instalado un programa como LibreOffice.',
     'builtinSkillDesc.pdf':
-      'Solo funciona en la ventana del agente. Ejecuta scripts para leer, combinar y dividir archivos .pdf en la carpeta del proyecto y rellenar formularios. Este PC debe tener instalados Python y otros programas.',
+      'Solo funciona en la ventana del agente. Ejecuta scripts para leer, combinar y dividir archivos .pdf en la carpeta del proyecto y rellenar formularios. Python y los paquetes que usa vienen con la aplicación. Algunos pasos necesitan que este PC tenga instalado un programa como Poppler o qpdf.',
     'builtinSkillDesc.hwp-document':
       'Redacta un documento .hwp o .hwpx nuevo desde cero: elige la estructura de un informe, plan, aviso, oficio o acta, escribe en el estilo del documento y revisa el resultado.',
     'builtinSkillDesc.hwp-exam-paper':
@@ -431,13 +431,13 @@ export const BUILTIN_SKILL_STRINGS = defineStrings({
     'builtinSkillDesc.administration-report-draft':
       'เขียนรายงานราชการตั้งแต่ต้นตามรูปแบบกระทรวง: โครง sections ลำดับเลข Ⅰ·1·가 ประโยคบรรยาย หัวตาราง และฟอนต์ที่ใช้ได้ทั่วไป',
     'builtinSkillDesc.docx':
-      'ใช้ได้เฉพาะในหน้าต่างเอเจนต์ เรียกใช้สคริปต์เพื่อสร้าง แก้ไข และอ่านไฟล์ .docx ในโฟลเดอร์โปรเจกต์ พีซีเครื่องนี้ต้องติดตั้ง Python และโปรแกรมอื่นไว้',
+      'ใช้ได้เฉพาะในหน้าต่างเอเจนต์ เรียกใช้สคริปต์เพื่อสร้าง แก้ไข และอ่านไฟล์ .docx ในโฟลเดอร์โปรเจกต์ Python และแพ็กเกจที่ใช้มาพร้อมกับแอปแล้ว บางขั้นตอนต้องติดตั้งโปรแกรมอย่าง LibreOffice หรือ pandoc ไว้ในพีซีเครื่องนี้',
     'builtinSkillDesc.pptx':
-      'ใช้ได้เฉพาะในหน้าต่างเอเจนต์ เรียกใช้สคริปต์เพื่อสร้าง แก้ไข และอ่านไฟล์ .pptx ในโฟลเดอร์โปรเจกต์ พีซีเครื่องนี้ต้องติดตั้ง Python และโปรแกรมอื่นไว้',
+      'ใช้ได้เฉพาะในหน้าต่างเอเจนต์ เรียกใช้สคริปต์เพื่อสร้าง แก้ไข และอ่านไฟล์ .pptx ในโฟลเดอร์โปรเจกต์ Python และแพ็กเกจที่ใช้มาพร้อมกับแอปแล้ว บางขั้นตอนต้องติดตั้งโปรแกรมอย่าง LibreOffice หรือ Poppler ไว้ในพีซีเครื่องนี้',
     'builtinSkillDesc.xlsx':
-      'ใช้ได้เฉพาะในหน้าต่างเอเจนต์ เรียกใช้สคริปต์เพื่อสร้างและแก้ไขไฟล์ .xlsx ในโฟลเดอร์โปรเจกต์ และคำนวณสูตรใหม่ พีซีเครื่องนี้ต้องติดตั้ง Python และโปรแกรมอื่นไว้',
+      'ใช้ได้เฉพาะในหน้าต่างเอเจนต์ เรียกใช้สคริปต์เพื่อสร้างและแก้ไขไฟล์ .xlsx ในโฟลเดอร์โปรเจกต์ และคำนวณสูตรใหม่ Python และแพ็กเกจที่ใช้มาพร้อมกับแอปแล้ว บางขั้นตอนต้องติดตั้งโปรแกรมอย่าง LibreOffice ไว้ในพีซีเครื่องนี้',
     'builtinSkillDesc.pdf':
-      'ใช้ได้เฉพาะในหน้าต่างเอเจนต์ เรียกใช้สคริปต์เพื่ออ่าน รวม และแยกไฟล์ .pdf ในโฟลเดอร์โปรเจกต์ และกรอกแบบฟอร์ม พีซีเครื่องนี้ต้องติดตั้ง Python และโปรแกรมอื่นไว้',
+      'ใช้ได้เฉพาะในหน้าต่างเอเจนต์ เรียกใช้สคริปต์เพื่ออ่าน รวม และแยกไฟล์ .pdf ในโฟลเดอร์โปรเจกต์ และกรอกแบบฟอร์ม Python และแพ็กเกจที่ใช้มาพร้อมกับแอปแล้ว บางขั้นตอนต้องติดตั้งโปรแกรมอย่าง Poppler หรือ qpdf ไว้ในพีซีเครื่องนี้',
     'builtinSkillDesc.hwp-document':
       'เขียนเอกสาร .hwp หรือ .hwpx ใหม่ตั้งแต่ต้น โดยเลือกโครงสร้างให้เหมาะกับรายงาน แผนงาน ประกาศ หนังสือราชการ หรือรายงานการประชุม เขียนด้วยภาษาเอกสาร แล้วตรวจทานตอนท้าย',
     'builtinSkillDesc.hwp-exam-paper':
@@ -485,13 +485,13 @@ export const BUILTIN_SKILL_STRINGS = defineStrings({
     'builtinSkillDesc.administration-report-draft':
       'Menulis laporan administrasi dari nol dengan format kementerian: bagian, penomoran Ⅰ·1·가, kalimat naratif, judul tabel, dan font yang tersedia.',
     'builtinSkillDesc.docx':
-      'Hanya berfungsi di jendela agen. Menjalankan skrip untuk membuat, mengedit, dan membaca file .docx di folder proyek. Python dan program lain harus terpasang di PC ini.',
+      'Hanya berfungsi di jendela agen. Menjalankan skrip untuk membuat, mengedit, dan membaca file .docx di folder proyek. Python dan paket yang dipakainya sudah disertakan dalam aplikasi. Beberapa langkah memerlukan program seperti LibreOffice atau pandoc terpasang di PC ini.',
     'builtinSkillDesc.pptx':
-      'Hanya berfungsi di jendela agen. Menjalankan skrip untuk membuat, mengedit, dan membaca file .pptx di folder proyek. Python dan program lain harus terpasang di PC ini.',
+      'Hanya berfungsi di jendela agen. Menjalankan skrip untuk membuat, mengedit, dan membaca file .pptx di folder proyek. Python dan paket yang dipakainya sudah disertakan dalam aplikasi. Beberapa langkah memerlukan program seperti LibreOffice atau Poppler terpasang di PC ini.',
     'builtinSkillDesc.xlsx':
-      'Hanya berfungsi di jendela agen. Menjalankan skrip untuk membuat dan mengedit file .xlsx di folder proyek serta menghitung ulang rumusnya. Python dan program lain harus terpasang di PC ini.',
+      'Hanya berfungsi di jendela agen. Menjalankan skrip untuk membuat dan mengedit file .xlsx di folder proyek serta menghitung ulang rumusnya. Python dan paket yang dipakainya sudah disertakan dalam aplikasi. Beberapa langkah memerlukan program seperti LibreOffice terpasang di PC ini.',
     'builtinSkillDesc.pdf':
-      'Hanya berfungsi di jendela agen. Menjalankan skrip untuk membaca, menggabungkan, dan memisahkan file .pdf di folder proyek serta mengisi formulir. Python dan program lain harus terpasang di PC ini.',
+      'Hanya berfungsi di jendela agen. Menjalankan skrip untuk membaca, menggabungkan, dan memisahkan file .pdf di folder proyek serta mengisi formulir. Python dan paket yang dipakainya sudah disertakan dalam aplikasi. Beberapa langkah memerlukan program seperti Poppler atau qpdf terpasang di PC ini.',
     'builtinSkillDesc.hwp-document':
       'Menulis dokumen .hwp atau .hwpx baru dari awal: memilih susunan untuk laporan, rencana, pengumuman, surat resmi, atau notulen, menulis dengan gaya dokumen, lalu memeriksa hasilnya.',
     'builtinSkillDesc.hwp-exam-paper':
@@ -539,13 +539,13 @@ export const BUILTIN_SKILL_STRINGS = defineStrings({
     'builtinSkillDesc.administration-report-draft':
       'Пишет административный отчёт с нуля в формате министерства: разделы, нумерация Ⅰ·1·가, связные предложения, заголовки таблиц и доступные шрифты.',
     'builtinSkillDesc.docx':
-      'Работает только в окне агента. Запускает скрипты, чтобы создавать, изменять и читать файлы .docx в папке проекта. На этом компьютере должны быть установлены Python и другие программы.',
+      'Работает только в окне агента. Запускает скрипты, чтобы создавать, изменять и читать файлы .docx в папке проекта. Python и нужные пакеты входят в приложение. Для некоторых шагов на этом компьютере должна быть установлена программа вроде LibreOffice или pandoc.',
     'builtinSkillDesc.pptx':
-      'Работает только в окне агента. Запускает скрипты, чтобы создавать, изменять и читать файлы .pptx в папке проекта. На этом компьютере должны быть установлены Python и другие программы.',
+      'Работает только в окне агента. Запускает скрипты, чтобы создавать, изменять и читать файлы .pptx в папке проекта. Python и нужные пакеты входят в приложение. Для некоторых шагов на этом компьютере должна быть установлена программа вроде LibreOffice или Poppler.',
     'builtinSkillDesc.xlsx':
-      'Работает только в окне агента. Запускает скрипты, чтобы создавать и изменять файлы .xlsx в папке проекта и пересчитывать формулы. На этом компьютере должны быть установлены Python и другие программы.',
+      'Работает только в окне агента. Запускает скрипты, чтобы создавать и изменять файлы .xlsx в папке проекта и пересчитывать формулы. Python и нужные пакеты входят в приложение. Для некоторых шагов на этом компьютере должна быть установлена программа вроде LibreOffice.',
     'builtinSkillDesc.pdf':
-      'Работает только в окне агента. Запускает скрипты, чтобы читать, объединять и разделять файлы .pdf в папке проекта и заполнять формы. На этом компьютере должны быть установлены Python и другие программы.',
+      'Работает только в окне агента. Запускает скрипты, чтобы читать, объединять и разделять файлы .pdf в папке проекта и заполнять формы. Python и нужные пакеты входят в приложение. Для некоторых шагов на этом компьютере должна быть установлена программа вроде Poppler или qpdf.',
     'builtinSkillDesc.hwp-document':
       'Пишет новый документ .hwp или .hwpx с нуля: выбирает структуру для отчёта, плана, объявления, официального письма или протокола, пишет в стиле документа и проверяет результат.',
     'builtinSkillDesc.hwp-exam-paper':
@@ -592,13 +592,13 @@ export const BUILTIN_SKILL_STRINGS = defineStrings({
     'builtinSkillDesc.administration-report-draft':
       'يكتب تقريراً إدارياً من الصفر بصيغة الوزارة: الأقسام، ترقيم Ⅰ·1·가، جمل سردية، عناوين الجداول وخطوط متوفرة.',
     'builtinSkillDesc.docx':
-      'يعمل في نافذة الوكيل فقط. يشغّل نصوصًا برمجية لإنشاء ملفات .docx في مجلد المشروع وتعديلها وقراءتها. يجب أن يكون Python وبرامج أخرى مثبتة على هذا الكمبيوتر.',
+      'يعمل في نافذة الوكيل فقط. يشغّل نصوصًا برمجية لإنشاء ملفات .docx في مجلد المشروع وتعديلها وقراءتها. يأتي Python والحزم التي يستخدمها مع التطبيق. وتحتاج بعض الخطوات إلى برنامج مثل LibreOffice أو pandoc مثبت على هذا الكمبيوتر.',
     'builtinSkillDesc.pptx':
-      'يعمل في نافذة الوكيل فقط. يشغّل نصوصًا برمجية لإنشاء ملفات .pptx في مجلد المشروع وتعديلها وقراءتها. يجب أن يكون Python وبرامج أخرى مثبتة على هذا الكمبيوتر.',
+      'يعمل في نافذة الوكيل فقط. يشغّل نصوصًا برمجية لإنشاء ملفات .pptx في مجلد المشروع وتعديلها وقراءتها. يأتي Python والحزم التي يستخدمها مع التطبيق. وتحتاج بعض الخطوات إلى برنامج مثل LibreOffice أو Poppler مثبت على هذا الكمبيوتر.',
     'builtinSkillDesc.xlsx':
-      'يعمل في نافذة الوكيل فقط. يشغّل نصوصًا برمجية لإنشاء ملفات .xlsx في مجلد المشروع وتعديلها وإعادة حساب صيغها. يجب أن يكون Python وبرامج أخرى مثبتة على هذا الكمبيوتر.',
+      'يعمل في نافذة الوكيل فقط. يشغّل نصوصًا برمجية لإنشاء ملفات .xlsx في مجلد المشروع وتعديلها وإعادة حساب صيغها. يأتي Python والحزم التي يستخدمها مع التطبيق. وتحتاج بعض الخطوات إلى برنامج مثل LibreOffice مثبت على هذا الكمبيوتر.',
     'builtinSkillDesc.pdf':
-      'يعمل في نافذة الوكيل فقط. يشغّل نصوصًا برمجية لقراءة ملفات .pdf في مجلد المشروع ودمجها وتقسيمها وتعبئة النماذج. يجب أن يكون Python وبرامج أخرى مثبتة على هذا الكمبيوتر.',
+      'يعمل في نافذة الوكيل فقط. يشغّل نصوصًا برمجية لقراءة ملفات .pdf في مجلد المشروع ودمجها وتقسيمها وتعبئة النماذج. يأتي Python والحزم التي يستخدمها مع التطبيق. وتحتاج بعض الخطوات إلى برنامج مثل Poppler أو qpdf مثبت على هذا الكمبيوتر.',
     'builtinSkillDesc.hwp-document':
       'يكتب مستند .hwp أو .hwpx جديدًا من البداية: يختار بنية التقرير أو الخطة أو الإعلان أو الخطاب الرسمي أو محضر الاجتماع، ويكتب بأسلوب المستندات، ثم يراجع النتيجة.',
     'builtinSkillDesc.hwp-exam-paper':
@@ -646,13 +646,13 @@ export const BUILTIN_SKILL_STRINGS = defineStrings({
     'builtinSkillDesc.administration-report-draft':
       'Escreve um relatório administrativo do zero no formato do ministério: seções, numeração Ⅰ·1·가, frases corridas, títulos de tabelas e fontes disponíveis.',
     'builtinSkillDesc.docx':
-      'Funciona só na janela do agente. Executa scripts para criar, editar e ler arquivos .docx na pasta do projeto. Este PC precisa ter o Python e outros programas instalados.',
+      'Funciona só na janela do agente. Executa scripts para criar, editar e ler arquivos .docx na pasta do projeto. O Python e os pacotes que ele usa vêm com o aplicativo. Algumas etapas precisam de um programa como LibreOffice ou pandoc instalado neste PC.',
     'builtinSkillDesc.pptx':
-      'Funciona só na janela do agente. Executa scripts para criar, editar e ler arquivos .pptx na pasta do projeto. Este PC precisa ter o Python e outros programas instalados.',
+      'Funciona só na janela do agente. Executa scripts para criar, editar e ler arquivos .pptx na pasta do projeto. O Python e os pacotes que ele usa vêm com o aplicativo. Algumas etapas precisam de um programa como LibreOffice ou Poppler instalado neste PC.',
     'builtinSkillDesc.xlsx':
-      'Funciona só na janela do agente. Executa scripts para criar e editar arquivos .xlsx na pasta do projeto e recalcular as fórmulas. Este PC precisa ter o Python e outros programas instalados.',
+      'Funciona só na janela do agente. Executa scripts para criar e editar arquivos .xlsx na pasta do projeto e recalcular as fórmulas. O Python e os pacotes que ele usa vêm com o aplicativo. Algumas etapas precisam de um programa como LibreOffice instalado neste PC.',
     'builtinSkillDesc.pdf':
-      'Funciona só na janela do agente. Executa scripts para ler, juntar e dividir arquivos .pdf na pasta do projeto e preencher formulários. Este PC precisa ter o Python e outros programas instalados.',
+      'Funciona só na janela do agente. Executa scripts para ler, juntar e dividir arquivos .pdf na pasta do projeto e preencher formulários. O Python e os pacotes que ele usa vêm com o aplicativo. Algumas etapas precisam de um programa como Poppler ou qpdf instalado neste PC.',
     'builtinSkillDesc.hwp-document':
       'Escreve um novo documento .hwp ou .hwpx do zero: escolhe a estrutura de relatório, plano, aviso, ofício ou ata, escreve no estilo do documento e confere o resultado.',
     'builtinSkillDesc.hwp-exam-paper':
@@ -700,13 +700,13 @@ export const BUILTIN_SKILL_STRINGS = defineStrings({
     'builtinSkillDesc.administration-report-draft':
       'Scrive una relazione amministrativa da zero nel formato del ministero: sezioni, numerazione Ⅰ·1·가, frasi discorsive, titoli delle tabelle e caratteri disponibili.',
     'builtinSkillDesc.docx':
-      'Funziona solo nella finestra dell’agente. Esegue script per creare, modificare e leggere file .docx nella cartella del progetto. Su questo PC devono essere installati Python e altri programmi.',
+      'Funziona solo nella finestra dell’agente. Esegue script per creare, modificare e leggere file .docx nella cartella del progetto. Python e i pacchetti che usa sono inclusi nell’app. Per alcuni passaggi su questo PC serve un programma come LibreOffice o pandoc.',
     'builtinSkillDesc.pptx':
-      'Funziona solo nella finestra dell’agente. Esegue script per creare, modificare e leggere file .pptx nella cartella del progetto. Su questo PC devono essere installati Python e altri programmi.',
+      'Funziona solo nella finestra dell’agente. Esegue script per creare, modificare e leggere file .pptx nella cartella del progetto. Python e i pacchetti che usa sono inclusi nell’app. Per alcuni passaggi su questo PC serve un programma come LibreOffice o Poppler.',
     'builtinSkillDesc.xlsx':
-      'Funziona solo nella finestra dell’agente. Esegue script per creare e modificare file .xlsx nella cartella del progetto e ricalcolarne le formule. Su questo PC devono essere installati Python e altri programmi.',
+      'Funziona solo nella finestra dell’agente. Esegue script per creare e modificare file .xlsx nella cartella del progetto e ricalcolarne le formule. Python e i pacchetti che usa sono inclusi nell’app. Per alcuni passaggi su questo PC serve un programma come LibreOffice.',
     'builtinSkillDesc.pdf':
-      'Funziona solo nella finestra dell’agente. Esegue script per leggere, unire e dividere file .pdf nella cartella del progetto e compilare moduli. Su questo PC devono essere installati Python e altri programmi.',
+      'Funziona solo nella finestra dell’agente. Esegue script per leggere, unire e dividere file .pdf nella cartella del progetto e compilare moduli. Python e i pacchetti che usa sono inclusi nell’app. Per alcuni passaggi su questo PC serve un programma come Poppler o qpdf.',
     'builtinSkillDesc.hwp-document':
       'Scrive da zero un nuovo documento .hwp o .hwpx: sceglie la struttura per relazione, piano, avviso, lettera ufficiale o verbale, scrive nello stile del documento e controlla il risultato.',
     'builtinSkillDesc.hwp-exam-paper':
@@ -754,13 +754,13 @@ export const BUILTIN_SKILL_STRINGS = defineStrings({
     'builtinSkillDesc.administration-report-draft':
       'Pisze raport administracyjny od zera w formacie ministerstwa: sekcje, numeracja Ⅰ·1·가, zdania opisowe, tytuły tabel i dostępne czcionki.',
     'builtinSkillDesc.docx':
-      'Działa tylko w oknie agenta. Uruchamia skrypty, aby tworzyć, edytować i odczytywać pliki .docx w folderze projektu. Na tym komputerze muszą być zainstalowane Python i inne programy.',
+      'Działa tylko w oknie agenta. Uruchamia skrypty, aby tworzyć, edytować i odczytywać pliki .docx w folderze projektu. Python i potrzebne pakiety są dołączone do aplikacji. Niektóre kroki wymagają zainstalowania na tym komputerze programu takiego jak LibreOffice lub pandoc.',
     'builtinSkillDesc.pptx':
-      'Działa tylko w oknie agenta. Uruchamia skrypty, aby tworzyć, edytować i odczytywać pliki .pptx w folderze projektu. Na tym komputerze muszą być zainstalowane Python i inne programy.',
+      'Działa tylko w oknie agenta. Uruchamia skrypty, aby tworzyć, edytować i odczytywać pliki .pptx w folderze projektu. Python i potrzebne pakiety są dołączone do aplikacji. Niektóre kroki wymagają zainstalowania na tym komputerze programu takiego jak LibreOffice lub Poppler.',
     'builtinSkillDesc.xlsx':
-      'Działa tylko w oknie agenta. Uruchamia skrypty, aby tworzyć i edytować pliki .xlsx w folderze projektu oraz przeliczać formuły. Na tym komputerze muszą być zainstalowane Python i inne programy.',
+      'Działa tylko w oknie agenta. Uruchamia skrypty, aby tworzyć i edytować pliki .xlsx w folderze projektu oraz przeliczać formuły. Python i potrzebne pakiety są dołączone do aplikacji. Niektóre kroki wymagają zainstalowania na tym komputerze programu takiego jak LibreOffice.',
     'builtinSkillDesc.pdf':
-      'Działa tylko w oknie agenta. Uruchamia skrypty, aby odczytywać, scalać i dzielić pliki .pdf w folderze projektu oraz wypełniać formularze. Na tym komputerze muszą być zainstalowane Python i inne programy.',
+      'Działa tylko w oknie agenta. Uruchamia skrypty, aby odczytywać, scalać i dzielić pliki .pdf w folderze projektu oraz wypełniać formularze. Python i potrzebne pakiety są dołączone do aplikacji. Niektóre kroki wymagają zainstalowania na tym komputerze programu takiego jak Poppler lub qpdf.',
     'builtinSkillDesc.hwp-document':
       'Pisze od zera nowy dokument .hwp lub .hwpx: dobiera układ raportu, planu, ogłoszenia, pisma urzędowego lub protokołu, pisze stylem dokumentu i sprawdza wynik.',
     'builtinSkillDesc.hwp-exam-paper':
@@ -808,13 +808,13 @@ export const BUILTIN_SKILL_STRINGS = defineStrings({
     'builtinSkillDesc.administration-report-draft':
       'Píše správní zprávu od začátku ve formátu ministerstva: oddíly, číslování Ⅰ·1·가, souvislé věty, názvy tabulek a dostupné písmo.',
     'builtinSkillDesc.docx':
-      'Funguje jen v okně agenta. Spouští skripty, které vytvářejí, upravují a čtou soubory .docx ve složce projektu. Na tomto počítači musí být nainstalován Python a další programy.',
+      'Funguje jen v okně agenta. Spouští skripty, které vytvářejí, upravují a čtou soubory .docx ve složce projektu. Python a potřebné balíčky jsou součástí aplikace. Některé kroky vyžadují, aby na tomto počítači byl nainstalován program jako LibreOffice nebo pandoc.',
     'builtinSkillDesc.pptx':
-      'Funguje jen v okně agenta. Spouští skripty, které vytvářejí, upravují a čtou soubory .pptx ve složce projektu. Na tomto počítači musí být nainstalován Python a další programy.',
+      'Funguje jen v okně agenta. Spouští skripty, které vytvářejí, upravují a čtou soubory .pptx ve složce projektu. Python a potřebné balíčky jsou součástí aplikace. Některé kroky vyžadují, aby na tomto počítači byl nainstalován program jako LibreOffice nebo Poppler.',
     'builtinSkillDesc.xlsx':
-      'Funguje jen v okně agenta. Spouští skripty, které vytvářejí a upravují soubory .xlsx ve složce projektu a přepočítávají vzorce. Na tomto počítači musí být nainstalován Python a další programy.',
+      'Funguje jen v okně agenta. Spouští skripty, které vytvářejí a upravují soubory .xlsx ve složce projektu a přepočítávají vzorce. Python a potřebné balíčky jsou součástí aplikace. Některé kroky vyžadují, aby na tomto počítači byl nainstalován program jako LibreOffice.',
     'builtinSkillDesc.pdf':
-      'Funguje jen v okně agenta. Spouští skripty, které čtou, slučují a dělí soubory .pdf ve složce projektu a vyplňují formuláře. Na tomto počítači musí být nainstalován Python a další programy.',
+      'Funguje jen v okně agenta. Spouští skripty, které čtou, slučují a dělí soubory .pdf ve složce projektu a vyplňují formuláře. Python a potřebné balíčky jsou součástí aplikace. Některé kroky vyžadují, aby na tomto počítači byl nainstalován program jako Poppler nebo qpdf.',
     'builtinSkillDesc.hwp-document':
       'Napíše od začátku nový dokument .hwp nebo .hwpx: zvolí stavbu zprávy, plánu, oznámení, úředního dopisu nebo zápisu, píše stylem dokumentu a výsledek zkontroluje.',
     'builtinSkillDesc.hwp-exam-paper':
@@ -862,13 +862,13 @@ export const BUILTIN_SKILL_STRINGS = defineStrings({
     'builtinSkillDesc.administration-report-draft':
       'Schrijft een bestuurlijk rapport vanaf nul in het formaat van het ministerie: secties, nummering Ⅰ·1·가, lopende tekst, tabelkoppen en overal beschikbare lettertypen.',
     'builtinSkillDesc.docx':
-      'Werkt alleen in het agentvenster. Voert scripts uit om .docx-bestanden in de projectmap te maken, te bewerken en te lezen. Op deze pc moeten Python en andere programma’s zijn geïnstalleerd.',
+      'Werkt alleen in het agentvenster. Voert scripts uit om .docx-bestanden in de projectmap te maken, te bewerken en te lezen. Python en de pakketten die het gebruikt zitten bij de app. Voor sommige stappen moet een programma zoals LibreOffice of pandoc op deze pc zijn geïnstalleerd.',
     'builtinSkillDesc.pptx':
-      'Werkt alleen in het agentvenster. Voert scripts uit om .pptx-bestanden in de projectmap te maken, te bewerken en te lezen. Op deze pc moeten Python en andere programma’s zijn geïnstalleerd.',
+      'Werkt alleen in het agentvenster. Voert scripts uit om .pptx-bestanden in de projectmap te maken, te bewerken en te lezen. Python en de pakketten die het gebruikt zitten bij de app. Voor sommige stappen moet een programma zoals LibreOffice of Poppler op deze pc zijn geïnstalleerd.',
     'builtinSkillDesc.xlsx':
-      'Werkt alleen in het agentvenster. Voert scripts uit om .xlsx-bestanden in de projectmap te maken en te bewerken en de formules opnieuw te berekenen. Op deze pc moeten Python en andere programma’s zijn geïnstalleerd.',
+      'Werkt alleen in het agentvenster. Voert scripts uit om .xlsx-bestanden in de projectmap te maken en te bewerken en de formules opnieuw te berekenen. Python en de pakketten die het gebruikt zitten bij de app. Voor sommige stappen moet een programma zoals LibreOffice op deze pc zijn geïnstalleerd.',
     'builtinSkillDesc.pdf':
-      'Werkt alleen in het agentvenster. Voert scripts uit om .pdf-bestanden in de projectmap te lezen, samen te voegen en te splitsen en formulieren in te vullen. Op deze pc moeten Python en andere programma’s zijn geïnstalleerd.',
+      'Werkt alleen in het agentvenster. Voert scripts uit om .pdf-bestanden in de projectmap te lezen, samen te voegen en te splitsen en formulieren in te vullen. Python en de pakketten die het gebruikt zitten bij de app. Voor sommige stappen moet een programma zoals Poppler of qpdf op deze pc zijn geïnstalleerd.',
     'builtinSkillDesc.hwp-document':
       'Schrijft een nieuw .hwp- of .hwpx-document vanaf nul: kiest de opbouw voor een rapport, plan, mededeling, officiële brief of notulen, schrijft in documentstijl en controleert het resultaat.',
     'builtinSkillDesc.hwp-exam-paper':
@@ -916,13 +916,13 @@ export const BUILTIN_SKILL_STRINGS = defineStrings({
     'builtinSkillDesc.administration-report-draft':
       'Menulis laporan pentadbiran dari awal mengikut format kementerian: bahagian, penomboran Ⅰ·1·가, ayat naratif, tajuk jadual dan fon yang tersedia.',
     'builtinSkillDesc.docx':
-      'Hanya berfungsi dalam tetingkap ejen. Menjalankan skrip untuk mencipta, mengedit dan membaca fail .docx dalam folder projek. Python dan program lain mesti dipasang pada PC ini.',
+      'Hanya berfungsi dalam tetingkap ejen. Menjalankan skrip untuk mencipta, mengedit dan membaca fail .docx dalam folder projek. Python dan pakej yang digunakannya disertakan dalam aplikasi. Sesetengah langkah memerlukan program seperti LibreOffice atau pandoc dipasang pada PC ini.',
     'builtinSkillDesc.pptx':
-      'Hanya berfungsi dalam tetingkap ejen. Menjalankan skrip untuk mencipta, mengedit dan membaca fail .pptx dalam folder projek. Python dan program lain mesti dipasang pada PC ini.',
+      'Hanya berfungsi dalam tetingkap ejen. Menjalankan skrip untuk mencipta, mengedit dan membaca fail .pptx dalam folder projek. Python dan pakej yang digunakannya disertakan dalam aplikasi. Sesetengah langkah memerlukan program seperti LibreOffice atau Poppler dipasang pada PC ini.',
     'builtinSkillDesc.xlsx':
-      'Hanya berfungsi dalam tetingkap ejen. Menjalankan skrip untuk mencipta dan mengedit fail .xlsx dalam folder projek serta mengira semula formulanya. Python dan program lain mesti dipasang pada PC ini.',
+      'Hanya berfungsi dalam tetingkap ejen. Menjalankan skrip untuk mencipta dan mengedit fail .xlsx dalam folder projek serta mengira semula formulanya. Python dan pakej yang digunakannya disertakan dalam aplikasi. Sesetengah langkah memerlukan program seperti LibreOffice dipasang pada PC ini.',
     'builtinSkillDesc.pdf':
-      'Hanya berfungsi dalam tetingkap ejen. Menjalankan skrip untuk membaca, menggabungkan dan memisahkan fail .pdf dalam folder projek serta mengisi borang. Python dan program lain mesti dipasang pada PC ini.',
+      'Hanya berfungsi dalam tetingkap ejen. Menjalankan skrip untuk membaca, menggabungkan dan memisahkan fail .pdf dalam folder projek serta mengisi borang. Python dan pakej yang digunakannya disertakan dalam aplikasi. Sesetengah langkah memerlukan program seperti Poppler atau qpdf dipasang pada PC ini.',
     'builtinSkillDesc.hwp-document':
       'Menulis dokumen .hwp atau .hwpx baharu dari awal: memilih susunan untuk laporan, rancangan, notis, surat rasmi atau minit mesyuarat, menulis dalam gaya dokumen, kemudian menyemak hasilnya.',
     'builtinSkillDesc.hwp-exam-paper':
@@ -969,13 +969,13 @@ export const BUILTIN_SKILL_STRINGS = defineStrings({
     'builtinSkillDesc.administration-report-draft':
       'כותב דוח מנהלי מאפס בפורמט של המשרד: סעיפים, מספור Ⅰ·1·가, משפטים רצופים, כותרות טבלאות וגופנים זמינים.',
     'builtinSkillDesc.docx':
-      'פועל רק בחלון הסוכן. מריץ סקריפטים כדי ליצור, לערוך ולקרוא קובצי .docx בתיקיית הפרויקט. Python ותוכנות נוספות צריכות להיות מותקנות במחשב הזה.',
+      'פועל רק בחלון הסוכן. מריץ סקריפטים כדי ליצור, לערוך ולקרוא קובצי .docx בתיקיית הפרויקט. Python והחבילות שהוא משתמש בהן מגיעים עם האפליקציה. לחלק מהשלבים צריך שתוכנה כמו LibreOffice או pandoc תהיה מותקנת במחשב הזה.',
     'builtinSkillDesc.pptx':
-      'פועל רק בחלון הסוכן. מריץ סקריפטים כדי ליצור, לערוך ולקרוא קובצי .pptx בתיקיית הפרויקט. Python ותוכנות נוספות צריכות להיות מותקנות במחשב הזה.',
+      'פועל רק בחלון הסוכן. מריץ סקריפטים כדי ליצור, לערוך ולקרוא קובצי .pptx בתיקיית הפרויקט. Python והחבילות שהוא משתמש בהן מגיעים עם האפליקציה. לחלק מהשלבים צריך שתוכנה כמו LibreOffice או Poppler תהיה מותקנת במחשב הזה.',
     'builtinSkillDesc.xlsx':
-      'פועל רק בחלון הסוכן. מריץ סקריפטים כדי ליצור ולערוך קובצי .xlsx בתיקיית הפרויקט ולחשב מחדש את הנוסחאות. Python ותוכנות נוספות צריכות להיות מותקנות במחשב הזה.',
+      'פועל רק בחלון הסוכן. מריץ סקריפטים כדי ליצור ולערוך קובצי .xlsx בתיקיית הפרויקט ולחשב מחדש את הנוסחאות. Python והחבילות שהוא משתמש בהן מגיעים עם האפליקציה. לחלק מהשלבים צריך שתוכנה כמו LibreOffice תהיה מותקנת במחשב הזה.',
     'builtinSkillDesc.pdf':
-      'פועל רק בחלון הסוכן. מריץ סקריפטים כדי לקרוא, למזג ולפצל קובצי .pdf בתיקיית הפרויקט ולמלא טפסים. Python ותוכנות נוספות צריכות להיות מותקנות במחשב הזה.',
+      'פועל רק בחלון הסוכן. מריץ סקריפטים כדי לקרוא, למזג ולפצל קובצי .pdf בתיקיית הפרויקט ולמלא טפסים. Python והחבילות שהוא משתמש בהן מגיעים עם האפליקציה. לחלק מהשלבים צריך שתוכנה כמו Poppler או qpdf תהיה מותקנת במחשב הזה.',
     'builtinSkillDesc.hwp-document':
       'כותב מסמך .hwp או .hwpx חדש מאפס: בוחר מבנה לדוח, לתוכנית, להודעה, למכתב רשמי או לפרוטוקול, כותב בסגנון של מסמך ובודק את התוצאה.',
     'builtinSkillDesc.hwp-exam-paper':
@@ -1023,13 +1023,13 @@ export const BUILTIN_SKILL_STRINGS = defineStrings({
     'builtinSkillDesc.administration-report-draft':
       'मंत्रालय के प्रारूप में प्रशासनिक रिपोर्ट शुरू से लिखता है: अनुभाग, Ⅰ·1·가 क्रमांकन, वर्णनात्मक वाक्य, तालिका शीर्षक और उपलब्ध फ़ॉन्ट।',
     'builtinSkillDesc.docx':
-      'केवल एजेंट विंडो में काम करता है। स्क्रिप्ट चलाकर प्रोजेक्ट फ़ोल्डर में .docx फ़ाइलें बनाता, संपादित करता और पढ़ता है। इस PC पर Python और अन्य प्रोग्राम इंस्टॉल होने चाहिए।',
+      'केवल एजेंट विंडो में काम करता है। स्क्रिप्ट चलाकर प्रोजेक्ट फ़ोल्डर में .docx फ़ाइलें बनाता, संपादित करता और पढ़ता है। Python और उसके पैकेज ऐप के साथ आते हैं। कुछ चरणों के लिए इस PC पर LibreOffice या pandoc जैसा प्रोग्राम इंस्टॉल होना चाहिए।',
     'builtinSkillDesc.pptx':
-      'केवल एजेंट विंडो में काम करता है। स्क्रिप्ट चलाकर प्रोजेक्ट फ़ोल्डर में .pptx फ़ाइलें बनाता, संपादित करता और पढ़ता है। इस PC पर Python और अन्य प्रोग्राम इंस्टॉल होने चाहिए।',
+      'केवल एजेंट विंडो में काम करता है। स्क्रिप्ट चलाकर प्रोजेक्ट फ़ोल्डर में .pptx फ़ाइलें बनाता, संपादित करता और पढ़ता है। Python और उसके पैकेज ऐप के साथ आते हैं। कुछ चरणों के लिए इस PC पर LibreOffice या Poppler जैसा प्रोग्राम इंस्टॉल होना चाहिए।',
     'builtinSkillDesc.xlsx':
-      'केवल एजेंट विंडो में काम करता है। स्क्रिप्ट चलाकर प्रोजेक्ट फ़ोल्डर में .xlsx फ़ाइलें बनाता और संपादित करता है और उनके फ़ॉर्मूले दोबारा गिनता है। इस PC पर Python और अन्य प्रोग्राम इंस्टॉल होने चाहिए।',
+      'केवल एजेंट विंडो में काम करता है। स्क्रिप्ट चलाकर प्रोजेक्ट फ़ोल्डर में .xlsx फ़ाइलें बनाता और संपादित करता है और उनके फ़ॉर्मूले दोबारा गिनता है। Python और उसके पैकेज ऐप के साथ आते हैं। कुछ चरणों के लिए इस PC पर LibreOffice जैसा प्रोग्राम इंस्टॉल होना चाहिए।',
     'builtinSkillDesc.pdf':
-      'केवल एजेंट विंडो में काम करता है। स्क्रिप्ट चलाकर प्रोजेक्ट फ़ोल्डर की .pdf फ़ाइलें पढ़ता, जोड़ता और बाँटता है और फ़ॉर्म भरता है। इस PC पर Python और अन्य प्रोग्राम इंस्टॉल होने चाहिए।',
+      'केवल एजेंट विंडो में काम करता है। स्क्रिप्ट चलाकर प्रोजेक्ट फ़ोल्डर की .pdf फ़ाइलें पढ़ता, जोड़ता और बाँटता है और फ़ॉर्म भरता है। Python और उसके पैकेज ऐप के साथ आते हैं। कुछ चरणों के लिए इस PC पर Poppler या qpdf जैसा प्रोग्राम इंस्टॉल होना चाहिए।',
     'builtinSkillDesc.hwp-document':
       'नया .hwp या .hwpx दस्तावेज़ शुरू से लिखता है: रिपोर्ट, योजना, सूचना, सरकारी पत्र या बैठक के कार्यवृत्त के लिए ढाँचा चुनता है, दस्तावेज़ की शैली में लिखता है और अंत में जाँच करता है।',
     'builtinSkillDesc.hwp-exam-paper':
@@ -1073,13 +1073,13 @@ export const BUILTIN_SKILL_STRINGS = defineStrings({
     'builtinSkillDesc.administration-report-draft':
       '依行政安全部格式從頭撰寫行政文書：章節結構、Ⅰ·1·가 編號、敘述式語句、表題與通用字體。',
     'builtinSkillDesc.docx':
-      '僅能在代理程式視窗中使用。執行指令碼，在專案資料夾中建立、修改和讀取 .docx 檔案。這台電腦上需要安裝 Python 等程式。',
+      '僅能在代理程式視窗中使用。執行指令碼，在專案資料夾中建立、修改和讀取 .docx 檔案。Python 及其使用的套件已隨應用程式附帶。部分步驟需要這台電腦上安裝 LibreOffice、pandoc 等程式。',
     'builtinSkillDesc.pptx':
-      '僅能在代理程式視窗中使用。執行指令碼，在專案資料夾中建立、修改和讀取 .pptx 檔案。這台電腦上需要安裝 Python 等程式。',
+      '僅能在代理程式視窗中使用。執行指令碼，在專案資料夾中建立、修改和讀取 .pptx 檔案。Python 及其使用的套件已隨應用程式附帶。部分步驟需要這台電腦上安裝 LibreOffice、Poppler 等程式。',
     'builtinSkillDesc.xlsx':
-      '僅能在代理程式視窗中使用。執行指令碼，在專案資料夾中建立和修改 .xlsx 檔案，並重新計算公式。這台電腦上需要安裝 Python 等程式。',
+      '僅能在代理程式視窗中使用。執行指令碼，在專案資料夾中建立和修改 .xlsx 檔案，並重新計算公式。Python 及其使用的套件已隨應用程式附帶。部分步驟需要這台電腦上安裝 LibreOffice 等程式。',
     'builtinSkillDesc.pdf':
-      '僅能在代理程式視窗中使用。執行指令碼，在專案資料夾中讀取、合併和分割 .pdf 檔案，並填寫表單。這台電腦上需要安裝 Python 等程式。',
+      '僅能在代理程式視窗中使用。執行指令碼，在專案資料夾中讀取、合併和分割 .pdf 檔案，並填寫表單。Python 及其使用的套件已隨應用程式附帶。部分步驟需要這台電腦上安裝 Poppler、qpdf 等程式。',
     'builtinSkillDesc.hwp-document':
       '從頭撰寫 .hwp、.hwpx 文件：依報告、計畫、通知、公文、會議紀錄選定架構，用公文語體撰寫，最後進行檢查。',
     'builtinSkillDesc.hwp-exam-paper':
@@ -1127,13 +1127,13 @@ export const BUILTIN_SKILL_STRINGS = defineStrings({
     'builtinSkillDesc.administration-report-draft':
       'Viết báo cáo hành chính từ đầu theo định dạng của bộ: các phần, đánh số Ⅰ·1·가, câu diễn đạt, tiêu đề bảng và phông chữ phổ dụng.',
     'builtinSkillDesc.docx':
-      'Chỉ dùng được trong cửa sổ tác tử. Chạy tập lệnh để tạo, sửa và đọc tệp .docx trong thư mục dự án. PC này cần cài sẵn Python và các chương trình khác.',
+      'Chỉ dùng được trong cửa sổ tác tử. Chạy tập lệnh để tạo, sửa và đọc tệp .docx trong thư mục dự án. Python và các gói nó dùng đã có sẵn trong ứng dụng. Một số bước cần PC này cài sẵn chương trình như LibreOffice hoặc pandoc.',
     'builtinSkillDesc.pptx':
-      'Chỉ dùng được trong cửa sổ tác tử. Chạy tập lệnh để tạo, sửa và đọc tệp .pptx trong thư mục dự án. PC này cần cài sẵn Python và các chương trình khác.',
+      'Chỉ dùng được trong cửa sổ tác tử. Chạy tập lệnh để tạo, sửa và đọc tệp .pptx trong thư mục dự án. Python và các gói nó dùng đã có sẵn trong ứng dụng. Một số bước cần PC này cài sẵn chương trình như LibreOffice hoặc Poppler.',
     'builtinSkillDesc.xlsx':
-      'Chỉ dùng được trong cửa sổ tác tử. Chạy tập lệnh để tạo và sửa tệp .xlsx trong thư mục dự án và tính lại công thức. PC này cần cài sẵn Python và các chương trình khác.',
+      'Chỉ dùng được trong cửa sổ tác tử. Chạy tập lệnh để tạo và sửa tệp .xlsx trong thư mục dự án và tính lại công thức. Python và các gói nó dùng đã có sẵn trong ứng dụng. Một số bước cần PC này cài sẵn chương trình như LibreOffice.',
     'builtinSkillDesc.pdf':
-      'Chỉ dùng được trong cửa sổ tác tử. Chạy tập lệnh để đọc, gộp và tách tệp .pdf trong thư mục dự án và điền biểu mẫu. PC này cần cài sẵn Python và các chương trình khác.',
+      'Chỉ dùng được trong cửa sổ tác tử. Chạy tập lệnh để đọc, gộp và tách tệp .pdf trong thư mục dự án và điền biểu mẫu. Python và các gói nó dùng đã có sẵn trong ứng dụng. Một số bước cần PC này cài sẵn chương trình như Poppler hoặc qpdf.',
     'builtinSkillDesc.hwp-document':
       'Viết mới tài liệu .hwp hoặc .hwpx từ đầu: chọn bố cục cho báo cáo, kế hoạch, thông báo, công văn hoặc biên bản họp, viết theo văn phong tài liệu rồi kiểm tra kết quả.',
     'builtinSkillDesc.hwp-exam-paper':
@@ -1181,13 +1181,13 @@ export const BUILTIN_SKILL_STRINGS = defineStrings({
     'builtinSkillDesc.administration-report-draft':
       'Bakanlık biçiminde sıfırdan bir idari rapor yazar: bölümler, Ⅰ·1·가 numaralandırması, düz anlatım, tablo başlıkları ve uyumlu yazı tipleri.',
     'builtinSkillDesc.docx':
-      'Yalnızca ajan penceresinde çalışır. Proje klasöründeki .docx dosyalarını oluşturmak, düzenlemek ve okumak için betik çalıştırır. Bu bilgisayarda Python ve başka programlar kurulu olmalıdır.',
+      'Yalnızca ajan penceresinde çalışır. Proje klasöründeki .docx dosyalarını oluşturmak, düzenlemek ve okumak için betik çalıştırır. Python ve kullandığı paketler uygulamayla birlikte gelir. Bazı adımlar için bu bilgisayarda LibreOffice veya pandoc gibi bir program kurulu olmalıdır.',
     'builtinSkillDesc.pptx':
-      'Yalnızca ajan penceresinde çalışır. Proje klasöründeki .pptx dosyalarını oluşturmak, düzenlemek ve okumak için betik çalıştırır. Bu bilgisayarda Python ve başka programlar kurulu olmalıdır.',
+      'Yalnızca ajan penceresinde çalışır. Proje klasöründeki .pptx dosyalarını oluşturmak, düzenlemek ve okumak için betik çalıştırır. Python ve kullandığı paketler uygulamayla birlikte gelir. Bazı adımlar için bu bilgisayarda LibreOffice veya Poppler gibi bir program kurulu olmalıdır.',
     'builtinSkillDesc.xlsx':
-      'Yalnızca ajan penceresinde çalışır. Proje klasöründeki .xlsx dosyalarını oluşturmak ve düzenlemek, formüllerini yeniden hesaplamak için betik çalıştırır. Bu bilgisayarda Python ve başka programlar kurulu olmalıdır.',
+      'Yalnızca ajan penceresinde çalışır. Proje klasöründeki .xlsx dosyalarını oluşturmak ve düzenlemek, formüllerini yeniden hesaplamak için betik çalıştırır. Python ve kullandığı paketler uygulamayla birlikte gelir. Bazı adımlar için bu bilgisayarda LibreOffice gibi bir program kurulu olmalıdır.',
     'builtinSkillDesc.pdf':
-      'Yalnızca ajan penceresinde çalışır. Proje klasöründeki .pdf dosyalarını okumak, birleştirmek ve bölmek, formları doldurmak için betik çalıştırır. Bu bilgisayarda Python ve başka programlar kurulu olmalıdır.',
+      'Yalnızca ajan penceresinde çalışır. Proje klasöründeki .pdf dosyalarını okumak, birleştirmek ve bölmek, formları doldurmak için betik çalıştırır. Python ve kullandığı paketler uygulamayla birlikte gelir. Bazı adımlar için bu bilgisayarda Poppler veya qpdf gibi bir program kurulu olmalıdır.',
     'builtinSkillDesc.hwp-document':
       'Yeni bir .hwp veya .hwpx belgesini sıfırdan yazar: rapor, plan, duyuru, resmî yazı veya tutanak için bölümleri seçer, belge üslubuyla yazar ve sonunda denetler.',
     'builtinSkillDesc.hwp-exam-paper':

@@ -1,5 +1,7 @@
 import { describe, expect, it, vi } from 'vitest'
 import {
+  PictureIds,
+  addAttachedPictures,
   fileUrlPath,
   gosuSkillOn,
   placeBuiltDocument,
@@ -21,13 +23,14 @@ function host(
   state: { hasFile?: boolean; saved?: boolean; dirty?: boolean; text?: string } = {},
   answer: (request: BuiltPlaceRequest) => BuiltPlaceResult = (request) =>
     request.current
-      ? { ok: true, mode: 'current', name: request.name || 'x.hwpx' }
+      ? { ok: true, mode: 'current', name: request.name || 'x.hwpx', commit: 'c1' }
       : request.replaceTab !== null
         ? { ok: true, mode: 'replaced', tab: request.replaceTab, name: 'x.hwpx' }
         : { ok: true, mode: 'new-tab', tab: 9, name: 'x.hwpx' },
 ) {
   const place = vi.fn(async (request: BuiltPlaceRequest) => answer(request))
-  const load = vi.fn(async () => {})
+  const load = vi.fn(async (_bytes: Uint8Array, _name: string) => {})
+  const settle = vi.fn(async (_commit: string, _loaded: boolean) => {})
   const tab: BuiltDocumentHost = {
     hasFile: () => state.hasFile === true,
     saved: () => state.saved === true,
@@ -35,8 +38,9 @@ function host(
     documentText: async () => state.text ?? '',
     place,
     load,
+    settle,
   }
-  return { tab, place, load }
+  return { tab, place, load, settle }
 }
 
 describe('where a built document goes (renderer side)', () => {
@@ -51,6 +55,23 @@ describe('where a built document goes (renderer side)', () => {
       spot: { where: 'current' },
       name: '보고서.hwpx',
     })
+  })
+
+  it('reports the load to the main process, which marks the tab only then', async () => {
+    const { tab, load, settle } = host()
+    await placeBuiltDocument(tab, BYTES, '보고서.hwpx', null)
+    expect(settle).toHaveBeenCalledWith('c1', true)
+    expect(settle.mock.invocationCallOrder[0]!).toBeGreaterThan(load.mock.invocationCallOrder[0]!)
+  })
+
+  it('leaves the tab as it was when the editor cannot show the result', async () => {
+    const { tab, load, settle } = host()
+    load.mockRejectedValueOnce(new Error('broken file'))
+    const placed = await placeBuiltDocument(tab, BYTES, '보고서.hwpx', null)
+    expect(settle).toHaveBeenCalledWith('c1', false)
+    expect(settle).not.toHaveBeenCalledWith('c1', true)
+    expect(placed).toMatchObject({ ok: false })
+    if (!placed.ok) expect(placed.error).toMatch(/broken file/)
   })
 
   it('opens a new tab for a tab with text, edits or a file of its own', async () => {
@@ -192,6 +213,34 @@ describe('the skill list and picture files', () => {
       ]),
     ).toBe(false)
     expect(gosuSkillOn(null)).toBe(false)
+  })
+
+  it('gives ids only to attached pictures, not to PDFs or other files', () => {
+    const paths: Record<string, string | null> = {
+      'scan.pdf': 'C:\\t\\scan.pdf',
+      '사진.PNG': 'C:\\t\\사진.PNG',
+      'notes.docx': 'C:\\t\\notes.docx',
+      'b.jpeg': 'C:\\t\\b.jpeg',
+      'c.webp': 'C:\\t\\c.webp',
+      'd.gif': 'C:\\t\\d.gif',
+      'e.bmp': 'C:\\t\\e.bmp',
+      'f.jpg': 'C:\\t\\f.jpg',
+      'g.svg': 'C:\\t\\g.svg',
+      'gone.png': null,
+      'no-extension': 'C:\\t\\no-extension',
+    }
+    const ids = addAttachedPictures(new PictureIds(), Object.keys(paths), (name) => paths[name])
+    expect(ids.list().map((entry) => [entry.id, entry.label])).toEqual([
+      ['pic1', '사진.PNG'],
+      ['pic2', 'b.jpeg'],
+      ['pic3', 'c.webp'],
+      ['pic4', 'd.gif'],
+      ['pic5', 'e.bmp'],
+      ['pic6', 'f.jpg'],
+    ])
+    // asked again: the same ids, nothing new
+    addAttachedPictures(ids, Object.keys(paths), (name) => paths[name])
+    expect(ids.list()).toHaveLength(6)
   })
 
   it('turns a stored picture address into its path, and nothing else', () => {
