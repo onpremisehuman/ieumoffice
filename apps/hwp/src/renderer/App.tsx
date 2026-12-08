@@ -26,6 +26,7 @@ import { DocCheckPanel } from './check/DocCheckPanel'
 import { useMenuDock } from './menu-dock'
 import { createAgentBridge } from './ai/agent-bridge'
 import { afterPrefillTaken, easyWordsRequest, type AiPrefill } from './ai/easy-words'
+import { placeBuiltDocument, type BuiltPlacement, type BuiltSpot } from './ai/gosu-build-tool'
 import {
   DIRTY_EVENT,
   EASY_WORDS_EVENT,
@@ -2108,6 +2109,59 @@ export default function App() {
     [agentBridge, filePath],
   )
 
+  /** shows a built document in this tab: unsaved, offered as .hwpx on its first save */
+  const showBuiltDocument = useCallback(
+    async (bytes: Uint8Array, name: string, unsaved: boolean): Promise<void> => {
+      const editor = editorRef.current
+      if (!editor) throw new Error('The editor is not ready.')
+      await editor.loadFile(bytes, name, { skipUnsavedGuard: true })
+      formatRef.current = 'hwpx'
+      setDocFormat('hwpx')
+      copyNameRef.current = name
+      if (unsaved) {
+        restoredRef.current = true
+        window.hwpApi.setDirty(true)
+      }
+      setDocTick((tick) => tick + 1)
+    },
+    [],
+  )
+
+  /** the AI's build_document: where its result may go (gosu-build-tool.ts decides with main) */
+  const placeBuilt = useCallback(
+    (bytes: Uint8Array, name: string, earlier: BuiltSpot | null): Promise<BuiltPlacement> => {
+      const place = window.hwpApi.placeBuiltDocument
+      if (!place) return Promise.resolve({ ok: false, error: 'no tab can be opened here' })
+      return placeBuiltDocument(
+        {
+          hasFile: () => !!filePath || openedFileRef.current,
+          saved: () => !!filePath,
+          editorDirty: async () => {
+            const editor = editorRef.current
+            if (!editor) return true
+            return (await editor.commands.context()).isDirty === true
+          },
+          documentText: () => agentBridge.readText(),
+          place,
+          load: (loaded, loadedName) => showBuiltDocument(loaded, loadedName, true),
+        },
+        bytes,
+        name,
+        earlier,
+      )
+    },
+    [agentBridge, filePath, showBuiltDocument],
+  )
+
+  // a tab a build opened shows the same conversation's next build while nobody touched it
+  useEffect(() => {
+    const listen = window.hwpApi.onReplaceBuiltDocument
+    if (!listen) return
+    return listen(({ bytes, name }) => {
+      void showBuiltDocument(bytes, name, false).catch(() => {})
+    })
+  }, [showBuiltDocument])
+
   return (
     <div
       ref={appRef}
@@ -2212,6 +2266,7 @@ export default function App() {
             onPrefillTaken={takeAiPrefill}
             marksOnPage={marksOnPage}
             loadGeneratedHwpx={loadGeneratedHwpx}
+            placeBuiltDocument={placeBuilt}
           />
         )}
         {phase === 'ready' && (

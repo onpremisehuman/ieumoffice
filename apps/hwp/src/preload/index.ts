@@ -45,6 +45,7 @@ import type {
   UiTheme,
 } from '../shared/ipc'
 import type { SubscriptionApi } from '../shared/subscription-api'
+import type { BuiltReplacement } from '../shared/gosu-build'
 import {
   SUBSCRIPTION_CONNECT_HELP_CHANNEL,
   SUBSCRIPTION_INSTALL_HELP_CHANNEL,
@@ -295,6 +296,13 @@ const api: HwpApi = {
   fetchImage: (url) => ipcRenderer.invoke(HWP_CHANNELS.fetchImage, url),
   gosuBuild: (request) => ipcRenderer.invoke(HWP_CHANNELS.gosuBuild, request),
   gosuCancel: (token) => ipcRenderer.invoke(HWP_CHANNELS.gosuCancel, token),
+  placeBuiltDocument: (request) => ipcRenderer.invoke(HWP_CHANNELS.placeBuiltDocument, request),
+  onReplaceBuiltDocument: (handler) => {
+    const listener = (_e: Electron.IpcRendererEvent, replacement: BuiltReplacement) =>
+      handler(replacement)
+    ipcRenderer.on(HWP_CHANNELS.replaceBuiltDocument, listener)
+    return () => ipcRenderer.removeListener(HWP_CHANNELS.replaceBuiltDocument, listener)
+  },
   getOutlineStyleMap: () => ipcRenderer.invoke(HWP_CHANNELS.getOutlineStyleMap),
   setOutlineStyleMap: (map) => ipcRenderer.invoke(HWP_CHANNELS.setOutlineStyleMap, map),
   onOutlineStyleMapChanged: (handler) => {

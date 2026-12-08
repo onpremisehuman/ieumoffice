@@ -1084,6 +1084,13 @@ configureHwpRuntime({
   newDocumentDir: (id) => newDocumentFolderFor(id),
   openMarkdownAsDocument: (_id, path, request) =>
     openMarkdownAsHangul(markdownImportDeps, path, request),
+  // the AI's build_document: a built .hwpx as a new, untitled Hangul tab
+  openUntitledCopy: (path, title) => {
+    if (!tabManager) return null
+    const tabId = tabManager.openHwpTab(path, { untitledCopy: { title } })
+    return tabManager.webContentsForTab(tabId)?.id ?? null
+  },
+  nameUntitledTab: (id, title) => tabManager?.setTabTitleFor(id, title),
   noteAiRunStop: (stop) => {
     const entry = runStopEntry('hwp', stop)
     if (entry) appendCrashLog(crashLogPath(), entry)

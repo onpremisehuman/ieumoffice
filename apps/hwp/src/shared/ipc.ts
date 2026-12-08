@@ -10,7 +10,13 @@ import type {
   ImportPreviewPlan,
 } from '../../studio-plugin/citation-io.mjs'
 import type { BibEntry, BibEntryInput } from '../../studio-plugin/citation-styles.mjs'
-import type { GosuBuildRequest, GosuBuildResult } from './gosu-build'
+import type {
+  BuiltPlaceRequest,
+  BuiltPlaceResult,
+  BuiltReplacement,
+  GosuBuildRequest,
+  GosuBuildResult,
+} from './gosu-build'
 import type { SubscriptionApi } from './subscription-api'
 
 export type {
@@ -101,6 +107,10 @@ export const HWP_CHANNELS = {
   gosuBuild: 'hwp:gosu-build',
   /** invoke(token) → boolean: cancel that build of this tab (false when none runs) */
   gosuCancel: 'hwp:gosu-cancel',
+  /** invoke(BuiltPlaceRequest) → BuiltPlaceResult: put a built document into this tab or another one */
+  placeBuiltDocument: 'hwp:place-built-document',
+  /** main → renderer (BuiltReplacement): show this built document over the earlier one */
+  replaceBuiltDocument: 'hwp:replace-built-document',
   /** invoke -> OutlineStyleMap: app-wide style-to-outline-level mapping */
   getOutlineStyleMap: 'hwp:get-outline-style-map',
   /** invoke(map | null) -> OutlineStyleMap: save or reset the app-wide outline style mapping */
@@ -1095,6 +1105,13 @@ export interface HwpApi {
   gosuBuild?(request: GosuBuildRequest): Promise<GosuBuildResult>
   /** Cancel the running build with that token; false when none runs */
   gosuCancel?(token: string): Promise<boolean>
+  /**
+   * Put a built document into this tab (an empty one, or this conversation's earlier result
+   * here), over the earlier result in the tab it opened, or into a new untitled tab
+   */
+  placeBuiltDocument?(request: BuiltPlaceRequest): Promise<BuiltPlaceResult>
+  /** This tab shows an earlier built document that the AI built again: load the new one */
+  onReplaceBuiltDocument?(handler: (replacement: BuiltReplacement) => void): () => void
   /** Read the app-wide Hangul outline style-to-level mapping */
   getOutlineStyleMap?(): Promise<OutlineStyleMap>
   /** Save the app-wide Hangul outline style-to-level mapping, or pass null to reset defaults */

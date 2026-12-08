@@ -1,5 +1,6 @@
 import { existsSync } from 'node:fs'
-import { readFile, stat, writeFile } from 'node:fs/promises'
+import { mkdir, readFile, rm, stat, writeFile } from 'node:fs/promises'
+import { randomUUID } from 'node:crypto'
 import { basename, dirname, join, resolve } from 'node:path'
 import { BrowserWindow, WebContentsView, app, dialog, ipcMain, shell, webContents } from 'electron'
 import type { WebContents } from 'electron'
@@ -31,6 +32,13 @@ import { getUiLang } from '@genoffice/i18n'
 import { registerHwpAttachmentIpc } from './attachments-ipc'
 import { registerHwpImageIpc } from './ai-image'
 import { registerHwpGosuBuildIpc } from './gosu-build-ipc'
+import {
+  builtDocumentName,
+  builtPlacement,
+  parseBuiltPlaceRequest,
+  type BuiltPlaceResult,
+  type BuiltReplacement,
+} from '../shared/gosu-build'
 import { atomicWriteFile, copyFileReplacing } from './atomic-write'
 import { atomicWriteVia, withDocumentWriteLock } from '@genoffice/electron-utils/atomic-write'
 import { DocumentPassword } from '@genoffice/electron-utils/document-password'
@@ -140,6 +148,16 @@ interface RuntimePaths {
    * crash record on this PC and nothing else.
    */
   noteAiRunStop?: (stop: unknown) => void
+  /**
+   * The AI's build_document: open `path` (a .hwpx the editor wrote into its
+   * own temp folder) as a new, untitled Hangul document in a tab of its own
+   * named `title`, and answer that tab's webContents id; null when no tab
+   * could be opened. Without a shell a built document can only go into an
+   * empty tab.
+   */
+  openUntitledCopy?: (path: string, title: string) => number | null
+  /** an untitled tab now shows a built document: its tab takes the document's name */
+  nameUntitledTab?: (webContentsId: number, title: string) => void
 }
 
 let runtime: RuntimePaths = { preloadPath: '' }
@@ -975,6 +993,10 @@ function registerHwpIpc(): void {
     },
   )
 
+  ipcMain.handle(HWP_CHANNELS.placeBuiltDocument, (e, raw: unknown): Promise<BuiltPlaceResult> =>
+    placeBuiltDocument(e.sender, raw),
+  )
+
   /** one print or PDF at a time per view */
   const printing = new Set<number>()
   ipcMain.handle(
@@ -1720,6 +1742,7 @@ function grantAndTrack(
     allowedByWc.delete(wcId)
     savePathByWc.delete(wcId)
     untitledCopyByWc.delete(wcId)
+    builtIntoWc.delete(wcId)
     dirtyByWc.delete(wcId)
     recoveryAwaitingClean.delete(wcId)
     memoModalByWc.delete(wcId)
@@ -1867,6 +1890,106 @@ export function startHwpStandalone(): void {
  * goes, as with "Don't Save"); a tab's copy slot; the title a new document's copy is
  * listed under.
  */
+/**
+ * Built documents (the AI's build_document): the views whose document is a
+ * result loaded into them, and for each tab a build opened, the view that
+ * asked for it. Only those can take a later result of the same conversation.
+ */
+const builtIntoWc = new Set<number>()
+const builtTabOwner = new Map<number, number>()
+
+function builtTabState(wcId: number): { alive: boolean; saved: boolean; dirty: boolean } {
+  return {
+    alive: hwpViews.has(wcId),
+    saved: savePathByWc.has(wcId),
+    dirty: hwpIsDirty(wcId),
+  }
+}
+
+/** Untitled-copy state for a view that now shows a built document of its own */
+function markBuiltInto(wcId: number, name: string): void {
+  untitledCopyByWc.set(wcId, { name, format: 'hwpx' })
+  dirtyByWc.add(wcId)
+  builtIntoWc.add(wcId)
+  trackedByWc.delete(wcId)
+  trackingDroppedByWc.delete(wcId)
+  openPasswordsByWc.delete(wcId)
+  passwordUnsupportedByWc.delete(wcId)
+  tailsByWc.delete(wcId)
+  fieldKindsByWc.delete(wcId)
+}
+
+async function placeBuiltDocument(sender: WebContents, raw: unknown): Promise<BuiltPlaceResult> {
+  const parsed = parseBuiltPlaceRequest(raw)
+  if (!parsed.ok) return { ok: false, error: `hwp: ${parsed.message}` }
+  const request = {
+    ...parsed.request,
+    name: builtDocumentName(parsed.request.name, tm('untitledFile')),
+  }
+  const wcId = sender.id
+  if (!hwpViews.has(wcId)) return { ok: false, error: 'hwp: not a Hangul editor' }
+  if (request.bytes.byteLength > MAX_HWP_SAVE_BYTES) {
+    return { ok: false, error: 'hwp: the built document is too large to open' }
+  }
+  if (!bytesMatchFormat(request.bytes, 'hwpx')) {
+    return { ok: false, error: 'hwp: the built document is not a valid .hwpx document' }
+  }
+  const earlierId = request.replaceTab
+  const earlier =
+    earlierId === null
+      ? null
+      : { ...builtTabState(earlierId), openedBySender: builtTabOwner.get(earlierId) === wcId }
+  const where = builtPlacement(
+    request,
+    { ...builtTabState(wcId), holdsOwnResult: builtIntoWc.has(wcId) },
+    earlier,
+  )
+  const title = request.name.replace(/\.hwpx$/i, '')
+  if (where === 'current') {
+    markBuiltInto(wcId, request.name)
+    runtime.nameUntitledTab?.(wcId, title)
+    return { ok: true, mode: 'current', name: request.name }
+  }
+  if (where === 'replace' && earlierId !== null) {
+    const target = webContents.fromId(earlierId)
+    if (target && !target.isDestroyed()) {
+      // still an untitled copy with no edits: the first save offers the new name
+      untitledCopyByWc.set(earlierId, { name: request.name, format: 'hwpx' })
+      runtime.nameUntitledTab?.(earlierId, title)
+      target.send(HWP_CHANNELS.replaceBuiltDocument, {
+        bytes: request.bytes,
+        name: request.name,
+      } satisfies BuiltReplacement)
+      return { ok: true, mode: 'replaced', tab: earlierId, name: request.name }
+    }
+  }
+  if (!runtime.openUntitledCopy) {
+    return { ok: false, error: 'hwp: no tab can be opened here for the built document' }
+  }
+  // the tab reads its own copy; the folder goes with the tab
+  const dir = join(app.getPath('temp'), 'ieumoffice-hwp-builds', randomUUID())
+  const path = join(dir, request.name)
+  try {
+    await mkdir(dir, { recursive: true })
+    await writeFile(path, request.bytes)
+  } catch {
+    await rm(dir, { recursive: true, force: true }).catch(() => {})
+    return { ok: false, error: 'hwp: the built document could not be written for its tab' }
+  }
+  const tab = runtime.openUntitledCopy(path, title)
+  const contents = tab === null ? undefined : webContents.fromId(tab)
+  if (tab === null || !contents) {
+    await rm(dir, { recursive: true, force: true }).catch(() => {})
+    return { ok: false, error: 'hwp: could not open the built document in a new tab' }
+  }
+  builtTabOwner.set(tab, wcId)
+  contents.once('destroyed', () => {
+    builtTabOwner.delete(tab)
+    void rm(dir, { recursive: true, force: true }).catch(() => {})
+  })
+  return { ok: true, mode: 'new-tab', tab, name: request.name }
+}
+
 /** The shell's hangeul-gosu spec runner for the editor's build channel */
 export { setHwpGosuBuilder, type HwpGosuBuilder } from './gosu-build-ipc'
 
