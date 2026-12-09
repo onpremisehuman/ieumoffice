@@ -340,7 +340,9 @@ type GenerationRequest = {
 async function scriptGeneration(app: ElectronApplication, log: string) {
   await writeFile(log, '')
   await stubAiReady(app)
-  await app.evaluate(
+  // The Electron inspector awaits even synchronous results. A handle passes the
+  // same promise held by the cancel handler through to it without rewrapping it.
+  const installation = await app.evaluateHandle(
     ({ ipcMain }, { logPath, requests, titles }) => {
       const fs = process.getBuiltinModule('node:fs') as typeof import('node:fs')
       const colors = ['#54E8EE', '#E76EE7']
@@ -380,8 +382,9 @@ async function scriptGeneration(app: ElectronApplication, log: string) {
         ],
       })
       let child = 0
+      const installed = Promise.resolve()
       ipcMain.removeHandler('ai:stream-cancel')
-      ipcMain.handle('ai:stream-cancel', () => undefined)
+      ipcMain.handle('ai:stream-cancel', () => installed)
       ipcMain.removeHandler('ai:stream')
       ipcMain.handle('ai:stream', (event, request: GenerationRequest & { requestId: string }) => {
         const { system, messages, tools } = request
@@ -439,6 +442,7 @@ async function scriptGeneration(app: ElectronApplication, log: string) {
         }
         send({ type: 'done', stopReason: 'end_turn' })
       })
+      return installed
     },
     {
       logPath: log,
@@ -446,6 +450,7 @@ async function scriptGeneration(app: ElectronApplication, log: string) {
       titles: [GENERATED_TITLE, REGENERATED_TITLE],
     },
   )
+  await installation.dispose()
 }
 
 async function generationRequests(log: string): Promise<GenerationRequest[]> {

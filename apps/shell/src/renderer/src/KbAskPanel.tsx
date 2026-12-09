@@ -229,7 +229,7 @@ export function KbAskPanel({
   openChatRequest,
 }: {
   onOpenPath: (path: string) => void
-  onGoToRecents: () => void
+  onGoToRecents?: () => void
   /** the live subscription connection: the connect prompt shows it and acts on it */
   connection: SubscriptionConnection
   /** the AI settings as last read; null until they are */
@@ -1104,10 +1104,12 @@ export function KbAskPanel({
                 </div>
               </div>
             </div>
-            <button className="kb-ask-cta" type="button" onClick={onGoToRecents}>
-              <IconStar />
-              {t('askCtaRecents')}
-            </button>
+            {onGoToRecents && (
+              <button className="kb-ask-cta" type="button" onClick={onGoToRecents}>
+                <IconStar />
+                {t('askCtaRecents')}
+              </button>
+            )}
             {projectChat.available && (
               <p className="kb-ask-hero-project">{kbAskProjectText(lang, 'askHeroProjectHint')}</p>
             )}

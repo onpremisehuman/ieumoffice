@@ -179,6 +179,11 @@ export {
 export { installRendererProtocol, registerRendererScheme } from './renderer-protocol'
 export { atomicWriteFile, atomicWriteVia, writeJsonAtomic } from './atomic-write'
 export {
+  recentFileRecordingEnabled,
+  setRecentFileRecordingSource,
+  withRecentFileDialogPolicy,
+} from './recent-file-policy'
+export {
   PRINT_READY_SCRIPT,
   printHtmlDocument,
   type PrintDialogOutcome,

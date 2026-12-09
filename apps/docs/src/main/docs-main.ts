@@ -69,6 +69,7 @@ import {
   MAX_REMOTE_IMAGE_BYTES,
   readBodyCapped,
   writeJsonAtomic,
+  recentFileRecordingEnabled,
   isBesideDocument,
   sharedPathGrants,
   assertFileSaved,
@@ -3621,6 +3622,7 @@ const RECENT_PATH = () => userDataPath('recent.json')
 const RECENT_LIMIT = 100
 
 function pushRecent(filePath: string): void {
+  if (!recentFileRecordingEnabled()) return
   const recent = readJson<string[]>(RECENT_PATH(), [])
   // Every save lands here (autosave = every 30s): skip the write and the menu
   // rebuild when the file is already at the head of the list
@@ -3639,11 +3641,16 @@ function pushRecent(filePath: string): void {
  *  No existence filter: a transiently unavailable path (disconnected drive,
  *  pending mount) must stay listed — the stat layer flags it instead (r158) */
 export function readRecentFiles(): string[] {
-  return readJson<string[]>(RECENT_PATH(), [])
+  return recentFileRecordingEnabled() ? readJson<string[]>(RECENT_PATH(), []) : []
 }
 
 export function recordRecentFile(filePath: string): void {
   pushRecent(filePath)
+}
+
+export function clearRecentFiles(): void {
+  writeJsonAtomic(RECENT_PATH(), [])
+  buildDocsMenu()
 }
 
 export function removeRecentFiles(filePaths: string[]): void {
@@ -3679,11 +3686,13 @@ export function docsFileRenamed(wc: WebContents, oldPath: string, newPath: strin
 
 /** keep a renamed file at its old position in the recent/starred lists */
 export function replaceRecentFile(oldPath: string, newPath: string): void {
-  const recent = readJson<string[]>(RECENT_PATH(), [])
-  writeJsonAtomic(
-    RECENT_PATH(),
-    recent.map((p) => (p === oldPath ? newPath : p)),
-  )
+  if (recentFileRecordingEnabled()) {
+    const recent = readRecentFiles()
+    writeJsonAtomic(
+      RECENT_PATH(),
+      recent.map((p) => (p === oldPath ? newPath : p)),
+    )
+  }
   const renamed = renameStarredItem(readStarredItems(STARRED_PATH()), oldPath, newPath)
   if (renamed) writeStarredItems(STARRED_PATH(), renamed)
   buildDocsMenu()
@@ -6090,7 +6099,7 @@ export function registerDocsIpc(): void {
     },
   )
 
-  ipcMain.handle('docs:recent', () => readJson<string[]>(RECENT_PATH(), []))
+  ipcMain.handle('docs:recent', () => readRecentFiles())
 
   ipcMain.handle('docs:pick-image', async (event) => {
     const result = await openDialog(event, {
@@ -7051,7 +7060,7 @@ export function buildDocsMenu(): void {
   if (docsMenuGate && !docsMenuGate()) return
   const isMac = process.platform === 'darwin'
   // Opening a menu must not trigger an automount; validate when the user opens a file.
-  const recent = readJson<string[]>(RECENT_PATH(), []).slice(0, 10)
+  const recent = readRecentFiles().slice(0, 10)
 
   const recentSubmenu: MenuItemConstructorOptions[] =
     recent.length > 0

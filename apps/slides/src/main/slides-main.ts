@@ -64,6 +64,7 @@ import {
   safeExternalUrl,
   saveAsSuggestion,
   shouldDeferAutoSave,
+  recentFileRecordingEnabled,
   showOpenDialogWithMemory,
   showSaveDialogWithMemory,
   helpMenuTemplate,
@@ -178,6 +179,7 @@ import { refineComplexWidths, shapedMetricsReady } from './shaped-metrics'
 import { cfbKind, isCfbHeader } from './cfb-sniff'
 import {
   atomicWriteFile,
+  writeJsonAtomic,
   atomicWriteVia,
   withDocumentWriteLock,
 } from '@genoffice/electron-utils/atomic-write'
@@ -568,6 +570,13 @@ export async function saveSessionDeckTo(session: Session, filePath: string): Pro
 }
 
 const RECENT_PATH = () => join(app.getPath('userData'), 'slides-recent.json')
+let recentWrite = Promise.resolve()
+
+function updateRecentFiles(update: () => void | Promise<void>): Promise<void> {
+  const done = recentWrite.then(update)
+  recentWrite = done.catch(() => undefined)
+  return done
+}
 
 /** Settings → General author name, falling back to the OS account */
 function commentAuthorName(): string {
@@ -575,8 +584,10 @@ function commentAuthorName(): string {
 }
 
 async function readRecent(): Promise<string[]> {
+  if (!recentFileRecordingEnabled()) return []
   try {
     const raw = await readFile(RECENT_PATH(), 'utf8')
+    if (!recentFileRecordingEnabled()) return []
     return (JSON.parse(raw) as string[]).filter((p) => existsSync(p))
   } catch {
     return []
@@ -585,6 +596,7 @@ async function readRecent(): Promise<string[]> {
 
 /** the raw recent list, for the shell's folder bookkeeping (no existence filter) */
 export function readSlidesRecentFiles(): string[] {
+  if (!recentFileRecordingEnabled()) return []
   try {
     const parsed: unknown = JSON.parse(readFileSync(RECENT_PATH(), 'utf8'))
     return Array.isArray(parsed) ? parsed.filter((p): p is string => typeof p === 'string') : []
@@ -595,30 +607,33 @@ export function readSlidesRecentFiles(): string[] {
 
 async function pushRecent(path: string): Promise<void> {
   // A headless export is not a document the user opened.
-  if (isHeadlessMode()) return
-  const cur = await readRecent()
-  const next = [path, ...cur.filter((p) => p !== path)].slice(0, 10)
-  try {
+  if (isHeadlessMode() || !recentFileRecordingEnabled()) return
+  await updateRecentFiles(async () => {
+    const cur = await readRecent()
+    if (!recentFileRecordingEnabled()) return
+    const next = [path, ...cur.filter((p) => p !== path)].slice(0, 10)
     await writeFile(RECENT_PATH(), JSON.stringify(next), 'utf8')
-  } catch {
-    /* best-effort */
-  }
+  }).catch(() => undefined)
+}
+
+export function clearSlidesRecentFiles(): Promise<void> {
+  return updateRecentFiles(() => writeJsonAtomic(RECENT_PATH(), []))
 }
 
 /** File renamed externally (shell Home list rename): swap the old path in the recent list for the new one (keeping its position). */
 export async function replaceSlidesRecentFile(oldPath: string, newPath: string): Promise<void> {
-  try {
+  if (!recentFileRecordingEnabled()) return
+  await updateRecentFiles(async () => {
     // Do not use readRecent(): it filters out old paths that no longer exist, so the map would miss
     const raw = await readFile(RECENT_PATH(), 'utf8')
+    if (!recentFileRecordingEnabled()) return
     const cur = JSON.parse(raw) as string[]
     await writeFile(
       RECENT_PATH(),
       JSON.stringify(cur.map((p) => (p === oldPath ? newPath : p))),
       'utf8',
     )
-  } catch {
-    /* best-effort */
-  }
+  }).catch(() => undefined)
 }
 
 /** Shell notification: an open view's file was renamed — sync the session path (subsequent

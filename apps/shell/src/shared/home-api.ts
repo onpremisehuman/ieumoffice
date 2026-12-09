@@ -18,6 +18,7 @@ import type {
   FreeAiQuota,
 } from '@genoffice/ai-provider'
 import type { UpdateChannel, UpdateUiState } from './update-api'
+import type { RecentFileSettings } from './recent-file-settings'
 import type { KbFileInfo, KbReadPage, KbSearchHit } from '@genoffice/agent-core'
 import type { AiPanelPrefs } from '@genoffice/ui/ai-panel-prefs'
 import type { SlidesAiFonts } from '@genoffice/ui/slides-ai-fonts'
@@ -290,6 +291,10 @@ export interface HomeApi {
   newPdf(opts?: NewFileOpts): Promise<void>
   /** drop entries from the recent list (does not touch the files) */
   removeRecent(paths: string[]): Promise<void>
+  recentFileSettings(): Promise<RecentFileSettings>
+  setRecentFileSetting(key: keyof RecentFileSettings, enabled: boolean): Promise<RecentFileSettings>
+  clearRecentFiles(): Promise<void>
+  onRecentFilesChanged(handler: (settings: RecentFileSettings) => void): () => void
   /** unstar files in bulk (Starred view selection bar); the recents list and the files are untouched */
   unstarPaths(paths: string[]): Promise<void>
   /** reveal the file in Finder / Explorer */
@@ -593,6 +598,10 @@ export const HOME_CHANNELS = {
   newHwp: 'home:new-hwp',
   newPdf: 'home:new-pdf',
   removeRecent: 'home:remove-recent',
+  recentFileSettings: 'home:recent-file-settings',
+  setRecentFileSetting: 'home:set-recent-file-setting',
+  clearRecentFiles: 'home:clear-recent-files',
+  recentFilesChanged: 'home:recent-files-changed',
   revealPath: 'home:reveal-path',
   renameFile: 'home:rename-file',
   duplicateFile: 'home:duplicate-file',

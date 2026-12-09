@@ -511,6 +511,10 @@ metadata:
 - OpenRouter의 `model`이 `:free`로 끝나는 무료 연결이면, 그 모델이 `models`에서 사라졌을 때 앱이 `model`을 시험된 무료 모델 가운데 `models`에 있는 첫 모델로 바꿔 쓴다(결정 0138). 그런 모델이 없으면 그대로 둔다. 유료 모델은 바꾸지 않는다. 저장된 `nvidia/nemotron-3-super-120b-a12b:free`는 `nvidia/nemotron-3-ultra-550b-a55b:free`로 읽는다(OpenRouter 목록에서 빠졌다).
 - 구독에 로그인된 계정은 이 파일에도, `subscription-metered.json`에도 적히지 않는다. 그 기록에 남는 것은 로그인 방식의 종류뿐이다.
 
+## 최근 파일 설정 (`app-settings.json`)
+
+`recentFiles`의 `showOnHome`과 `record`는 각각 홈 목록 표시와 최근 파일 기록을 제어한다. 값이 없거나 참/거짓이 아니면 켠 것으로 읽는다. 기록을 끄면 앱의 최근 목록을 숨기고 새로 기록하지 않는다. 저장된 앱 기록은 [최근 파일 목록 모두 지우기]로 비운다.
+
 ## 출처 기록 (`document-links.json`)
 
 같은 데이터 폴더에 있다. 만들기로 만든 문서가 어떤 자료에서 왔는지를 적는다. 문서 파일 안에는 아무것도 넣지 않는다.

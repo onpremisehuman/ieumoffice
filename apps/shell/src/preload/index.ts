@@ -324,6 +324,16 @@ const homeApi: HomeApi = {
   async removeRecent(paths) {
     await ipcRenderer.invoke(HOME_CHANNELS.removeRecent, paths)
   },
+  recentFileSettings: () => ipcRenderer.invoke(HOME_CHANNELS.recentFileSettings),
+  setRecentFileSetting: (key, enabled) =>
+    ipcRenderer.invoke(HOME_CHANNELS.setRecentFileSetting, key, enabled),
+  clearRecentFiles: () => ipcRenderer.invoke(HOME_CHANNELS.clearRecentFiles),
+  onRecentFilesChanged: (handler) => {
+    const listener = (_event: IpcRendererEvent, settings: Parameters<typeof handler>[0]) =>
+      handler(settings)
+    ipcRenderer.on(HOME_CHANNELS.recentFilesChanged, listener)
+    return () => ipcRenderer.removeListener(HOME_CHANNELS.recentFilesChanged, listener)
+  },
   async unstarPaths(paths) {
     await ipcRenderer.invoke(HOME_CHANNELS.unstarPaths, paths)
   },
