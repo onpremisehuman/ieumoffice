@@ -11,6 +11,7 @@ Der PDF-Editor hat fünf Tabs im Menüband: **Start / Anmerken / Bearbeiten / Se
 - Drehung: einzelne oder alle Seiten über das Menü „Seiten“; Drehungen werden beim Speichern zurückgeschrieben.
 - Suche: Strg+F als Volltextsuche, alle Treffer werden hervorgehoben.
 - Verschlüsselte PDFs: Eine Passwortabfrage (in einem eigenen kleinen Fenster) öffnet sie; das Passwort gilt nur für diese Sitzung. Sie können ein solches Dokument bearbeiten und speichern; beim Speichern bleibt das Kennwort erhalten. **Anmerken → Schützen** legt das Kennwort und die erlaubten Aktionen für Leser fest, ändert oder entfernt sie.
+- Wählen Sie unter **Ansicht** die Schaltfläche **Präsentieren** oder drücken Sie F5, um ab der ersten Seite im Vollbild zu beginnen. Ctrl+F5 beginnt auf der aktuellen Seite. Mit Bild auf (Page Up) und Bild ab (Page Down) blättern Sie zurück und weiter, mit Esc beenden Sie die Präsentation.
 
 ## Textauswahl und Markierungen (Anmerken)
 

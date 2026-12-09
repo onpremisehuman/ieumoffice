@@ -11,6 +11,7 @@ Editor PDF mempunyai lima tab pada reben: **Laman Utama / Anotasi / Edit / Halam
 - Putaran: setiap halaman atau kesemua halaman melalui menu Halaman, dan putaran itu ditulis semula semasa menyimpan.
 - Carian: ctrl+F untuk mencari teks penuh, dengan semua hasil ditanda.
 - PDF yang disulitkan: prompts pertanyaan kata laluan dalam tetingkap kecil tersendiri, dan kata laluan itu hanya digunakan untuk sesi ini. Dokumen seperti ini boleh disunting dan disimpan; apabila disimpan, kata laluannya kekal. **Anotasi → Lindung** menetapkan, menukar atau membuang kata laluan dan perkara yang dibenarkan kepada pembaca.
+- Pada tab **Pandangan**, pilih **Bentang** atau tekan F5 untuk bermula dari halaman pertama dalam skrin penuh. Ctrl+F5 bermula dari halaman semasa. Tekan Page Up atau Page Down untuk ke halaman sebelumnya atau seterusnya. Tekan Esc untuk keluar.
 
 ## Memilih teks dan menanda (Anotasi)
 

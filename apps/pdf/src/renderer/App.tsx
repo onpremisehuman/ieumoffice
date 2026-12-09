@@ -2717,6 +2717,22 @@ export default function App() {
     const onKey = (event: KeyboardEvent): void => {
       if (status !== 'ready') return
       const action = presentationKeyOf(event, presenting)
+      if (
+        presenting &&
+        (event.key === 'PageUp' || event.key === 'PageDown') &&
+        !event.altKey &&
+        !event.ctrlKey &&
+        !event.metaKey &&
+        !event.shiftKey
+      ) {
+        const el = scrollRef.current
+        if (!el || rows.length === 0) return
+        event.preventDefault()
+        event.stopPropagation()
+        const row = rowOfVis(currentPage - 1) + (event.key === 'PageDown' ? 1 : -1)
+        el.scrollTop = rowTop(Math.min(Math.max(0, row), rows.length - 1)) - PAGE_GAP / 2
+        return
+      }
       if (!action) return
       event.preventDefault()
       if (action === 'exit') {
@@ -2728,7 +2744,7 @@ export default function App() {
     }
     window.addEventListener('keydown', onKey, true)
     return () => window.removeEventListener('keydown', onKey, true)
-  }, [status, presenting, enterPresent, exitPresent])
+  }, [status, presenting, enterPresent, exitPresent, currentPage, rowOfVis, rowTop, rows.length])
 
   useEffect(() => {
     if (!presenting) return
@@ -12023,6 +12039,37 @@ export default function App() {
             )}
             {ribbonTab === 'view' && (
               <>
+                <div className="ribbon-group">
+                  <div className="ribbon-group-items">
+                    <button
+                      type="button"
+                      className="rb-big"
+                      disabled={status !== 'ready'}
+                      data-tip={t('presentTip')}
+                      aria-keyshortcuts="F5"
+                      onClick={() => enterPresent(false)}
+                    >
+                      <span className="rb-big-icon">
+                        <svg
+                          width="24"
+                          height="24"
+                          viewBox="0 0 24 24"
+                          fill="none"
+                          stroke="currentColor"
+                          strokeWidth="1.5"
+                          strokeLinecap="round"
+                          strokeLinejoin="round"
+                          aria-hidden="true"
+                        >
+                          <rect x="3" y="4" width="18" height="13" rx="1" />
+                          <path d="M10 8v5l5-2.5L10 8ZM12 17v3m-4 0h8" />
+                        </svg>
+                      </span>
+                      <span>{t('present')}</span>
+                    </button>
+                  </div>
+                </div>
+                <div className="ribbon-sep" />
                 {viewNavGroup}
                 <div className="ribbon-sep" />
                 {pageZoomGroup(true)}

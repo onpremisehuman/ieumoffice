@@ -11,6 +11,7 @@ L’éditeur PDF a cinq onglets de ruban : **Accueil / Annoter / Édition / Page
 - Rotation : page par page ou pour toutes les pages depuis le menu Pages ; les rotations sont réécrites à l’enregistrement.
 - Recherche : ctrl+F en texte intégral, toutes les occurrences sont mises en évidence.
 - PDF chiffrés : une demande de mot de passe (dans sa propre petite fenêtre) permet de les ouvrir ; le mot de passe ne sert que pour cette session. Vous pouvez modifier et enregistrer un tel document ; l’enregistrement conserve son mot de passe. **Annoter → Protéger** définit, change ou retire le mot de passe et ce que les lecteurs peuvent faire.
+- Dans l’onglet **Affichage**, choisissez **Présenter** ou appuyez sur F5 pour commencer en plein écran à la première page. Ctrl+F5 démarre à la page actuelle. Utilisez Page précédente (Page Up) et Page suivante (Page Down) pour changer de page. Appuyez sur Esc pour quitter.
 
 ## Sélection de texte et marquage (Annoter)
 

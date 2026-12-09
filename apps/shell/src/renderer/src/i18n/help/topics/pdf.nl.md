@@ -11,6 +11,7 @@ De pdf-editor heeft vijf linttabs: **Start / Annoteren / Bewerken / Pagina's / B
 - Draaien: per pagina of voor alle pagina's via het menu Pagina's; draaiingen worden bij opslaan teruggeschreven.
 - Zoeken: ctrl+F op volledige tekst met alle treffers gemarkeerd.
 - Versleutelde pdf's: een wachtwoordvraag (in een eigen klein venster) opent ze; het wachtwoord wordt alleen voor deze sessie gebruikt. Zo'n document kunt u bewerken en opslaan; bij opslaan blijft het wachtwoord behouden. **Annoteren → Beveiligen** stelt het wachtwoord en wat lezers mogen in, wijzigt of verwijdert ze.
+- Kies op het tabblad **Beeld** voor **Presenteren** of druk op F5 om vanaf de eerste pagina op volledig scherm te beginnen. Ctrl+F5 begint bij de huidige pagina. Met Page Up en Page Down gaat u naar de vorige of volgende pagina. Druk op Esc om te stoppen.
 
 ## Tekst selecteren en markeren (Annoteren)
 

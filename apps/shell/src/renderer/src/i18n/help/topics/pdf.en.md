@@ -11,6 +11,7 @@ The PDF editor has five ribbon tabs: **Home / Annotate / Edit / Page / View**. I
 - Rotation: per-page or all pages from the Page menu; rotations are written back on save.
 - Search: ctrl+F full-text with all hits highlighted.
 - Encrypted PDFs: a password prompt (its own small window) opens them; the password is used for this session only. You can edit and save such a document; the save keeps its password. **Annotate → Protect** sets, changes or removes the password and what readers may do.
+- On the **View** tab, select **Present** or press F5 to start fullscreen from the first page. Ctrl+F5 starts from the current page. Use Page Up and Page Down to go to the previous or next page. Press Esc to exit.
 
 ## Text selection and markup (Annotate)
 

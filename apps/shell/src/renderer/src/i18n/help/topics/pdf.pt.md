@@ -11,6 +11,7 @@ O editor de PDF tem cinco separadores no friso: **Página Inicial / Anotar / Edi
 - Rotação: por página ou em todas as páginas a partir do menu Páginas; as rotações são gravadas ao salvar.
 - Pesquisar: ctrl+F para procurar em todo o texto com todas as ocorrências realçadas.
 - PDFs encriptados: aparece um pedido de palavra-passe (uma pequena janela própria) para os abrir; a palavra-passe só é usada nesta sessão. Pode editar e guardar um documento assim; ao guardar, a palavra-passe mantém-se. **Anotar → Proteger** define, altera ou remove a palavra-passe e o que os leitores podem fazer.
+- Na guia **Exibir**, selecione **Apresentar** ou pressione F5 para começar na primeira página em tela cheia. Ctrl+F5 começa na página atual. Use Page Up e Page Down para ir à página anterior ou seguinte. Pressione Esc para sair.
 
 ## Selecionar texto e marcar (Anotar)
 

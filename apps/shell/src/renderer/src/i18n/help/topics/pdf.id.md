@@ -11,6 +11,7 @@ Editor PDF punya lima tab di pita: **Beranda / Anotasi / Edit / Halaman / Tampil
 - Rotasi: per halaman atau semua halaman dari menu Halaman; rotasi ditulis kembali saat menyimpan.
 - Cari: ctrl+F untuk mencari seluruh teks dengan semua hasil disorot.
 - PDF terenkripsi: akan muncul Kotak Dialog Kata Sandi (jendela kecil tersendiri) untuk membukanya; kata sandi hanya dipakai untuk sesi ini. Dokumen seperti ini dapat disunting dan disimpan; saat disimpan, kata sandinya tetap ada. **Anotasi → Lindungi** menetapkan, mengubah, atau menghapus kata sandi dan hal yang boleh dilakukan pembaca.
+- Di tab **Tampilan**, pilih **Presentasikan** atau tekan F5 untuk memulai dari halaman pertama dalam layar penuh. Ctrl+F5 memulai dari halaman saat ini. Tekan Page Up dan Page Down untuk mundur atau maju satu halaman, lalu tekan Esc untuk keluar.
 
 ## Memilih teks dan memberi markup (Anotasi)
 

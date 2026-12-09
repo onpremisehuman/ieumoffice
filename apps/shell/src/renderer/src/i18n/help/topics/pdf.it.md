@@ -11,6 +11,7 @@ L'editor PDF ha cinque schede nella barra multifunzione: **Home / Annota / Modif
 - Rotazione: per singola pagina o per tutte dal menu Pagine; le rotazioni vengono riscritte al salvataggio.
 - Ricerca: ctrl+F a testo completo con tutte le occorrenze evidenziate.
 - PDF cifrati: una richiesta della password (in una piccola finestra separata) li apre; la password viene usata solo per questa sessione. Puoi modificare e salvare un documento così; il salvataggio mantiene la password. **Annota → Proteggi** imposta, cambia o rimuove la password e ciò che i lettori possono fare.
+- Nella scheda **Visualizza**, scegli **Presenta** o premi F5 per iniziare a schermo intero dalla prima pagina. Ctrl+F5 inizia dalla pagina corrente. Usa Pag Su (Page Up) e Pag Giù (Page Down) per andare alla pagina precedente o successiva. Premi Esc per uscire.
 
 ## Selezione del testo e marcatura (Annota)
 
