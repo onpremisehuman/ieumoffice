@@ -37,6 +37,8 @@ import type {
   AgentWholeParagraphFormat,
   AgentWordsSetApart,
   AgentPicture,
+  AgentPictureDestination,
+  AgentPictureEditResult,
   AgentPictureList,
   AgentPlace,
   AgentPlaceRefusal,
@@ -356,7 +358,8 @@ const SYSTEM_PROMPT = [
   '- See the pictures of the document (body text and table cells): list them (list_pictures), then look at one and answer a question about it (analyze_picture). The document text does not show what a picture shows.',
   '',
   '## What they cannot do',
-  '- You cannot draw a line between columns, a header or footer takes one line of text only (no table or picture in it), and you cannot move, replace or remove a picture that is already in the document (the user does that in the editor): you can add a new one and change the width of one in the body text. analyze_picture only looks at one. A note cannot be put inside a table cell, and neither can an equation.',
+  '- To edit an existing picture, call list_pictures first. Use delete_picture to remove it, replace_picture to change the image while keeping its frame and placement, or move_picture to move it. Give an inline picture a destination body paragraph and a floating picture new offsets. List pictures again after a deletion or move because their numbers can change.',
+  '- You cannot draw a line between columns, and a header or footer takes one line of text only (no table or picture in it). A note cannot be put inside a table cell, and neither can an equation.',
   "- A tick box that is a picture or a form control cannot be ticked: only a □ that is the paragraph's bullet or typed into the text can.",
   '- A table inside a cell of another table is read, filled, formatted and changed like any other: its cells can be coloured, merged and split, and it can get or lose rows and columns, the table it sits in staying as it is. Only one whose cell borders are drawn as objects cannot be changed. The alignment, spacing and paragraph style of its paragraphs cannot be changed with format_paragraph or the style tools (format_cells aligns the text of its cells); its text can still be formatted, character styles included.',
   '- You cannot remove a style. The user can do that in the style dialog of the editor (F6).',
@@ -793,7 +796,7 @@ const TOOLS: HwpToolDef[] = [
     name: 'list_pictures',
     edits: false,
     description:
-      'List the pictures in the document (body text and table cells) in reading order: the number analyze_picture and resize_picture take, the image type, the page, the table it is in, and the text beside each one. The text of the document does not show pictures.',
+      'List pictures in the body and table cells. Each entry gives the number to use with picture tools, its image type, page, table, nearby text and placement when available. List again after a picture is moved or deleted because the numbers may change.',
     inputSchema: { type: 'object', properties: {} },
   },
   {
@@ -811,6 +814,53 @@ const TOOLS: HwpToolDef[] = [
         width_mm: { type: 'number', description: 'the new width in millimetres, 5 to 400' },
       },
       required: ['picture', 'width_mm'],
+    },
+  },
+  {
+    name: 'delete_picture',
+    edits: true,
+    description: 'Remove a picture from the body or a table cell by its number from list_pictures.',
+    inputSchema: {
+      type: 'object',
+      properties: { picture: { type: 'integer', description: 'number from list_pictures' } },
+      required: ['picture'],
+    },
+  },
+  {
+    name: 'replace_picture',
+    edits: true,
+    description:
+      'Replace a picture by its number from list_pictures. Its frame size, anchor and wrap stay the same. Give one source: attachment (exact name attached to this chat), url (a direct web image or an app-cached image), or prompt (generate the replacement if generate_image is available). PNG, JPEG and GIF are supported.',
+    inputSchema: {
+      type: 'object',
+      properties: {
+        picture: { type: 'integer', description: 'number from list_pictures' },
+        attachment: { type: 'string', description: 'exact name of an image attached to this chat' },
+        url: { type: 'string', description: 'direct web image URL or app-cached image URL' },
+        prompt: {
+          type: 'string',
+          description: 'describe the image to generate as the replacement',
+        },
+      },
+      required: ['picture'],
+    },
+  },
+  {
+    name: 'move_picture',
+    edits: true,
+    description:
+      'Move a picture by its number from list_pictures. For an inline picture give section and paragraph (both 1-based body coordinates), optionally offset (0-based caret offset, defaults to 0). For a floating picture give x_mm or y_mm as absolute offsets in millimetres from its existing alignment reference; any omitted axis is kept.',
+    inputSchema: {
+      type: 'object',
+      properties: {
+        picture: { type: 'integer', description: 'number from list_pictures' },
+        section: { type: 'integer', description: 'destination section, starting at 1' },
+        paragraph: { type: 'integer', description: 'destination body paragraph, starting at 1' },
+        offset: { type: 'integer', description: 'destination caret offset, starting at 0' },
+        x_mm: { type: 'number', description: 'floating horizontal offset in millimetres' },
+        y_mm: { type: 'number', description: 'floating vertical offset in millimetres' },
+      },
+      required: ['picture'],
     },
   },
   {
@@ -4535,6 +4585,49 @@ export function createHwpSkill(deps: HwpSkillDeps): HwpSkill {
     }
   }
 
+  type PictureSource =
+    { ok: true; base64: string; mime: string; what: string } | { ok: false; error: string }
+
+  const fetchPictureSource = async (url: string): Promise<PictureSource> => {
+    const fetched = await window.hwpApi.fetchImage(url)
+    return fetched
+      ? { ok: true, ...fetched, what: hostLabel(url) }
+      : {
+          ok: false,
+          error:
+            'the image could not be downloaded; the address may have expired — search again or try another one',
+        }
+  }
+
+  const readPictureSource = async (call: AgentToolCall): Promise<PictureSource> => {
+    const attachment = textArg(call, 'attachment')?.trim() ?? ''
+    if (attachment) {
+      const path = deps.attachmentPath?.(attachment) ?? null
+      if (!path) {
+        return {
+          ok: false,
+          error: `there is no file named "${attachment}" attached to this chat. Attach the image first (or give a direct https image address as url).`,
+        }
+      }
+      const image = await window.hwpApi.readAttachmentImage(path)
+      return image.ok && image.base64 && image.mime
+        ? { ok: true, base64: image.base64, mime: image.mime, what: attachment }
+        : { ok: false, error: image.error ?? 'the attached image could not be read' }
+    }
+    const url = textArg(call, 'url')?.trim() ?? ''
+    // The main process resolves file URLs only inside the app's image store.
+    if (!/^(https?|file):\/\//.test(url)) {
+      return {
+        ok: false,
+        error:
+          'give either url (a direct https or cached file:// image address) or attachment (the exact name of an image attached to this chat)',
+      }
+    }
+    if (/^https?:/.test(url) && !webOn())
+      return { ok: false, error: 'web images are unavailable here' }
+    return fetchPictureSource(url)
+  }
+
   /** Downloads one address (a search result or a generated file) and adds it. */
   const insertPictureFromUrl = async (
     call: AgentToolCall,
@@ -4542,15 +4635,10 @@ export function createHwpSkill(deps: HwpSkillDeps): HwpSkill {
     made: string | null,
     signal: AbortSignal | undefined,
   ): Promise<ToolExecution> => {
-    const fetched = await window.hwpApi.fetchImage(url)
+    const fetched = await fetchPictureSource(url)
     if (signal?.aborted) return bad(call, 'stopped by the user; the picture was not inserted')
-    if (!fetched) {
-      return bad(
-        call,
-        'the image could not be downloaded; the address may have expired — search again or try another one',
-      )
-    }
-    return insertPictureBytes(call, fetched.base64, fetched.mime, made ?? hostLabel(url), signal)
+    if (!fetched.ok) return bad(call, fetched.error)
+    return insertPictureBytes(call, fetched.base64, fetched.mime, made ?? fetched.what, signal)
   }
 
   const run = async (call: AgentToolCall, signal?: AbortSignal): Promise<ToolExecution> => {
@@ -4831,6 +4919,9 @@ export function createHwpSkill(deps: HwpSkillDeps): HwpSkill {
             picture.type,
             picture.page === null ? '' : `page ${picture.page}`,
             picture.table === null ? '' : `table ${picture.table}`,
+            picture.placement?.kind === 'floating'
+              ? `floating (x_mm=${picture.placement.xMm}, y_mm=${picture.placement.yMm})`
+              : (picture.placement?.kind ?? ''),
           ]
             .filter(Boolean)
             .join(', ')
@@ -4881,6 +4972,109 @@ export function createHwpSkill(deps: HwpSkillDeps): HwpSkill {
           output: `Picture ${picture} is now ${result.widthMm} mm wide and ${result.heightMm} mm high.${result.fitted ? ' That is the width of the text: a picture is not made wider than that.' : ''}`,
           mutated: true,
           summary: label('aiToolPictureResize', { picture }),
+        }
+      }
+      case 'delete_picture':
+      case 'replace_picture':
+      case 'move_picture': {
+        const picture = call.input.picture
+        if (!isBoundedInt(picture, 1)) {
+          return bad(call, 'picture must be a number from list_pictures')
+        }
+        let apply: (options?: AgentChangeOptions) => Promise<AgentPictureEditResult>
+        let what = ''
+        if (call.name === 'delete_picture') {
+          apply = (options) => bridge.deletePicture(picture, options)
+        } else if (call.name === 'replace_picture') {
+          const prompt = textArg(call, 'prompt')?.trim()
+          const sources = ['attachment', 'url', 'prompt'].filter((key) =>
+            textArg(call, key)?.trim(),
+          )
+          if (sources.length !== 1)
+            return bad(call, 'give exactly one of attachment, url or prompt')
+          if (prompt && !imageGenOn()) return bad(call, 'image generation is unavailable here')
+          const revision = await bridge.documentRevision()
+          let image: PictureSource
+          if (prompt) {
+            const generated = await window.hwpApi.generateImage({ prompt })
+            if (signal?.aborted)
+              return bad(call, 'stopped by the user; the picture was not replaced')
+            if (!generated.url) return bad(call, generated.error ?? 'image generation failed')
+            image = await fetchPictureSource(generated.url)
+          } else {
+            image = await readPictureSource(call)
+          }
+          if (signal?.aborted) return bad(call, 'stopped by the user; the picture was not replaced')
+          if (!image.ok) return bad(call, image.error)
+          const extension = sniffPictureExt(image.base64)
+          if (!extension)
+            return bad(call, 'unsupported image format (only png/jpg/gif can be saved)')
+          if (Math.floor((image.base64.length * 3) / 4) > PICTURE_MAX_BYTES) {
+            return bad(call, 'the picture is too large for the document')
+          }
+          const size = await pictureSize(image.base64, image.mime)
+          what = prompt ?? image.what
+          const replacement = {
+            base64: image.base64,
+            extension,
+            width: size?.width ?? 800,
+            height: size?.height ?? 600,
+            revision,
+          }
+          apply = (options) => bridge.replacePicture(picture, replacement, options)
+        } else {
+          const { section, paragraph, offset, x_mm: x, y_mm: y } = call.input
+          let destination: AgentPictureDestination
+          if (x !== undefined || y !== undefined) {
+            if (section !== undefined || paragraph !== undefined || offset !== undefined) {
+              return bad(call, 'give either a destination paragraph or floating offsets')
+            }
+            if (
+              (x !== undefined && (typeof x !== 'number' || !Number.isFinite(x))) ||
+              (y !== undefined && (typeof y !== 'number' || !Number.isFinite(y)))
+            )
+              return bad(call, 'x_mm and y_mm must be finite numbers')
+            destination = { kind: 'floating', xMm: x, yMm: y }
+          } else {
+            const caret = offset === undefined ? 0 : offset
+            if (!isBoundedInt(section, 1) || !isBoundedInt(paragraph, 1) || !isBoundedInt(caret, 0))
+              return bad(
+                call,
+                'give a positive section and paragraph and an optional nonnegative offset',
+              )
+            destination = { kind: 'inline', section, paragraph, offset: caret }
+          }
+          apply = (options) => bridge.movePicture(picture, destination, options)
+        }
+        if (signal?.aborted) return bad(call, 'stopped by the user; the picture was not changed')
+        const outcome = await changeWithMemoApproval(() => apply(), apply)
+        if (outcome.kind !== 'done')
+          return bad(call, memoRemovalDeclined(outcome.refusal, outcome.kind))
+        const result = outcome.result
+        if (!result.ok)
+          return bad(
+            call,
+            result.reason === 'no_such_picture'
+              ? noSuchPicture(result.count)
+              : 'Nothing was changed.',
+          )
+        const { kind, verb, summary } =
+          call.name === 'delete_picture'
+            ? ({ kind: 'delete', verb: 'Deleted', summary: 'aiToolPictureDelete' } as const)
+            : call.name === 'replace_picture'
+              ? ({ kind: 'replace', verb: 'Replaced', summary: 'aiToolPictureReplace' } as const)
+              : ({ kind: 'move', verb: 'Moved', summary: 'aiToolPictureMove' } as const)
+        deps.onChange({
+          kind,
+          from: label('aiPictureName', { picture }),
+          to: what,
+          count: 1,
+          place: result.place,
+        })
+        return {
+          output: `${verb} picture ${picture}.`,
+          summary: label(summary, { picture }),
+          mutated: true,
         }
       }
       case 'analyze_picture': {
@@ -5231,31 +5425,10 @@ export function createHwpSkill(deps: HwpSkillDeps): HwpSkill {
       case 'insert_image': {
         const tooWide = pictureWidthRefusal(call.input.width_pt)
         if (tooWide) return bad(call, tooWide)
-        const attachment = textArg(call, 'attachment')?.trim() ?? ''
-        if (attachment) {
-          const path = deps.attachmentPath?.(attachment) ?? null
-          if (!path) {
-            return bad(
-              call,
-              `there is no file named "${attachment}" attached to this chat. Attach the image first (or give a direct https image address as url).`,
-            )
-          }
-          const image = await window.hwpApi.readAttachmentImage(path)
-          if (signal?.aborted) return bad(call, 'stopped by the user; the picture was not inserted')
-          if (!image.ok || !image.base64 || !image.mime) {
-            return bad(call, image.error ?? 'the attached image could not be read')
-          }
-          return insertPictureBytes(call, image.base64, image.mime, attachment, signal)
-        }
-        const url = textArg(call, 'url')?.trim() ?? ''
-        // file:// = a locally cached/generated image in the app's validated store (the main process only resolves its own UUID files)
-        if (!/^(https?|file):\/\//.test(url)) {
-          return bad(
-            call,
-            'give either url (a direct https or cached file:// image address) or attachment (the exact name of an image attached to this chat)',
-          )
-        }
-        return insertPictureFromUrl(call, url, null, signal)
+        const image = await readPictureSource(call)
+        if (signal?.aborted) return bad(call, 'stopped by the user; the picture was not inserted')
+        if (!image.ok) return bad(call, image.error)
+        return insertPictureBytes(call, image.base64, image.mime, image.what, signal)
       }
       case 'generate_image': {
         const prompt = textArg(call, 'prompt')?.trim() ?? ''
@@ -9322,7 +9495,7 @@ export function createHwpSkill(deps: HwpSkillDeps): HwpSkill {
       get systemPrompt(): string {
         const attached = attachedImageNote(
           deps.attachmentNames?.() ?? [],
-          'call insert_image with attachment set to the name',
+          'call insert_image or replace_picture with attachment set to the name',
         )
         let base = (buildOn() ? SYSTEM_PROMPT_WITH_BUILD : SYSTEM_PROMPT) + attached
         if (deps.loadGeneratedHwpx) base += OPEN_GENERATED_HWP_NOTE

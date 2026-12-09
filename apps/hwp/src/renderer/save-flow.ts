@@ -1,3 +1,4 @@
+import { hwpReadbackValid } from '../../studio-plugin/save-readback.mjs'
 import type {
   BeginSaveMode,
   HwpApi,
@@ -286,15 +287,9 @@ export async function runSave(
   try {
     if (begin.format === 'hwp') {
       const verify = await editor.exportHwpVerify()
-      if (!verify.recovered || verify.pageCountBefore !== verify.pageCountAfter) {
-        const whole =
-          verify.pageCountAfter > 0 &&
-          verify.pageCountBefore !== verify.pageCountAfter &&
-          (await editor.savedCopiesAgree?.().catch(() => false)) === true
-        if (!whole) {
-          api.abortSave()
-          return { kind: 'failed', reason: 'verify', verify }
-        }
+      if (!(await hwpReadbackValid(verify, () => editor.savedCopiesAgree?.() ?? false))) {
+        api.abortSave()
+        return { kind: 'failed', reason: 'verify', verify }
       }
       bytes = await editor.exportHwp()
     } else {

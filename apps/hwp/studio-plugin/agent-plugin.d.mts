@@ -1999,6 +1999,7 @@ export interface AgentPicture {
   near: string
   /** the table it sits in, as listTables numbers tables; null when it is in the body text */
   table: number | null
+  placement?: { kind: 'inline' } | { kind: 'floating'; xMm: number; yMm: number }
 }
 
 export interface AgentPictureList {
@@ -2015,6 +2016,23 @@ export type AgentReadPictureResult =
   /** larger than the panel sends to the model */
   | { ok: false; reason: 'too_large'; bytes: number }
 
+export type AgentPictureEditResult =
+  | { ok: true; place: AgentPlace }
+  | { ok: false; reason: 'no_such_picture'; count: number }
+  | AgentMemoRemovalRefusal
+
+export interface AgentPictureReplacement {
+  base64: string
+  extension: 'png' | 'jpg' | 'gif'
+  width: number
+  height: number
+  revision: number
+}
+
+export type AgentPictureDestination =
+  | { kind: 'inline'; section: number; paragraph: number; offset: number }
+  | { kind: 'floating'; xMm?: number; yMm?: number }
+
 /** What the plugin answers to, by method name (the studio's `plugins.invoke`). */
 export interface AgentPluginSurface {
   foreignChanges(): number
@@ -2027,6 +2045,17 @@ export interface AgentPluginSurface {
   readText(): string
   listPictures(): AgentPictureList
   readPicture(picture: number): AgentReadPictureResult
+  deletePicture(picture: number, options?: AgentChangeOptions): AgentPictureEditResult
+  replacePicture(
+    picture: number,
+    image: AgentPictureReplacement,
+    options?: AgentChangeOptions,
+  ): AgentPictureEditResult
+  movePicture(
+    picture: number,
+    destination: AgentPictureDestination,
+    options?: AgentChangeOptions,
+  ): AgentPictureEditResult
   /** What the document is made of (paragraphs, tables, pictures, fonts); reads only. */
   documentProfile(): AgentDocumentProfile
   findText(find: string): AgentFindResult
