@@ -1564,6 +1564,8 @@ button {
    left edge when the comments margin makes the row wider than the viewport. */
 .pdf-row {
   display: flex;
+  /* The visibility observer measures the row box, including horizontally scrolled pages. */
+  min-width: max-content;
   justify-content: center;
   justify-content: safe center;
   align-items: flex-start;
