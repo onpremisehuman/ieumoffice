@@ -31,6 +31,7 @@ import {
   shouldDeferAutoSave,
   showOpenDialogWithMemory,
   showSaveDialogWithMemory,
+  withRecentFileDialogPolicy,
   installRendererProtocol,
   registerRendererScheme,
   rendererUrl,
@@ -1609,8 +1610,8 @@ const noteLinks = createNoteLinkService({
       properties: ['createDirectory' as const],
     }
     const picked = parent
-      ? await dialog.showSaveDialog(parent, options)
-      : await dialog.showSaveDialog(options)
+      ? await dialog.showSaveDialog(parent, withRecentFileDialogPolicy(options))
+      : await dialog.showSaveDialog(withRecentFileDialogPolicy(options))
     return picked.canceled || !picked.filePath ? null : picked.filePath
   },
   noteWord: () => noteDialogText(getUiLang(), 'noteWord'),
@@ -1685,8 +1686,8 @@ function registerPdfIpc(): void {
         filters: [{ name: tm('filterPdf'), extensions: ['pdf'] }],
       }
       const picked = parent
-        ? await dialog.showSaveDialog(parent, options)
-        : await dialog.showSaveDialog(options)
+        ? await dialog.showSaveDialog(parent, withRecentFileDialogPolicy(options))
+        : await dialog.showSaveDialog(withRecentFileDialogPolicy(options))
       return picked.canceled || !picked.filePath ? null : picked.filePath
     },
     async pickImageSavePath(event, editor, image) {
@@ -1694,8 +1695,8 @@ function registerPdfIpc(): void {
       const spec = imageSaveDialogSpec(basename(editor.path).replace(/\.pdf$/i, ''), image)
       const options = { defaultPath: spec.defaultFileName, filters: spec.filters }
       const picked = parent
-        ? await dialog.showSaveDialog(parent, options)
-        : await dialog.showSaveDialog(options)
+        ? await dialog.showSaveDialog(parent, withRecentFileDialogPolicy(options))
+        : await dialog.showSaveDialog(withRecentFileDialogPolicy(options))
       return picked.canceled || !picked.filePath ? null : picked.filePath
     },
   })
@@ -2033,8 +2034,8 @@ function registerPdfIpc(): void {
         filters: [{ name: 'PDF', extensions: ['pdf'] }],
       }
       const picked = parent
-        ? await dialog.showSaveDialog(parent, options)
-        : await dialog.showSaveDialog(options)
+        ? await dialog.showSaveDialog(parent, withRecentFileDialogPolicy(options))
+        : await dialog.showSaveDialog(withRecentFileDialogPolicy(options))
       if (picked.canceled || !picked.filePath || isSameRedactionCopyPath(path, picked.filePath))
         return false
       return await requestPdfSaveAs(e.sender, picked.filePath)
@@ -2099,8 +2100,8 @@ function registerPdfIpc(): void {
         filters: [{ name: 'PDF', extensions: ['pdf'] }],
       }
       const picked = parent
-        ? await dialog.showSaveDialog(parent, options)
-        : await dialog.showSaveDialog(options)
+        ? await dialog.showSaveDialog(parent, withRecentFileDialogPolicy(options))
+        : await dialog.showSaveDialog(withRecentFileDialogPolicy(options))
       if (picked.canceled || !picked.filePath) return null
       const target = /\.pdf$/i.test(picked.filePath) ? picked.filePath : `${picked.filePath}.pdf`
       await copyFileReplacing(path, target)
@@ -2153,9 +2154,10 @@ function registerPdfIpc(): void {
         return { ok: false as const, reason: 'pdf: malformed export request' }
       }
       const parent = BrowserWindow.fromWebContents(e.sender)
+      const options = withRecentFileDialogPolicy({ defaultPath: join(dirname(path), name) })
       const picked = parent
-        ? await dialog.showSaveDialog(parent, { defaultPath: join(dirname(path), name) })
-        : await dialog.showSaveDialog({ defaultPath: join(dirname(path), name) })
+        ? await dialog.showSaveDialog(parent, options)
+        : await dialog.showSaveDialog(options)
       if (picked.canceled || !picked.filePath) return { ok: false as const, cancelled: true }
       try {
         await writeFile(picked.filePath, Buffer.from(bytesBase64, 'base64'))
@@ -2655,12 +2657,10 @@ function registerPdfIpc(): void {
     // the file name belongs in defaultPath: `title` only labels the dialog and
     // leaves the name field empty with no directory
     const filters = [{ name: tm('filterPdf'), extensions: ['pdf'] }]
+    const options = withRecentFileDialogPolicy({ defaultPath: base + '-small.pdf', filters })
     const picked = parent
-      ? await dialog.showSaveDialog(parent, {
-          defaultPath: base + '-small.pdf',
-          filters,
-        })
-      : await dialog.showSaveDialog({ defaultPath: base + '-small.pdf', filters })
+      ? await dialog.showSaveDialog(parent, options)
+      : await dialog.showSaveDialog(options)
     if (picked.canceled || !picked.filePath) return { ok: false as const, canceled: true }
     try {
       const source = new Uint8Array(await readFile(path))
@@ -3160,8 +3160,8 @@ function registerPdfIpc(): void {
       filters: [{ name: tm('filterCertificate'), extensions: ['p12', 'pfx'] }],
     }
     const picked = parent
-      ? await dialog.showOpenDialog(parent, options)
-      : await dialog.showOpenDialog(options)
+      ? await dialog.showOpenDialog(parent, withRecentFileDialogPolicy(options))
+      : await dialog.showOpenDialog(withRecentFileDialogPolicy(options))
     const file = picked.filePaths[0]
     if (picked.canceled || !file) return null
     // The renderer only ever sees an opaque id; the path stays in the main process
@@ -3279,8 +3279,8 @@ function registerPdfIpc(): void {
           filters: [{ name: tm('filterPdf'), extensions: ['pdf'] }],
         }
         const picked = parent
-          ? await dialog.showSaveDialog(parent, dialogOptions)
-          : await dialog.showSaveDialog(dialogOptions)
+          ? await dialog.showSaveDialog(parent, withRecentFileDialogPolicy(dialogOptions))
+          : await dialog.showSaveDialog(withRecentFileDialogPolicy(dialogOptions))
         if (picked.canceled || !picked.filePath) return { ok: false, cancelled: true }
         const target = picked.filePath
         // Never overwrite the source: the original stays exactly as the user left it

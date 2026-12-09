@@ -530,7 +530,7 @@ Nothing in this list is uploaded by the app.
   in the data folder). Shapes you put in the scratchpad or a library are your
   content, kept as plain data. They are never uploaded.
 - **The search index** of the folders you added to the home screen,
-  recent-file lists and local diagnostic logs, also in the data folder.
+  recent-file lists and local diagnostic logs, also in the data folder. In **Settings → General**, you can hide the Home list, stop recording recent files, or clear existing history, including the app’s OS recent-document list on Windows and macOS.
 - **Records of which documents were made from which files**
   (`document-links.json` in the data folder), written when a document made
   with "Make a new document" is first saved, and only if its tab actually

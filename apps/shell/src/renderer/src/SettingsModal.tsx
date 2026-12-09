@@ -63,6 +63,7 @@ import { ProviderLogo } from './provider-logos'
 import { IntegrationsPane, skillUpdateDue } from './IntegrationsPane'
 import { AiSection, SubscriptionSummary } from './SettingsAiSection'
 import { HomeKindsField } from './SettingsHomeKinds'
+import { RecentFilesSettingsField } from './SettingsRecentFiles'
 import { QuickLookField } from './SettingsQuickLook'
 import { SlidesFontsField } from './SettingsSlidesFonts'
 import { ResultStoreField } from './SettingsResultStore'
@@ -2327,6 +2328,7 @@ export function SettingsModal({
                   />
                 </div>
                 <HomeKindsField off={choice?.off} />
+                <RecentFilesSettingsField />
                 <QuickLookField />
                 <ResultStoreField />
                 <VersionTimelineStoreField />

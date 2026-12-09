@@ -61,6 +61,7 @@ import {
   openGenerateWithPaths,
 } from './generate/home-entry'
 import { HOME_KIND_LABEL, useHomeKinds } from './SettingsHomeKinds'
+import { ClearRecentFilesButton, useRecentFileSettings } from './SettingsRecentFiles'
 import { visibleHomeKinds, type HomeKind } from '../../shared/home-kinds'
 import { hiddenNewDocumentKinds, isEditorItemId } from '../../shared/editor-choice'
 import type { SettingsTarget } from './SettingsModal'
@@ -1225,15 +1226,26 @@ export function Home({
   const offKinds = hiddenNewDocumentKinds(homeKinds, { off: appChoice.off.filter(isEditorItemId) })
   const shownKinds = visibleHomeKinds(homeKinds).filter((kind) => !offKinds.includes(kind))
   // ── Paged list state (rows loaded for the current view + filter) ──
-  const [entries, setEntries] = useState<RecentEntry[]>([])
-  /** total count under the current view + filter (not just the loaded rows) */
-  const [listTotal, setListTotal] = useState(0)
+  const [listPage, setListPage] = useState<{
+    view: 'recent' | 'starred'
+    entries: RecentEntry[]
+    total: number
+    settings: ReturnType<typeof useRecentFileSettings>
+  } | null>(null)
   /** sidebar Recent / Starred counts under the active type filter */
   const [navCounts, setNavCounts] = useState({ recent: 0, starred: 0 })
   const [loadingMore, setLoadingMore] = useState(false)
   const [sidebarWidth, setSidebarWidth] = useState(readSidebarWidth)
   const sidebarRef = useRef<HTMLElement>(null)
-  const [view, setView] = useState<'recent' | 'starred'>('recent')
+  const recentSettings = useRecentFileSettings()
+  const [requestedView, setView] = useState<'recent' | 'starred'>('recent')
+  const view = recentSettings?.showOnHome ? requestedView : 'starred'
+  const visiblePage =
+    listPage?.view === view &&
+    listPage.settings === recentSettings &&
+    (view !== 'recent' || recentSettings?.record)
+  const entries = visiblePage ? listPage.entries : []
+  const listTotal = visiblePage ? listPage.total : 0
   // the knowledge-base ask panel takes over the content area the same way
   const [askMode, setAskMode] = useState(false)
   // AI features off (editor choice spec 8.1): no ask panel, agent entry or other AI part
@@ -1464,8 +1476,7 @@ export function Home({
     const secondary = view === 'recent' ? window.aiOffice.starred : window.aiOffice.recents
     void primary({ offset: 0, limit, ext, group }).then((page) => {
       if (seq !== requestSeq.current) return
-      setEntries(page.entries)
-      setListTotal(page.total)
+      setListPage({ view, entries: page.entries, total: page.total, settings: recentSettings })
       setNavCounts((prev) =>
         view === 'recent'
           ? { ...prev, recent: visiblePageCount(page) }
@@ -1504,7 +1515,7 @@ export function Home({
 
   useEffect(() => {
     reloadRef.current(false)
-  }, [view, filter, groupFilter])
+  }, [view, filter, groupFilter, recentSettings])
 
   const q = searchQuery.trim()
   useEffect(() => {
@@ -1530,7 +1541,7 @@ export function Home({
     }
     timer = window.setTimeout(run, 150)
     return () => window.clearTimeout(timer)
-  }, [q, filter])
+  }, [q, filter, recentSettings])
 
   // Jev judges the top local hits once they settle; the main process answers null when reranking is off.
   // The key changes only with the query, filter or candidate set, so index polls do not restart the timer.
@@ -1590,8 +1601,15 @@ export function Home({
     void api({ offset: entriesLen.current, limit: PAGE_SIZE, ext }).then((page) => {
       setLoadingMore(false)
       if (seq !== requestSeq.current) return
-      setEntries((prev) => [...prev, ...page.entries])
-      setListTotal(page.total)
+      setListPage((prev) => ({
+        view,
+        entries: [
+          ...(prev?.view === view && prev.settings === recentSettings ? prev.entries : []),
+          ...page.entries,
+        ],
+        total: page.total,
+        settings: recentSettings,
+      }))
     })
   }
   const loadMoreRef = useRef(loadMore)
@@ -3357,6 +3375,7 @@ export function Home({
                   {view === 'recent' ? t('secRecent') : t('secStarred')}
                 </span>
                 <span className="file-count">{fileCountLabel(listTotal, lang, t)}</span>
+                {view === 'recent' && <ClearRecentFilesButton />}
               </div>
             )}
           </div>
@@ -3461,23 +3480,25 @@ export function Home({
           )}
         </div>
         <nav className="sidebar-nav">
-          <button
-            className={`nav-item${activeNav === 'recent' ? ' active' : ''}`}
-            aria-current={activeNav === 'recent' ? 'page' : undefined}
-            onClick={() => changeView('recent')}
-          >
-            <svg width="16" height="16" viewBox="0 0 16 16" fill="none" aria-hidden="true">
-              <circle cx="8" cy="8" r="6.2" stroke="currentColor" strokeWidth="1.3" />
-              <path
-                d="M8 4.8V8l2.2 1.6"
-                stroke="currentColor"
-                strokeWidth="1.3"
-                strokeLinecap="round"
-              />
-            </svg>
-            <span className="nav-label">{t('navRecent')}</span>
-            <span className="nav-count">{navCounts.recent}</span>
-          </button>
+          {recentSettings?.showOnHome && (
+            <button
+              className={`nav-item${activeNav === 'recent' ? ' active' : ''}`}
+              aria-current={activeNav === 'recent' ? 'page' : undefined}
+              onClick={() => changeView('recent')}
+            >
+              <svg width="16" height="16" viewBox="0 0 16 16" fill="none" aria-hidden="true">
+                <circle cx="8" cy="8" r="6.2" stroke="currentColor" strokeWidth="1.3" />
+                <path
+                  d="M8 4.8V8l2.2 1.6"
+                  stroke="currentColor"
+                  strokeWidth="1.3"
+                  strokeLinecap="round"
+                />
+              </svg>
+              <span className="nav-label">{t('navRecent')}</span>
+              <span className="nav-count">{recentSettings.record ? navCounts.recent : 0}</span>
+            </button>
+          )}
           <button
             className={`nav-item${activeNav === 'starred' ? ' active' : ''}`}
             aria-current={activeNav === 'starred' ? 'page' : undefined}
@@ -3656,7 +3677,11 @@ export function Home({
             onOpenAiSettings={() => setSettingsRequest({ section: 'aiApiKey' })}
             openChatRequest={askOpenChat}
             onOpenPath={(path) => void window.aiOffice.openPath(path)}
-            onGoToRecents={() => changeView('recent')}
+            onGoToRecents={
+              recentSettings?.showOnHome && recentSettings.record
+                ? () => changeView('recent')
+                : undefined
+            }
           />
         </Suspense>
       ) : (

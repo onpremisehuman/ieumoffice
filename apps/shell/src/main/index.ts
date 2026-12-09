@@ -102,6 +102,8 @@ import {
   type HeadlessArgvParse,
   showOpenDialogWithMemory,
   showSaveDialogWithMemory,
+  setRecentFileRecordingSource,
+  withRecentFileDialogPolicy,
   windowMenuTemplate,
   aboutMenuItem,
   appMenuPopupTemplate,
@@ -205,6 +207,7 @@ import {
   configureDocsRuntime,
   docsFileRenamed,
   readRecentFiles,
+  clearRecentFiles,
   readStarredFiles,
   readStarredGroupMap,
   readStarredGroups,
@@ -298,6 +301,7 @@ import {
   exportSlidesPdfHeadless,
   installSlidesMenu,
   readSlidesRecentFiles,
+  clearSlidesRecentFiles,
   replaceSlidesRecentFile,
   setSlidesCloseTabHook,
   setSlidesExtraFileMenuItems,
@@ -490,6 +494,12 @@ import type {
   FileSearchSettings,
 } from '../shared/home-api'
 import { HOME_CHANNELS } from '../shared/home-api'
+import {
+  normalizeRecentFileSettings,
+  RECENT_FILE_SETTINGS_KEY,
+  type RecentFileSettings,
+} from '../shared/recent-file-settings'
+import { applyOsRecentFileSetting, clearOsRecentFiles } from './recent-file-settings'
 import {
   normalizeAiPanelPrefs,
   sameAiPanelPrefs,
@@ -1137,6 +1147,21 @@ registerPrivilegedSchemes([EPUB_ASSET_SCHEME_PRIVILEGE, DRAWIO_SCHEME_PRIVILEGE]
 // same file when they pick up i18n later. GENOFFICE_LANG overrides for tests.
 
 const APP_SETTINGS_PATH = () => join(app.getPath('userData'), 'app-settings.json')
+
+let recentFileSettings: RecentFileSettings | undefined
+function currentRecentFileSettings(): RecentFileSettings {
+  return (recentFileSettings ??= normalizeRecentFileSettings(
+    readAppSettings(APP_SETTINGS_PATH())[RECENT_FILE_SETTINGS_KEY],
+  ))
+}
+setRecentFileRecordingSource(() => currentRecentFileSettings().record)
+
+function publishRecentFileSettings(): void {
+  const contents = shellWindow?.webContents
+  if (contents && !contents.isDestroyed()) {
+    contents.send(HOME_CHANNELS.recentFilesChanged, currentRecentFileSettings())
+  }
+}
 /** Google Drive (decision 0033); registered once this instance holds the single-instance lock */
 let driveService: DriveService | null = null
 /** the person's own MCP servers (user MCP spec 5.1); started once the app is ready */
@@ -5420,6 +5445,20 @@ function readFileSearchSettings(): FileSearchSettings {
   )
 }
 
+function fileIndexRoots(folders = folderRootPaths()): string[] {
+  return mergeIndexRoots(folders, projectFolderRoots(APP_SETTINGS_PATH()))
+}
+
+function fileIndexExtraPaths(): string[] {
+  return [...readRecentFiles(), ...readStarredFiles()]
+}
+
+function currentFileSearchScope(): (path: string) => boolean {
+  const roots = fileIndexRoots()
+  const extras = new Set(fileIndexExtraPaths())
+  return (path) => extras.has(path) || roots.some((root) => isInsideRoot(root, path))
+}
+
 /** the search index lives in userData and follows the save folder plus recents/starred */
 function ensureFileIndexer(): FileIndexer | null {
   if (fileIndexer) return fileIndexer
@@ -5431,12 +5470,8 @@ function ensureFileIndexer(): FileIndexer | null {
   }
   fileIndexer = new FileIndexer(fileIndexStore, extractWorkerPath, {
     // the listed project folders join the walk (not the home folder list, spec 5.9)
-    roots: () =>
-      mergeIndexRoots(
-        folderRootPaths().filter((root) => existsSync(root)),
-        projectFolderRoots(APP_SETTINGS_PATH()),
-      ),
-    extraPaths: () => [...readRecentFiles(), ...readStarredFiles()],
+    roots: () => fileIndexRoots(folderRootPaths().filter((root) => existsSync(root))),
+    extraPaths: fileIndexExtraPaths,
     // inside a project folder a file that is not on this PC is indexed by name only (spec 5.8)
     nameOnly: createProjectNameOnly({
       projectRoots: () => projectFolderRoots(APP_SETTINGS_PATH()),
@@ -6035,7 +6070,9 @@ function createShellWindow(): void {
     (state) => handleSplitChanged(win, manager, state),
   )
   tabManager = manager
-  manager.setClosedListener((closed) => recentlyClosed.push(closed))
+  manager.setClosedListener((closed) => {
+    if (currentRecentFileSettings().record) recentlyClosed.push(closed)
+  })
   manager.setOrphanRecoveryHooks({
     fileExists: (filePath) => existsSync(filePath),
     onSheetsRecreated: (contents) => startQueuedWorkbookNudge(contents),
@@ -7326,8 +7363,8 @@ function registerProjectFolderChannels(): void {
         const options = folderPickerOptions(currentLang(), purpose)
         const parent = projectDialogParent(owner)
         const result = parent
-          ? await dialog.showOpenDialog(parent, options)
-          : await dialog.showOpenDialog(options)
+          ? await dialog.showOpenDialog(parent, withRecentFileDialogPolicy(options))
+          : await dialog.showOpenDialog(withRecentFileDialogPolicy(options))
         return result.canceled ? null : (result.filePaths[0] ?? null)
       },
       confirmUseExisting: async (owner, folderPath) =>
@@ -7389,6 +7426,41 @@ function registerHomeIpc(): void {
     pageRecentPaths(readRecentFiles(), query, new Set(readStarredFiles())),
   )
 
+  ipcMain.handle(HOME_CHANNELS.recentFileSettings, () => currentRecentFileSettings())
+  ipcMain.handle(HOME_CHANNELS.setRecentFileSetting, (_event, key: unknown, value: unknown) => {
+    if ((key !== 'showOnHome' && key !== 'record') || typeof value !== 'boolean') {
+      throw new Error('Invalid recent file setting')
+    }
+    const previous = currentRecentFileSettings()
+    const next = { ...previous, [key]: value }
+    writeAppSetting(APP_SETTINGS_PATH(), RECENT_FILE_SETTINGS_KEY, next)
+    recentFileSettings = next
+    try {
+      if (key === 'record') {
+        if (!next.record) recentlyClosed.clear()
+        buildDocsMenu()
+        fileIndexer?.refresh()
+        applyOsRecentFileSetting(app, process.platform, next.record)
+      }
+    } finally {
+      publishRecentFileSettings()
+    }
+    return next
+  })
+  ipcMain.handle(HOME_CHANNELS.clearRecentFiles, async () => {
+    recentlyClosed.clear()
+    const results = await Promise.allSettled([
+      Promise.resolve().then(clearRecentFiles),
+      clearSlidesRecentFiles(),
+      Promise.resolve().then(() => clearOsRecentFiles(app, process.platform)),
+    ])
+    fileIndexer?.refresh()
+    publishRecentFileSettings()
+    for (const result of results) {
+      if (result.status === 'rejected') throw result.reason
+    }
+  })
+
   ipcMain.handle(HOME_CHANNELS.searchFiles, (_event, raw: unknown): FileSearchPage => {
     const query = (raw && typeof raw === 'object' ? raw : {}) as Partial<FileSearchQuery>
     const indexer = ensureFileIndexer()
@@ -7403,7 +7475,9 @@ function registerHomeIpc(): void {
     const offset = Number.isFinite(query.offset) ? Math.max(0, Math.floor(query.offset!)) : 0
     const limit = Number.isFinite(query.limit) ? Math.max(0, Math.floor(query.limit!)) : 50
     const starred = new Set(readStarredFiles())
-    const result = q ? fileIndexStore.search(q, { exts, offset, limit }) : { hits: [], total: 0 }
+    const result = q
+      ? fileIndexStore.search(q, { exts, offset, limit, within: currentFileSearchScope() })
+      : { hits: [], total: 0 }
     return {
       hits: result.hits.map((h) => ({ ...h, starred: starred.has(h.path) })),
       total: result.total,
@@ -7547,8 +7621,12 @@ function registerHomeIpc(): void {
       if (!settings.rerank || !aiFeaturesOn()) return null
       const query = (raw && typeof raw === 'object' ? raw : {}) as { q?: unknown; paths?: unknown }
       const q = typeof query.q === 'string' ? query.q.trim().slice(0, 200) : ''
+      const within = currentFileSearchScope()
       const paths = Array.isArray(query.paths)
-        ? query.paths.filter((p): p is string => typeof p === 'string').slice(0, 20)
+        ? query.paths
+            .filter((p): p is string => typeof p === 'string')
+            .slice(0, 20)
+            .filter(within)
         : []
       if (!q || paths.length < 2 || !ensureFileIndexer() || !fileIndexStore) return null
       // what a project's `ignore` lists stays out of the excerpts sent out (spec 5.9)
@@ -11018,8 +11096,8 @@ registerDiagnosticsIpc(ipcMain, {
       filters: [{ name: 'ZIP', extensions: ['zip'] }],
     }
     const res = parent
-      ? await dialog.showSaveDialog(parent, opts)
-      : await dialog.showSaveDialog(opts)
+      ? await dialog.showSaveDialog(parent, withRecentFileDialogPolicy(opts))
+      : await dialog.showSaveDialog(withRecentFileDialogPolicy(opts))
     return res.canceled || !res.filePath ? null : res.filePath
   },
 })
@@ -11322,6 +11400,13 @@ app.whenReady().then(async () => {
   if (!hasLock) {
     app.quit()
     return
+  }
+  if (!currentRecentFileSettings().record) {
+    try {
+      applyOsRecentFileSetting(app, process.platform, false)
+    } catch (error) {
+      console.warn('[recents] Could not apply OS recent file setting:', error)
+    }
   }
   // a subscription CLI a force-killed previous run left behind is ended, then
   // this run records the ones it starts (userData is final by now)
