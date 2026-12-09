@@ -599,6 +599,15 @@ describe('a number that counts from 1, and a number with a range', () => {
     ],
     [{ op: 'list_paragraph_looks', from: 0 }, /from must be a whole number from 1/],
     [{ op: 'resize_picture', picture: 0, width_mm: 50 }, /picture must be a number/],
+    [{ op: 'delete_picture', picture: 0 }, /picture must be a number/],
+    [
+      { op: 'move_picture', picture: 1, section: 1, paragraph: 2147483648 },
+      /positive section and paragraph/,
+    ],
+    [
+      { op: 'move_picture', picture: 1, section: 1, paragraph: 2, offset: -1 },
+      /nonnegative offset/,
+    ],
     [{ op: 'analyze_picture', picture: 0 }, /picture must be a number/],
   ]
 

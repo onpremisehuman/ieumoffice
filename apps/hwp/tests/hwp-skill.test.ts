@@ -4630,6 +4630,9 @@ describe('the skill as the model sees it', () => {
       'read_url',
       'list_pictures',
       'resize_picture',
+      'delete_picture',
+      'replace_picture',
+      'move_picture',
       'analyze_picture',
       'replace_text',
       'replace_all',
@@ -4907,6 +4910,101 @@ describe('pictures', () => {
     expect(result.isError).toBe(true)
     expect(result.output).toContain('there is no file named "probe.png"')
     expect(bridge.insertPicture).not.toHaveBeenCalled()
+  })
+
+  it('reports a deleted picture as one document change', async () => {
+    const place = { sec: 0, para: 2, offset: 0, length: 0 }
+    const deletePicture = vi.fn(async () => ({ ok: true as const, place }))
+    const { call, changes } = setup({ deletePicture })
+    expect(await call('delete_picture', { picture: 2 })).toMatchObject({
+      mutated: true,
+      summary: 'aiToolPictureDelete:{"picture":2}',
+    })
+    expect(deletePicture).toHaveBeenCalledWith(2, undefined)
+    expect(changes).toMatchObject([{ kind: 'delete', count: 1, place }])
+    expect((await call('delete_picture', { picture: 0 })).isError).toBe(true)
+    expect(deletePicture).toHaveBeenCalledOnce()
+  })
+
+  it('asks for memo approval before retrying a picture deletion', async () => {
+    const refusal = memoRefusal()
+    const confirmMemoRemoval = vi.fn(async () => true)
+    const deletePicture = vi
+      .fn()
+      .mockResolvedValueOnce(refusal)
+      .mockResolvedValueOnce({ ok: true, place: { sec: 0, para: 2, offset: 0, length: 0 } })
+    const { call, changes } = setup({ deletePicture }, confirmMemoRemoval)
+    expect((await call('delete_picture', { picture: 1 })).mutated).toBe(true)
+    expect(confirmMemoRemoval).toHaveBeenCalledExactlyOnceWith(refusal)
+    expect(deletePicture).toHaveBeenNthCalledWith(2, 1, {
+      approvedMemoIds: refusal.memos.map(({ id }) => id),
+    })
+    expect(changes).toHaveLength(1)
+  })
+
+  it('replaces a picture using an attachment or a generated image', async () => {
+    const hwpApi = api()
+    const place = { sec: 0, para: 2, offset: 0, length: 0 }
+    const replacePicture = vi.fn(async () => ({ ok: true as const, place }))
+    const { call, changes } = setup(
+      { documentRevision: async () => 7, replacePicture },
+      undefined,
+      undefined,
+      (name) => (name === 'probe.png' ? 'example/probe.png' : null),
+    )
+    expect(await call('replace_picture', { picture: 1, attachment: 'probe.png' })).toMatchObject({
+      mutated: true,
+      summary: 'aiToolPictureReplace:{"picture":1}',
+    })
+    expect(hwpApi.readAttachmentImage).toHaveBeenCalledWith('example/probe.png')
+    expect(replacePicture).toHaveBeenCalledWith(
+      1,
+      expect.objectContaining({
+        base64: PNG,
+        extension: 'png',
+        revision: 7,
+      }),
+      undefined,
+    )
+    expect((await call('replace_picture', { picture: 2, prompt: 'a blue kite' })).mutated).toBe(
+      true,
+    )
+    expect(hwpApi.generateImage).toHaveBeenCalledWith({ prompt: 'a blue kite' })
+    expect(changes).toMatchObject([
+      { kind: 'replace', to: 'probe.png', count: 1, place },
+      { kind: 'replace', to: 'a blue kite', count: 1, place },
+    ])
+    expect((await call('replace_picture', { picture: 1, attachment: 'other.png' })).isError).toBe(
+      true,
+    )
+    expect(replacePicture).toHaveBeenCalledTimes(2)
+  })
+
+  it('passes paragraph and floating destinations to move_picture', async () => {
+    const place = { sec: 0, para: 2, offset: 3, length: 0 }
+    const movePicture = vi.fn(async () => ({ ok: true as const, place }))
+    const { call, changes } = setup({ movePicture })
+    expect(
+      (await call('move_picture', { picture: 1, section: 1, paragraph: 3, offset: 3 })).mutated,
+    ).toBe(true)
+    expect(movePicture).toHaveBeenCalledWith(
+      1,
+      { kind: 'inline', section: 1, paragraph: 3, offset: 3 },
+      undefined,
+    )
+    expect((await call('move_picture', { picture: 2, x_mm: 10, y_mm: -2 })).mutated).toBe(true)
+    expect(movePicture).toHaveBeenCalledWith(2, { kind: 'floating', xMm: 10, yMm: -2 }, undefined)
+    expect(changes).toMatchObject([
+      { kind: 'move', count: 1, place },
+      { kind: 'move', count: 1, place },
+    ])
+    expect((await call('move_picture', { picture: 1, section: 0, paragraph: 3 })).isError).toBe(
+      true,
+    )
+    expect(
+      (await call('move_picture', { picture: 1, section: 1, paragraph: 3, y_mm: 0 })).isError,
+    ).toBe(true)
+    expect(movePicture).toHaveBeenCalledTimes(2)
   })
 
   it('lists the pictures of the document with page, table and nearby words', async () => {

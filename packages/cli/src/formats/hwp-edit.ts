@@ -40,6 +40,7 @@ const NOT_HEADLESS: Record<string, string> = {
   image_search: 'searches the web for pictures',
   generate_image: 'asks an image model',
   insert_image: 'pictures come from the chat or the web in the app',
+  replace_picture: 'replacement pictures come from the chat or the web in the app',
   read_selection: 'there is no selection without the editor',
   replace_selection: 'there is no selection without the editor',
   format_selection: 'there is no selection without the editor',

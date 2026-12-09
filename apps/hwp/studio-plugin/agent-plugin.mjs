@@ -5226,6 +5226,37 @@ function pictureAt(doc, sec, para, control, offset, mime, cell = null) {
   }
 }
 
+function picturePlace(picture) {
+  return {
+    sec: picture.sec,
+    para: picture.para,
+    offset: 0,
+    length: 0,
+    ...(picture.cellPath ? { path: picture.cellPath } : {}),
+  }
+}
+
+function pictureOwner(sec, para, cellPath = []) {
+  return {
+    kind: 'body',
+    sectionIndex: sec,
+    paragraphIndex: para,
+    cellPath: cellPath.map(({ controlIndex, cellIndex, cellParaIndex }) => [
+      controlIndex,
+      cellIndex,
+      cellParaIndex,
+    ]),
+  }
+}
+
+function pictureProperties(doc, { sec, para, control, cellPath }) {
+  return parse(
+    cellPath
+      ? doc.getCellPicturePropertiesByPath(sec, para, JSON.stringify(cellPath), control)
+      : doc.getPictureProperties(sec, para, control),
+  )
+}
+
 /** Base64 of picture bytes, a chunk at a time so a large picture does not overflow the stack. */
 function base64Of(bytes) {
   let binary = ''
@@ -9777,6 +9808,16 @@ export const agentPlugin = {
         return pictures
       })
 
+    const editPicture = (label, number, edit, options) => {
+      if (!Number.isInteger(number) || number < 1) {
+        throw fail('BAD_ARGUMENT', 'picture must be a positive integer from list_pictures')
+      }
+      const all = pictureList()
+      const picture = all[number - 1]
+      if (!picture) return { ok: false, reason: 'no_such_picture', count: all.length }
+      return change(label, (doc) => edit(doc, picture), options)
+    }
+
     /** Read detailed caret placement from the live editor, or undefined if the editor has no command handler. */
     const readCurrentCaretDetail = () => {
       caretReadRan = false
@@ -9875,13 +9916,28 @@ export const agentPlugin = {
         return {
           count: all.length,
           limited: all.length >= MAX_LISTED_PICTURES,
-          pictures: all.map((picture, index) => ({
-            picture: index + 1,
-            type: picture.mime,
-            page: picture.page,
-            near: picture.near,
-            table: picture.table,
-          })),
+          pictures: host.read((doc) =>
+            all.map((picture, index) => {
+              let placement
+              try {
+                const props = pictureProperties(doc, picture)
+                const toMm = (units) => Math.round((units * 254) / 7200) / 10
+                placement = props.treatAsChar
+                  ? { kind: 'inline' }
+                  : { kind: 'floating', xMm: toMm(props.horzOffset), yMm: toMm(props.vertOffset) }
+              } catch {
+                // The image is still readable even if the engine cannot describe its placement.
+              }
+              return {
+                picture: index + 1,
+                type: picture.mime,
+                page: picture.page,
+                near: picture.near,
+                table: picture.table,
+                ...(placement ? { placement } : {}),
+              }
+            }),
+          ),
         }
       }),
 
@@ -12310,6 +12366,161 @@ export const agentPlugin = {
           options,
         )
       }),
+
+      deletePicture: guarded((number, options) =>
+        editPicture(
+          'delete-picture',
+          number,
+          (doc, picture) => {
+            const { sec, para, control, cellPath } = picture
+            expectOk(
+              cellPath
+                ? doc.deleteCellPictureControlByPath(sec, para, JSON.stringify(cellPath), control)
+                : doc.deletePictureControl(sec, para, control),
+              'delete the picture',
+            )
+            return { ok: true, place: picturePlace(picture) }
+          },
+          options,
+        ),
+      ),
+
+      replacePicture: guarded((number, image, options) => {
+        if (image?.revision !== revision) {
+          throw fail(
+            'CHANGED',
+            'the document changed while reading the image; call list_pictures again',
+          )
+        }
+        const { bytes, extension } = pictureOf(image.base64, image.extension)
+        const width = Math.max(1, Math.round(Number(image.width) || 1))
+        const height = Math.max(1, Math.round(Number(image.height) || 1))
+        return editPicture(
+          'replace-picture',
+          number,
+          (doc, picture) => {
+            const { sec, para, control, cellPath } = picture
+            expectOk(
+              doc.assignPictureImage(
+                sec,
+                para,
+                JSON.stringify(cellPath ?? []),
+                control,
+                bytes,
+                width,
+                height,
+                extension,
+              ),
+              'replace the picture',
+            )
+            return { ok: true, place: picturePlace(picture) }
+          },
+          options,
+        )
+      }),
+
+      movePicture: guarded((number, destination, options) =>
+        editPicture(
+          'move-picture',
+          number,
+          (doc, picture) => {
+            const { sec, para, control, cellPath } = picture
+            const path = JSON.stringify(cellPath ?? [])
+            const props = pictureProperties(doc, picture)
+            if (props.treatAsChar) {
+              if (destination.kind !== 'inline') {
+                throw fail(
+                  'BAD_ARGUMENT',
+                  'this is an inline picture; give section and paragraph to move it',
+                )
+              }
+              const { section, paragraph, offset } = destination
+              if (
+                !Number.isInteger(section) ||
+                section < 1 ||
+                section > doc.getSectionCount() ||
+                !Number.isInteger(paragraph) ||
+                paragraph < 1 ||
+                paragraph > doc.getParagraphCount(section - 1)
+              )
+                throw fail(
+                  'BAD_ARGUMENT',
+                  'there is no body paragraph at that section and paragraph',
+                )
+              const targetSec = section - 1
+              const targetPara = paragraph - 1
+              if (
+                !Number.isInteger(offset) ||
+                offset < 0 ||
+                offset > doc.getLogicalLength(targetSec, targetPara)
+              ) {
+                throw fail('BAD_ARGUMENT', 'offset is outside the destination paragraph')
+              }
+              let moved
+              try {
+                moved = parse(
+                  doc.moveInlineControl(
+                    JSON.stringify({
+                      owner: pictureOwner(sec, para, cellPath ?? []),
+                      controlIndex: control,
+                    }),
+                    JSON.stringify({
+                      owner: pictureOwner(targetSec, targetPara),
+                      charOffset: offset,
+                    }),
+                  ),
+                )
+              } catch (error) {
+                if (!cellPath || !String(error).includes('문단 슬롯 수가 잘못되었습니다'))
+                  throw error
+                throw fail(
+                  'ENGINE',
+                  'the engine could not move the inline picture from this cell layout; save and reopen the document before trying again',
+                )
+              }
+              if (!moved.changed)
+                throw fail('BAD_ARGUMENT', 'the picture is already at that position')
+              return {
+                ok: true,
+                place: { sec: targetSec, para: targetPara, offset: moved.charOffset, length: 0 },
+              }
+            }
+            if (destination.kind !== 'floating') {
+              throw fail('BAD_ARGUMENT', 'this is a floating picture; give x_mm or y_mm to move it')
+            }
+            const toHwpUnits = (mm, current) => {
+              if (mm === undefined) return current
+              const units = Math.round((mm * 7200) / 25.4)
+              if (
+                typeof mm !== 'number' ||
+                !Number.isInteger(units) ||
+                units < -2147483648 ||
+                units > 2147483647
+              ) {
+                throw fail('BAD_ARGUMENT', 'the picture offset is outside the supported range')
+              }
+              return units
+            }
+            if (destination.xMm === undefined && destination.yMm === undefined) {
+              throw fail('BAD_ARGUMENT', 'give x_mm or y_mm')
+            }
+            const horzOffset = toHwpUnits(destination.xMm, props.horzOffset)
+            const vertOffset = toHwpUnits(destination.yMm, props.vertOffset)
+            if (horzOffset === props.horzOffset && vertOffset === props.vertOffset) {
+              throw fail('BAD_ARGUMENT', 'the picture is already at those offsets')
+            }
+            const offsets = JSON.stringify({ horzOffset, vertOffset })
+            expectOk(
+              cellPath
+                ? doc.setCellPicturePropertiesByPath(sec, para, path, control, offsets)
+                : doc.setPictureProperties(sec, para, control, offsets),
+              'move the picture',
+            )
+            return { ok: true, place: picturePlace(picture) }
+          },
+          options,
+        ),
+      ),
 
       /**
        * Start the body paragraph `find` occurs in on a new page or in the next column
