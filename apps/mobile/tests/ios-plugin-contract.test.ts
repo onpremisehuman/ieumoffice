@@ -37,6 +37,36 @@ describe('iOS IeumFilePlugin contracts', () => {
     expect(source).toContain('"uri": location.token')
   })
 
+  it('keeps the original URL scoped from before dispatch through the coordinated copy', () => {
+    expect(source).toMatch(
+      /func copyWhileScoped\(_ url: URL, [\s\S]+?let accessed = url\.startAccessingSecurityScopedResource\(\)[\s\S]+?DispatchQueue\.global\([\s\S]+?copyIncomingToCache\(url\)[\s\S]+?if accessed \{ url\.stopAccessingSecurityScopedResource\(\) \}[\s\S]+?completion\(copied\)/,
+    )
+    const cacheCopy = source.slice(
+      source.indexOf('private func copyIncomingToCache('),
+      source.indexOf('private func copyWhileScoped('),
+    )
+    expect(cacheCopy).toContain('NSFileCoordinator().coordinate(readingItemAt: url')
+    expect(cacheCopy).toContain('copyItem(at: coordinatedUrl, to: dest)')
+    expect(source).toContain('copyWhileScoped(url) { copied in')
+  })
+
+  it('opens an unbookmarked external picker file from an ephemeral cache copy', () => {
+    const picker = source.slice(
+      source.indexOf('public func pickOpenFile('),
+      source.indexOf('public func createSaveFile('),
+    )
+    expect(picker).toContain('self.rememberLiveUrl(url, for: token)')
+    expect(picker).toContain('"ephemeral": false')
+    expect(picker).toContain('"uri": local.absoluteString')
+    expect(picker).toContain('"writable": false')
+    expect(picker).toContain('"ephemeral": true')
+    expect(picker).toContain('if self.isInsideAppTemp(url)')
+    expect(picker).toContain('self.copyWhileScoped(url, completion: resolveLocalCopy)')
+    expect(picker).toContain(
+      'invoke.reject("PERMISSION_DENIED: could not read the selected document")',
+    )
+  })
+
   it('pins WKWebView scrollView offset across KVO and iOS keyboard notifications', () => {
     expect(source).toContain('scrollView.contentInsetAdjustmentBehavior = .never')
     expect(source).toContain('scrollView.layer.removeAnimation(forKey: "bounds")')
