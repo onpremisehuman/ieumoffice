@@ -108,6 +108,7 @@ const exporting: WhiteboardExportApi = {
   onExportRequest: (handler) => listen<[ExportFormat]>(WHITEBOARD_CHANNELS.exportRequest, handler),
   onPrintRequest: (handler) => listen<[]>(WHITEBOARD_CHANNELS.printRequest, handler),
   exportImages: (req) => ipcRenderer.invoke(WHITEBOARD_CHANNELS.exportImages, req),
+  copyImage: (bytes) => ipcRenderer.invoke(WHITEBOARD_CHANNELS.copyImage, bytes),
   exportPdf: (req) => ipcRenderer.invoke(WHITEBOARD_CHANNELS.exportPdf, req),
   print: (req) => ipcRenderer.invoke(WHITEBOARD_CHANNELS.print, req),
   printLayout: createPrintLayoutBridge<WhiteboardPrintJob>(ipcRenderer, 'whiteboard'),

@@ -179,6 +179,7 @@ export interface MapStrings {
   menuRemovePicture: string
   /** "put a boundary around these": an entry of the topic menu when given */
   menuAddBoundary?: string
+  menuCopyImage?: string
   /** names of the markers and of a picture that is not shown, for assistive technology */
   decoration: DecorationStrings
 }
@@ -263,6 +264,7 @@ export interface MapHost {
   openLink(url: string): void
   /** the user asked to edit the labels, the note or the link of a topic, or to put a picture on it */
   onRequest(kind: TopicRequest, topicId: string): void
+  onCopyImage?(): void
   /** the selection, the history, the zoom or the layout changed */
   onStateChange(): void
   /** an edit was turned down or needs a word to the user (the status line) */
@@ -2023,6 +2025,17 @@ export class MapController {
               onclick: () => {
                 this.#hideMenu()
                 this.addBoundary()
+              },
+            },
+          ]
+        : []),
+      ...(this.#strings.menuCopyImage
+        ? [
+            {
+              name: this.#strings.menuCopyImage,
+              onclick: () => {
+                this.#hideMenu()
+                this.#host.onCopyImage?.()
               },
             },
           ]
