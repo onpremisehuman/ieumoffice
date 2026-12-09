@@ -10,10 +10,18 @@ import {
   canPrintPicked,
   jobPageSizes,
   pickedVisiblePages,
+  printPasswordErrorKey,
   printTargets,
   routePrint,
   type PrintRangeInput,
 } from '../src/renderer/print-route'
+
+it('maps a PDF.js password failure from system printing to the existing password message', () => {
+  const error = new Error('Incorrect Password')
+  error.name = 'PasswordException'
+  expect(printPasswordErrorKey(error)).toBe('pwWrong')
+  expect(printPasswordErrorKey(new Error('Invalid PDF structure'))).toBeUndefined()
+})
 
 const input = (over: Partial<PrintRangeInput> = {}): PrintRangeInput => ({
   mode: 'all',

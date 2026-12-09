@@ -185,7 +185,7 @@ import {
 } from './heading-outline'
 import { printPdf } from './print'
 import { PrintDialog } from './PrintDialog'
-import { jobPageSizes, pickedVisiblePages, routePrint } from './print-route'
+import { jobPageSizes, pickedVisiblePages, printPasswordErrorKey, routePrint } from './print-route'
 import { readFileBytes } from './file-bytes'
 import { mayChangeProtection } from './protection-gate'
 import { PasswordDialog } from './PasswordDialog'
@@ -8821,20 +8821,23 @@ export default function App() {
         printAbortRef.current = controller
         try {
           const data = await readFileBytes(window.pdfApi, filePath)
-          const pdoc = await getDocument({ data, ...DOC_OPTS }).promise
+          const task = getDocument({ data, password: passwordRef.current, ...DOC_OPTS })
           try {
+            const pdoc = await task.promise
             await printPdf(pdoc, pages, {
               includeAnnotations,
               signal: controller.signal,
               onProgress: (done, total) => setPrintProgress({ done, total }),
             })
           } finally {
-            void pdoc.loadingTask.destroy()
+            void task.destroy()
           }
         } catch (err) {
           // A cancelled preparation prints nothing and is not an error
           if (!controller.signal.aborted) {
-            opFailed(err instanceof Error ? err.message : String(err))
+            const key = printPasswordErrorKey(err)
+            if (key) showNotice(t(key))
+            else opFailed(err instanceof Error ? err.message : String(err))
           }
         } finally {
           printAbortRef.current = null
@@ -8866,14 +8869,16 @@ export default function App() {
     path: filePath,
     pages,
     includeAnnotations: printAnnots,
+    password: passwordRef.current,
   })
 
-  const printLayoutFailureText = (failure: { error: string; code?: PrintLayoutErrorCode }) =>
-    failure.code
-      ? printLayoutIssueText(lang, { code: failure.code, message: failure.error })
-      : failure.error === PDF_PRINT_SAVE_RESTRICTED
-        ? t('printSaveRestricted')
-        : failure.error
+  const printLayoutFailureText = (failure: { error: string; code?: PrintLayoutErrorCode }) => {
+    const key = printPasswordErrorKey(failure.error)
+    if (key) return t(key)
+    if (failure.code)
+      return printLayoutIssueText(lang, { code: failure.code, message: failure.error })
+    return failure.error === PDF_PRINT_SAVE_RESTRICTED ? t('printSaveRestricted') : failure.error
+  }
 
   /**
    * Arranged print or save (any layout option on): pending edits are saved
@@ -8914,7 +8919,12 @@ export default function App() {
         }
       })
       if (result && !result.ok && !('aborted' in result)) {
-        setPrintJob({ progress: null, error: printLayoutFailureText(result) })
+        const error = printLayoutFailureText(result)
+        if (printDlg) setPrintJob({ progress: null, error })
+        else {
+          setPrintJob(PRINT_JOB_IDLE)
+          showNotice(error)
+        }
         return
       }
       setPrintJob(PRINT_JOB_IDLE)
@@ -8962,7 +8972,12 @@ export default function App() {
         bridge.preview({ options, editor: printLayoutEditor(pages ?? null) }),
       )
       if (!result) throw new Error('saving the pending edits failed')
-      if (!result.ok) throw new Error('aborted' in result ? 'canceled' : result.error)
+      if (!result.ok) {
+        if ('aborted' in result) throw new Error('canceled')
+        const error = printLayoutFailureText(result)
+        if (!signal.aborted && printPasswordErrorKey(result.error)) showNotice(error)
+        throw new Error(error)
+      }
       return result.faces.map((face) => face.png)
     } finally {
       signal.removeEventListener('abort', onAbort)
@@ -8991,7 +9006,13 @@ export default function App() {
       longSidePx,
       ...(overlays ? { overlays } : {}),
     })
-    if (!result.ok) throw new Error('aborted' in result ? 'canceled' : result.error)
+    signal.throwIfAborted()
+    if (!result.ok) {
+      if ('aborted' in result) throw new Error('canceled')
+      const error = printLayoutFailureText(result)
+      if (printPasswordErrorKey(result.error)) showNotice(error)
+      throw new Error(error)
+    }
     return { totalFaces: result.totalFaces, faceSizes: result.faceSizes, faces: result.faces }
   }
 

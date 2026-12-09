@@ -1847,7 +1847,10 @@ export interface PdfPrintLayoutEditor {
   path: string
   pages: number[] | null
   includeAnnotations: boolean
+  password?: string | undefined
 }
+
+export const PDF_PRINT_WRONG_PASSWORD = 'pdf:print-wrong-password'
 
 /**
  * The error `pdf:print-layout-save` answers for a file with permission
