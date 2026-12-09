@@ -156,13 +156,15 @@ import {
 } from './page-selection'
 import type { PageSelection } from './page-selection'
 import {
+  coverRowSpacing,
+  coverSpreadWidths,
   rowOfVisIdx,
   spreadAnchorScrollTop,
   spreadRows,
   spreadSwitchAnchor,
   stepPage,
 } from './spread'
-import type { SpreadAnchor, SpreadSwitch } from './spread'
+import type { SpreadAnchor, SpreadLayout, SpreadSwitch } from './spread'
 import {
   captureViewState,
   captureZoomAnchor,
@@ -410,6 +412,8 @@ import {
   saveDefaultView,
   openingView,
   clampScale,
+  loadSeparateCover,
+  saveSeparateCover,
 } from './view-config'
 import type { PageSize, FitMode, DefaultView } from './view-config'
 import { useVisibleSet, PdfPage, MarkupOverlay } from './PdfPage'
@@ -536,6 +540,7 @@ import {
   IconLink,
   IconNight,
   IconSpread,
+  IconSpreadCover,
   IconSinglePage,
   IconWatermark,
   IconProps,
@@ -811,6 +816,8 @@ export default function App() {
     `${lang}:${collapse.density}:${aiOn ? 1 : 0}`,
   )
   const [spread, setSpread] = useState<1 | 2>(1)
+  const [separateCover, setSeparateCover] = useState(loadSeparateCover)
+  const layout: SpreadLayout = spread === 2 && separateCover ? 'cover' : spread
   // side-by-side translation view; the revision rebuilds its tree after a save
   const [bilingualOn, setBilingualOn] = useState(false)
   // the side-by-side translation view is an AI view: it closes when AI is turned off
@@ -1618,10 +1625,10 @@ export default function App() {
   const visListOf = (ord: number[] | null) =>
     (ord ?? allSizes.map((_, i) => i)).filter((i) => !deletedRef.current.has(i))
 
-  const rows = useMemo(() => spreadRows(visList, spread), [visList, spread])
+  const rows = useMemo(() => spreadRows(visList, layout), [visList, layout])
 
   /** Visible position → row index */
-  const rowOfVis = useCallback((visIdx: number) => rowOfVisIdx(visIdx, spread), [spread])
+  const rowOfVis = useCallback((visIdx: number) => rowOfVisIdx(visIdx, layout), [layout])
   const fileName = filePath.split(/[\\/]/).pop() ?? filePath
 
   const rotDelta = useCallback(
@@ -2353,11 +2360,24 @@ export default function App() {
     [dispSize],
   )
 
+  const coverWidthsFor = useCallback(
+    (forRows: number[][]) => coverSpreadWidths(forRows, (i) => dispSize(i).width),
+    [dispSize],
+  )
+  const coverWidths = useMemo(
+    () => (layout === 'cover' ? coverWidthsFor(rows) : null),
+    [layout, rows, coverWidthsFor],
+  )
+  const coverSlots: [number, number] | null = coverWidths && [
+    Math.floor(coverWidths[0] * scale),
+    Math.floor(coverWidths[1] * scale),
+  ]
+
   /** Cumulative row-top offset (with gaps), shared by scroll positioning and current-page calc */
   const rowTop = useCallback(
     (rowIdx: number) => {
       let y = PAGE_GAP
-      for (let i = 0; i < rowIdx; i++) y += rowSize(rows[i]!).height * scale + PAGE_GAP
+      for (let i = 0; i < rowIdx; i++) y += Math.floor(rowSize(rows[i]!).height * scale) + PAGE_GAP
       return y
     },
     [rows, rowSize, scale],
@@ -2490,7 +2510,7 @@ export default function App() {
 
   /** Scale the current fit mode gives `forRows`, or null with no fit mode */
   const fitScaleFor = useCallback(
-    (forRows: number[][]): number | null => {
+    (forRows: number[][], forLayout: SpreadLayout): number | null => {
       const mode = fitModeRef.current
       const el = scrollRef.current
       if (!mode || !el || forRows.length === 0) return null
@@ -2502,23 +2522,25 @@ export default function App() {
         SCROLL_PAD * 2 -
         (noteMarginOn ? NOTE_MARGIN_W + PAGE_GAP : 0) -
         bilingual.extraWidth
+      const cover = forLayout === 'cover' ? coverWidthsFor(forRows) : null
+      const widthScale = cover ? (availW - PAGE_GAP) / (cover[0] + cover[1]) : availW / maxW
       return mode === 'width'
-        ? clampScale(availW / maxW)
+        ? clampScale(widthScale)
         : clampScale(
             Math.min(
-              availW / maxW,
+              widthScale,
               (el.clientHeight - PAGE_GAP * 2) / Math.max(...dims.map((s) => s.height)),
             ),
           )
     },
-    [rowSize, noteMarginOn, bilingual.extraWidth],
+    [rowSize, noteMarginOn, bilingual.extraWidth, coverWidthsFor],
   )
   const recomputeFit = useCallback(() => {
-    const next = fitScaleFor(rows)
+    const next = fitScaleFor(rows, layout)
     if (next === null) return
     anchorZoomScroll(next)
     setScale(next)
-  }, [rows, fitScaleFor, anchorZoomScroll])
+  }, [rows, layout, fitScaleFor, anchorZoomScroll])
 
   useEffect(() => {
     if (status !== 'ready') return
@@ -2636,28 +2658,34 @@ export default function App() {
     )
   /** Where the last switch left the view, so switching straight back returns to
    *  the same page rather than to the first page of its pair */
-  const lastSpreadSwitchRef = useRef<SpreadSwitch | null>(null)
+  const lastSpreadSwitchRef = useRef<(SpreadSwitch & { pages: number[] }) | null>(null)
   /** Every view-mode button goes through here: the same scrollTop means a different
    *  page once the rows are re-paired, so the spot is carried as a page instead. */
-  const applyViewMode = (next: { spread: 1 | 2; bilingual: boolean }) => {
+  const applyViewMode = (next: { spread: 1 | 2; bilingual: boolean }, cover = separateCover) => {
+    const nextLayout = next.spread === 2 && cover ? 'cover' : next.spread
     const el = scrollRef.current
-    if (next.spread !== spread && el) {
+    if (nextLayout !== layout && el) {
+      const last = lastSpreadSwitchRef.current
       spreadAnchorRef.current = spreadSwitchAnchor({
-        last: lastSpreadSwitchRef.current,
+        last: last?.pages === visList ? last : null,
         scrollTop: el.scrollTop,
         rowHeights: renderedRowHeights(el),
         gap: PAGE_GAP,
-        spread,
+        spread: layout,
         pageCount,
       })
       // Fit to the new rows in the same commit: the fit recompute would otherwise
       // move the spot through the zoom anchor, which works on unfloored sizes and
       // drifts tens of px by page ~250
-      const fit = fitScaleFor(spreadRows(visList, next.spread))
+      const fit = fitScaleFor(spreadRows(visList, nextLayout), nextLayout)
       if (fit !== null) setScale(fit)
     }
     setSpread(next.spread)
     setBilingualOn(next.bilingual)
+    if (cover !== separateCover) {
+      setSeparateCover(cover)
+      saveSeparateCover(cover)
+    }
   }
   // A layout effect, so the spot is back before the first paint of the new rows
   useLayoutEffect(() => {
@@ -2666,10 +2694,15 @@ export default function App() {
     spreadAnchorRef.current = null
     const el = scrollRef.current
     if (!el || rows.length === 0) return
-    el.scrollTop = spreadAnchorScrollTop(anchor, renderedRowHeights(el), PAGE_GAP, spread)
+    el.scrollTop = spreadAnchorScrollTop(anchor, renderedRowHeights(el), PAGE_GAP, layout)
     // read back: the document end may have clamped the write
-    lastSpreadSwitchRef.current = { anchor, spread, scrollTop: el.scrollTop }
-  }, [spread, rows])
+    lastSpreadSwitchRef.current = {
+      anchor,
+      spread: layout,
+      scrollTop: el.scrollTop,
+      pages: visList,
+    }
+  }, [layout, rows, visList])
 
   // ---- presentation (F5 / Ctrl+F5): the viewer alone in fullscreen ----
 
@@ -10085,7 +10118,7 @@ export default function App() {
           el.scrollTop += action.delta
           break
         case 'stepPage': {
-          const target = stepPage(visList, spread, currentPage, action.dir)
+          const target = stepPage(visList, layout, currentPage, action.dir)
           scrollToPage(target)
           if (inThumbs) {
             const thumbEl = thumbsRef.current?.querySelector<HTMLElement>(
@@ -10796,6 +10829,20 @@ export default function App() {
           <span className="rb-big-icon">{spread === 2 ? <IconSinglePage /> : <IconSpread />}</span>
           <span>{spread === 2 ? t('singlePage') : t('twoPage')}</span>
         </button>
+        {spread === 2 && (
+          <button
+            className={`rb-big${separateCover ? ' active' : ''}`}
+            data-tip={t('separateCover')}
+            aria-label={t('separateCover')}
+            aria-pressed={separateCover}
+            onClick={() => applyViewMode({ spread, bilingual: bilingualOn }, !separateCover)}
+          >
+            <span className="rb-big-icon">
+              <IconSpreadCover />
+            </span>
+            <span>{t('separateCover')}</span>
+          </button>
+        )}
         {aiOn && (
           <button
             className={`rb-big${bilingualOn ? ' active' : ''}`}
@@ -12792,9 +12839,16 @@ export default function App() {
                 // Comments margin geometry: pin anchors relative to the margin column,
                 // which sits one flex gap right of the row's pages
                 const rowWidths = row.map((i) => Math.floor(dispSize(i).width * scale))
-                const rowW = rowWidths.reduce((a, b) => a + b, 0) + PAGE_GAP * (row.length - 1)
+                const [startSpace, endSpace] = coverSlots
+                  ? coverRowSpacing(rowWidths, r, coverSlots, PAGE_GAP)
+                  : [0, 0]
+                const rowW =
+                  startSpace +
+                  rowWidths.reduce((a, b) => a + b, 0) +
+                  PAGE_GAP * (row.length - 1) +
+                  endSpace
                 const pageOffset = (i: number) =>
-                  rowWidths.slice(0, i).reduce((a, b) => a + b, 0) + PAGE_GAP * i
+                  startSpace + rowWidths.slice(0, i).reduce((a, b) => a + b, 0) + PAGE_GAP * i
                 const pinAnchor = (
                   pageIdxInRow: number,
                   geom: PageGeom,
@@ -12840,7 +12894,7 @@ export default function App() {
                     : null
                 return (
                   <div key={r} ref={setRowRef(r)} data-idx={r} className="pdf-row">
-                    {row.map((origIdx) => {
+                    {row.map((origIdx, i) => {
                       const size = dispSize(origIdx)
                       const geom = pageGeom(origIdx)
                       return (
@@ -12860,6 +12914,9 @@ export default function App() {
                             {
                               width: Math.floor(size.width * scale),
                               height: Math.floor(size.height * scale),
+                              marginInlineStart: i === 0 && startSpace ? startSpace : undefined,
+                              marginInlineEnd:
+                                i === row.length - 1 && endSpace ? endSpace : undefined,
                               '--scale-factor': scale,
                             } as CSSProperties
                           }
