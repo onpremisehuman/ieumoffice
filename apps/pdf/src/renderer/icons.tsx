@@ -307,6 +307,12 @@ export const IconSpread = () => (
     <rect x="13" y="6" width="6.5" height="12" rx="1" />
   </Icon>
 )
+export const IconSpreadCover = () => (
+  <Icon>
+    <rect x="4.5" y="6" width="6.5" height="12" rx="1" strokeDasharray="2 2" />
+    <rect x="13" y="6" width="6.5" height="12" rx="1" />
+  </Icon>
+)
 export const IconSinglePage = () => (
   <Icon>
     <rect x="6.81" y="4.5" width="10.38" height="15" rx="1.15" />
