@@ -58,6 +58,20 @@ describe('the shell wiring', () => {
     expect(index).toMatch(/openGenerateTargetTab\(handoff\)/)
   })
 
+  it('registers the new tab and its source paths with the Drive send guard', () => {
+    const index = src('../src/main/index.ts')
+    const setup = index.slice(index.indexOf('configureGenerateWindow({'))
+    expect(setup).toMatch(
+      /openGenerateTargetTab\(handoff\)[\s\S]*?driveService\?\.trackMaterials\(\s*contents,\s*handoff\.materials\.map\(\(material\) => material\.path\),?\s*\)/,
+    )
+    expect(setup).toMatch(
+      /openConversionResult\(doc\)[\s\S]*?driveService\?\.trackMaterials\(contents, doc\.sources\)/,
+    )
+    const drive = src('../src/main/drive/drive-ipc.ts')
+    expect(drive).toContain('isDrivePath: (path) => files.inCache(path)')
+    expect(drive).toContain("setAiRunGuard('drive', runGuard.check)")
+  })
+
   it('drops a request with the tab that never took it', () => {
     const tabs = src('../src/main/tab-manager.ts')
     const removeTab = tabs.slice(tabs.indexOf('private removeTab('))

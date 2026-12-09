@@ -8,6 +8,7 @@ Markdown 에디터다. 일반 `.md` 파일 위에서 TipTap 블록 편집기를 
 - 메인 프로세스(`src/main/markdown-main.ts`와 주변): 열기·저장, 문서가 소유한 자산 폴더 관리(`asset-lifecycle.ts`), 이미지 호스트 업로드(`image-host.ts`), 이미지 내보내기 세션(`image-export.ts`), PDF 인쇄(`print-pdf.ts`), 변환 임시 세션(`conversion-lifecycle.ts`), ODT 내보내기(`odt-export.ts`), PDF 편집기의 "노트에 넣기"를 받는 대기열(`note-append.ts`, 화면 쪽은 `src/renderer/note-append.ts`).
 - 공유 계약 `src/shared/`: IPC(`ipc.ts`의 `MARKDOWN_CHANNELS`), 열기 방식 판정(`text-mode.ts`), 원문 형식 보존(`source-text.ts`).
 - Markdown의 AI: 패널(`src/renderer/ai/AiPanel.tsx`), skill과 도구(`markdown-skill.ts`, `tools.ts`, `doc-writer.ts`, `search-skill.ts`), 막힌 실행과 이미지 도구 판정(`ai-connection.ts`), 연결 상태(`subscription-client.ts`), 가림 표시(`src/renderer/editor/redact.ts`).
+- 창 나누기(결정 0228): 도구 모음의 **분할**과 껍데기의 같은 문서 나누기 요청이 보이는 대로 편집 화면(`.editor-panes` 안의 `.editor-scroll`)에 `@genoffice/ui`의 `LiveSplit`을 연다. 원문 보기(옆 원문 창, `.txt`·`.json`)와는 함께 쓰지 않는다.
 
 ## 맡지 않는 것 (경계)
 
@@ -34,6 +35,8 @@ Markdown 에디터다. 일반 `.md` 파일 위에서 TipTap 블록 편집기를 
 - **AI 끄기(설정 › 편집기와 AI, 결정 0143).** preload는 선택의 읽기·구독(`get`, `onChange`)만 내보내고 바꾸기·모두 멈추기는 내보내지 않는다. 화면은 `renderer/ai-visibility.tsx`(`aiVisible(useAppChoice(...))`)로 AI 창과 리본의 AI 입구를 그리지 않는다. 대화는 공용 `ai:stream`이 거절·작업 등록을 맡고, 이 뒷단의 그림 생성·미디어 분석은 AI가 꺼져 있으면 거절하고 도는 동안 `registerAiJob`으로 올린다(`markdown-main.ts`).
 
 ## 이 모듈의 방식
+
+- 목록 항목 안에서 코드 블록 뒤에 이어지는 글도 같은 항목의 문단으로 연다. `StyledListItem`은 Marked가 촘촘한 목록에서 만든 블록 위치의 `text` 토큰을 문단 토큰으로 바꾼다.
 
 - **발표 모드는 문서만 남긴다.** F5는 HTML 전체화면으로 열고 리본·AI 창·개요/백링크 패널·상태 표시줄을 숨긴다. 원문 보기(`sourceViewOpen`)가 열려 있었으면 닫았다가 발표가 끝날 때 다시 연다. 발표 중에는 편집기를 읽기 전용으로 둔다(`editor.setEditable(false)`). Esc·F5로 끝나며, OS에서 전체화면이 풀려도 같은 복원을 한다. `.txt`·`.json`처럼 블록 편집기가 없는 파일은 발표하지 않는다. 키 판정은 `@genoffice/ui`의 `presentationKeyOf` 하나다.
 - 링크는 `window.open`으로 열고, 그 창구는 메인이 `shell.openExternal`로 넘긴다. 편집 중에는 Ctrl/Cmd+클릭, 발표(F5)처럼 읽기 전용일 때는 그냥 클릭이다(`linkOpen.ts`의 `externalLinkTarget`이 http·https·mailto만 통과시킨다). 앵커의 기본 이동은 막는다. 편집 중에 링크를 그냥 처음 클릭하면 Ctrl/⌘+클릭 안내를 한 번 띄운다(`linkOpenHint`).

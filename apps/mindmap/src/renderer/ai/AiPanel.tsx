@@ -17,6 +17,8 @@
  */
 import {
   aiPanelWidthAtPointer,
+  AiAttachMenu,
+  AiPanelHeader,
   AiPanelSideButton,
   AiBlockedNotice,
   AiChangesCard,
@@ -27,23 +29,35 @@ import {
   AiInputTruncatedNotice,
   AiMark,
   AiModelPicker,
+  AiAssistantBody,
+  AiQuestionCard,
+  AiQuestionReceipt,
+  isQuestionToolActivity,
+  AiReplyFooter,
+  openGenerateForCurrentDocument,
+  useAiInlineQuestions,
+  AiScrollToBottom,
   AiToolsUnsupportedNotice,
   type AiModelPickerBridge,
   AiQueueStrip,
   AI_QUEUE_LABELS,
   AiSubscriptionUsageLine,
+  AiWorkSteps,
+  formatStalledRunSummary,
+  useAiEscapeStop,
+  IconArrowUp,
+  IconStop,
+  AiEmptyHints,
   aiSubscriptionText,
   AiReplyProgress,
   AiUsageChip,
   addTokenUsage,
   type AiTokenUsageView,
   createFileNav,
-  Markdown,
   useAiSendGate,
   useChatRunQueue,
-  DriveAttachButton,
+  useScrollToBottom,
   type DriveAttachPicked,
-  DocAttachButton,
   McpPermissionCard,
   McpServerButton,
   useMcpWindow,
@@ -98,6 +112,7 @@ import {
   toolStepLabel,
 } from '@genoffice/agent-core'
 import type { AgentImage, IpcStreamError } from '@genoffice/agent-core'
+import type { Lang } from '@genoffice/i18n'
 import type {
   AddFolderResult,
   ChatMessage,
@@ -126,11 +141,14 @@ import { createElectronTransport } from './transport'
 import { blockedRunFor, mergeSubscriptionUsage, type BlockedRun } from './connection'
 import { useSubscriptionConnection } from './subscription-client'
 import { blankNewMapSheet, type MapAiHost, MapTurn, revertTurn } from './map-tools'
-import { addRun, revertChain, revertsLater, type RunChange, settleRuns } from './run-changes'
-import sendEnterOn from './assets/send-enter-on.png'
-import sendEnterOff from './assets/send-enter-off.png'
-import sendStop from './assets/send-stop.png'
-import attachIcon from './assets/attach-icon.png'
+import {
+  addRun,
+  revertChain,
+  revertsLater,
+  type MindmapChangeLine,
+  type RunChange,
+  settleRuns,
+} from './run-changes'
 import fileDocumentIcon from './assets/file-document.png'
 import fileExcelIcon from './assets/file-excel.png'
 import fileGeneralIcon from './assets/file-general.png'
@@ -254,13 +272,142 @@ export function nameFromRequest(text: string): string {
   return clean.length > 40 ? `${clean.slice(0, 40).trimEnd()}…` : clean
 }
 
+const MAX_MINDMAP_CHANGE_LINES = 24
+
+function findTopicTitle(
+  root: { id: string; title?: string; children?: { attached?: readonly unknown[] } } | undefined,
+  targetId: string,
+): string | null {
+  if (!root) return null
+  if (root.id === targetId) return root.title?.trim() || targetId
+  const attached = root.children?.attached
+  if (Array.isArray(attached)) {
+    for (const child of attached) {
+      const found = findTopicTitle(
+        child as { id: string; title?: string; children?: { attached?: readonly unknown[] } },
+        targetId,
+      )
+      if (found !== null) return found
+    }
+  }
+  return null
+}
+
+function collectMindmapChangeLines(host: MapAiHost, turn: MapTurn): MindmapChangeLine[] {
+  const session = host.session()
+  const lines: MindmapChangeLine[] = []
+  for (const [sheetKey, ids] of turn.topics) {
+    let root:
+      { id: string; title?: string; children?: { attached?: readonly unknown[] } } | undefined
+    try {
+      root = session?.sheet(sheetKey)?.rootTopic as typeof root
+    } catch {
+      root = undefined
+    }
+    for (const topicId of ids) {
+      if (lines.length >= MAX_MINDMAP_CHANGE_LINES) return lines
+      const title = findTopicTitle(root, topicId) ?? topicId
+      const clipped = title.length > 56 ? `${title.slice(0, 55)}…` : title
+      lines.push({
+        kind: 'named',
+        to: clipped,
+        showable: true,
+        sheetKey,
+        topicId,
+      })
+    }
+  }
+  return lines
+}
+
 interface ToolActivity {
   name: string
   summary: string
   /** still executing: rendered as a running row, replaced in place when the tool finishes */
   running?: boolean
   isError?: boolean
+  /** the call's input as JSON: kept for a question card call only, so a reopened chat can draw it */
+  input?: string
   output?: string
+  /** Hide intermediate self-correcting retry failures from the normal step timeline */
+  hiddenFromSteps?: boolean | undefined
+}
+
+/** a question card call keeps its input and output up to the store's own cut (spec 5.1) */
+const QUESTION_TOOL_FIELD_MAX_CHARS = 16_000
+
+/** a tool call's input as the transcript keeps it (undefined when it cannot be written out) */
+function toolInputText(input: unknown): string | undefined {
+  if (input === undefined || input === null) return undefined
+  try {
+    const text = typeof input === 'string' ? input : JSON.stringify(input)
+    return text ? text.slice(0, QUESTION_TOOL_FIELD_MAX_CHARS) : undefined
+  } catch {
+    return undefined
+  }
+}
+
+/**
+ * A tool's activity as the transcript keeps and shows it: a question card call
+ * keeps its input and whole output (a reopened chat draws it as a read-only
+ * card); any other tool keeps a short output only, as before.
+ */
+function keptToolActivity(tool: {
+  name: string
+  summary: string
+  isError?: boolean
+  hiddenFromSteps?: boolean
+  input?: unknown
+  output?: string
+}): ToolActivity {
+  const question = isQuestionToolActivity(tool)
+  const input = question ? toolInputText(tool.input) : undefined
+  const max = question ? QUESTION_TOOL_FIELD_MAX_CHARS : TOOL_OUTPUT_MAX_CHARS
+  return {
+    name: tool.name,
+    summary: tool.summary,
+    isError: tool.isError,
+    ...(tool.hiddenFromSteps ? { hiddenFromSteps: true } : {}),
+    ...(input !== undefined ? { input } : {}),
+    output: tool.output ? tool.output.slice(0, max) : undefined,
+  }
+}
+
+/**
+ * A reply's tool steps. In a reopened chat each question card call is drawn in
+ * its place as the read-only card (spec 5.1); live, the card shows below the chat.
+ */
+function ReplyToolSteps({
+  lang,
+  tools,
+  restored,
+  isError,
+}: {
+  lang: Lang
+  tools: ToolActivity[]
+  restored: boolean
+  isError?: boolean | undefined
+}): ReactNode {
+  if (!restored) return <AiWorkSteps lang={lang} steps={tools} isError={isError} />
+  const parts: ReactNode[] = []
+  let steps: ToolActivity[] = []
+  const flush = () => {
+    if (steps.length === 0) return
+    parts.push(
+      <AiWorkSteps key={`s-${parts.length}`} lang={lang} steps={steps} isError={isError} />,
+    )
+    steps = []
+  }
+  for (const tool of tools) {
+    if (!isQuestionToolActivity(tool)) {
+      steps.push(tool)
+      continue
+    }
+    flush()
+    parts.push(<AiQuestionReceipt key={`q-${parts.length}`} lang={lang} activity={tool} />)
+  }
+  flush()
+  return parts
 }
 
 interface ChatEntry {
@@ -289,6 +436,8 @@ interface ChatEntry {
   otherEditorTools?: { editor: ProjectEditor; fileRef?: string; count: number }
   /** the last reply of a run that changed the map: the id of its card's run */
   changes?: number
+  /** read back from a saved chat: its question cards are read-only */
+  restored?: boolean
 }
 
 /** A project chat's message as this panel shows it */
@@ -298,16 +447,8 @@ function chatEntryOf(entry: ProjectChatEntry & { skillProposals?: string[] }): C
   return {
     role: entry.role,
     text: entry.text,
-    ...(entry.tools && entry.tools.length > 0
-      ? {
-          tools: entry.tools.map((tool) => ({
-            name: tool.name,
-            summary: tool.summary,
-            isError: tool.isError,
-            output: tool.output ? tool.output.slice(0, TOOL_OUTPUT_MAX_CHARS) : undefined,
-          })),
-        }
-      : {}),
+    restored: true,
+    ...(entry.tools && entry.tools.length > 0 ? { tools: entry.tools.map(keptToolActivity) } : {}),
     ...(attachments ? { attachments } : {}),
     ...(skills.length > 0 ? { skills } : {}),
     ...(entry.skillProposals ? { skillProposals: entry.skillProposals } : {}),
@@ -419,6 +560,7 @@ export function AiPanel({
   onHandedRunDoneRef.current = onHandedRunDone
   const [chat, setChat] = useState<ChatEntry[]>([])
   const [prompt, setPrompt] = useState('')
+  const inlineQuestions = useAiInlineQuestions()
   const [busy, setBusy] = useState(false)
   /** Claude / Codex connection: live statuses and the connect-card actions */
   const subscription = useSubscriptionConnection()
@@ -457,6 +599,7 @@ export function AiPanel({
     settings: aiSettings,
     statuses: subscription.statuses,
     store: MODEL_BRIDGE,
+    holdOnCheckFailure: true,
     start: (held) => {
       send(held.text, held.attachments, held.skillUse)
     },
@@ -574,7 +717,6 @@ export function AiPanel({
   /** a reply runs (set at once by `send`, before the state renders) */
   const busyRef = useRef(busy)
   busyRef.current = busy
-  const [copiedIdx, setCopiedIdx] = useState<number | null>(null)
   /** the runs that changed the map, oldest first: each one's card can take it back */
   const [turns, setTurns] = useState<RunChange<MapTurn>[]>([])
   const [reverting, setReverting] = useState(false)
@@ -588,6 +730,11 @@ export function AiPanel({
   const chatRef = useRef<HTMLDivElement>(null)
   const inputRef = useRef<HTMLTextAreaElement>(null)
   const stickToBottomRef = useRef(true)
+  const {
+    showButton: showScrollBottom,
+    onScroll: onScrollBottom,
+    scrollToBottom,
+  } = useScrollToBottom(chatRef)
   const [attachments, setAttachments] = useState<AttachmentMeta[]>([])
   const attachmentsRef = useRef(attachments)
   attachmentsRef.current = attachments
@@ -914,6 +1061,7 @@ export function AiPanel({
               .map((attachment) => attachment.name),
         }),
         createSearchSkill(),
+        inlineQuestions.askQuestionsSkill,
         createFilesSkill(availableAttachments),
         // the person's skills: use_skill, read_skill_file, propose_skill (app-run tools)
         ...panelUserSkills({
@@ -958,15 +1106,20 @@ export function AiPanel({
           const runId = runChangeRef.current
           if (execution.mutated && runId !== null && turnRef.current) {
             const count = turnRef.current.topicCount
-            setTurns((prev) => prev.map((run) => (run.id === runId ? { ...run, count } : run)))
+            const lines = collectMindmapChangeLines(hostRef.current, turnRef.current)
+            setTurns((prev) =>
+              prev.map((run) => (run.id === runId ? { ...run, count, lines } : run)),
+            )
             showMarksRef.current(runId, turnRef.current)
           }
-          const activity: ToolActivity = {
+          const activity = keptToolActivity({
             name: call.name,
             summary: execution.summary,
             isError: execution.isError,
-            output: execution.output?.slice(0, TOOL_OUTPUT_MAX_CHARS),
-          }
+            hiddenFromSteps: execution.hiddenFromSteps,
+            input: call.input,
+            output: execution.output,
+          })
           runToolsRef.current.push(activity)
           patchLast((last) => {
             // the running row pushed by onToolStart is swapped out (a call that never ran has none)
@@ -984,10 +1137,12 @@ export function AiPanel({
           setSessionUsage((prev) => addTokenUsage(prev, usage))
           patchLast({ usage: runUsageRef.current })
         },
-        onDone: ({ text, cancelled, turnLimit, truncated }) => {
-          const base = turnLimit
-            ? [text, tGlobal('aiTurnLimit')].filter(Boolean).join('\n\n')
-            : text || (cancelled ? tGlobal('aiStopped') : '')
+        onDone: ({ text, cancelled, turnLimit, truncated, stalled }) => {
+          const base = stalled
+            ? formatStalledRunSummary(langRef.current, runToolsRef.current)
+            : turnLimit
+              ? [text, tGlobal('aiTurnLimit')].filter(Boolean).join('\n\n')
+              : text || (cancelled ? tGlobal('aiStopped') : '')
           const final = truncated
             ? [base, tGlobal('aiTruncatedNote')].filter(Boolean).join('\n\n')
             : base
@@ -1100,12 +1255,8 @@ export function AiPanel({
           return msgs.map((m) => ({
             role: m.role,
             text: m.text,
-            tools: m.tools?.map((tool) => ({
-              name: tool.name,
-              summary: tool.summary,
-              isError: tool.isError,
-              output: tool.output ? tool.output.slice(0, TOOL_OUTPUT_MAX_CHARS) : undefined,
-            })),
+            restored: true,
+            tools: m.tools?.map(keptToolActivity),
             attachments: restoredAtts(m),
             ...(m.role === 'user' && skillChipRefsOf(m.skills).length > 0
               ? { skills: skillChipRefsOf(m.skills) }
@@ -1169,6 +1320,7 @@ export function AiPanel({
     const el = chatRef.current
     if (!el) return
     stickToBottomRef.current = el.scrollHeight - el.scrollTop - el.clientHeight < 48
+    onScrollBottom()
   }
 
   /** a request made before this window's project was known: sent once it is */
@@ -1198,6 +1350,8 @@ export function AiPanel({
     if (!sendGate.admit({ text: instruction, attachments: attachmentsOverride, skillUse })) {
       return false
     }
+    // a new message closes a card still waiting (its call answers "skip") and allows a new one
+    inlineQuestions.supersedeOpen()
     lastStreamErrorRef.current = null
     setInputTruncated(false)
     // a new run: the last one's marks come off the map
@@ -1315,6 +1469,9 @@ export function AiPanel({
     }
     msgQueue.enqueue(text, { atts, skillUse })
     setPrompt('')
+    // a message sent while a card waits closes it: the run goes on without the answer
+    // (and cannot ask again in this run)
+    inlineQuestions.closeOpenCard()
   }
 
   /** the composer's send: the typed text goes out with the chosen skills */
@@ -1336,6 +1493,14 @@ export function AiPanel({
     if (loop?.busy) loop.cancel()
     else cancelPendingSend()
   }
+
+  useAiEscapeStop({
+    busy,
+    onStop: stop,
+    isBlocked: () =>
+      document.fullscreenElement !== null ||
+      document.querySelector('.mindmap-node-editor, .topic-editor') !== null,
+  })
 
   const retry = (): void => {
     send(runInstructionRef.current, [], lastSkillUseRef.current)
@@ -1377,6 +1542,8 @@ export function AiPanel({
     skills.resetConversation()
     skillCards.reset()
     skillTemplates.reset()
+    // question cards belong to the chat: an open one answers skip, all states go
+    inlineQuestions.resetConversation()
     attachmentsRef.current = []
     setAttachments([])
     setAttachNotice(null)
@@ -1715,12 +1882,6 @@ export function AiPanel({
     void aiApi().openSourcePath?.(path)
   })
 
-  const copyMessage = (text: string, idx: number): void => {
-    void navigator.clipboard?.writeText(text)
-    setCopiedIdx(idx)
-    window.setTimeout(() => setCopiedIdx((cur) => (cur === idx ? null : cur)), 1200)
-  }
-
   /** Takes back the run `id` and every later one still applied, newest first. */
   const revert = (id: number): void => {
     if (busy || reverting) return
@@ -1740,6 +1901,18 @@ export function AiPanel({
     })()
   }
 
+  const focusChangeLine = (line: MindmapChangeLine | undefined): void => {
+    if (!line?.sheetKey || !line.topicId) return
+    const h = hostRef.current
+    if (h.activeSheetKey() !== line.sheetKey) h.showSheet(line.sheetKey)
+    const focused = h.controllerOf(line.sheetKey)?.focusTopic(line.topicId)
+    if (!focused) {
+      window.setTimeout(() => {
+        hostRef.current.controllerOf(line.sheetKey!)?.focusTopic(line.topicId!)
+      }, 60)
+    }
+  }
+
   /** The card under the last reply of a run that changed the map. */
   const changesCard = (id: number): ReactElement | null => {
     const run = turns.find((each) => each.id === id)
@@ -1749,6 +1922,8 @@ export function AiPanel({
         lang={lang}
         state={run.state}
         count={run.count > 0 ? run.count : undefined}
+        lines={run.lines}
+        onShowLine={(idx) => focusChangeLine(run.lines?.[idx])}
         canRevert={!busy && !reverting}
         revertsLater={revertsLater(turns, id)}
         onRevert={() => revert(id)}
@@ -1828,43 +2003,45 @@ export function AiPanel({
         aria-orientation="vertical"
         aria-label={aiSubscriptionText(lang, 'aiAssistant')}
       />
-      <header className="ai-panel-header">
-        <span className="ai-panel-title">
-          <AiMark size={22} />
-          {aiSubscriptionText(lang, 'aiAssistant')}
-        </span>
-        <div className="ai-panel-header-actions">
-          {projectChatMenu}
-          <AiPanelSideButton
-            lang={lang}
-            onMove={(side) => window.mindmapApi.setAiPanelPrefs({ side })}
-          />
-          {chat.length > 0 && (
+      <AiPanelHeader
+        lang={lang}
+        chatMenu={projectChatMenu}
+        actions={
+          <>
+            <AiPanelSideButton
+              lang={lang}
+              onMove={(side) => window.mindmapApi.setAiPanelPrefs({ side })}
+            />
+            {chat.length > 0 && (
+              <button
+                type="button"
+                className="ai-header-btn"
+                onClick={newChat}
+                data-tip={t('aiNewChat')}
+                aria-label={t('aiNewChat')}
+              >
+                <IconNewChat />
+              </button>
+            )}
             <button
               type="button"
-              className="ai-header-btn"
-              onClick={newChat}
-              data-tip={t('aiNewChat')}
-              aria-label={t('aiNewChat')}
+              className="ai-header-btn ai-panel-collapse"
+              onClick={onCollapse}
+              data-tip={t('aiCollapsePanel')}
+              aria-label={t('aiCollapsePanel')}
             >
-              <IconNewChat />
+              <IconCollapse />
             </button>
-          )}
-          <button
-            type="button"
-            className="ai-header-btn ai-panel-collapse"
-            onClick={onCollapse}
-            data-tip={t('aiCollapsePanel')}
-            aria-label={t('aiCollapsePanel')}
-          >
-            <IconCollapse />
-          </button>
-        </div>
-      </header>
+          </>
+        }
+      />
 
       <div className="ai-chat" ref={chatRef} onScroll={onChatScroll}>
         {chat.length === 0 && (
           <div className="ai-chat-empty">
+            <div className="ai-chat-empty-badge">
+              <AiMark size={24} />
+            </div>
             <div className="ai-chat-empty-title">{t('aiEmptyTitle')}</div>
             <div className="ai-chat-empty-body">{t('aiEmptyBody')}</div>
             <div className="ai-starter-list">
@@ -1882,6 +2059,7 @@ export function AiPanel({
                 </button>
               ))}
             </div>
+            <AiEmptyHints lang={lang} showSkill={Boolean(skills.composer)} showDocMention />
           </div>
         )}
         {chat.map((entry, i) => {
@@ -1933,6 +2111,14 @@ export function AiPanel({
               key={i}
               className={`ai-msg ai-msg-assistant${entry.isError ? ' ai-msg-error' : ''}${entry.streaming ? ' ai-msg-streaming' : ''}`}
             >
+              {hasTools && (
+                <ReplyToolSteps
+                  lang={lang}
+                  tools={entry.tools!}
+                  restored={!!entry.restored}
+                  isError={entry.isError}
+                />
+              )}
               {entry.blocked ? (
                 <AiBlockedNotice
                   kind={entry.blocked.kind}
@@ -1948,52 +2134,92 @@ export function AiPanel({
               ) : (
                 entry.text && (
                   <div dir="auto">
-                    <Markdown text={entry.text} navs={[fileNav]} />
+                    <AiAssistantBody
+                      lang={lang}
+                      text={entry.text}
+                      navs={[fileNav]}
+                      streaming={entry.streaming}
+                      restored={entry.restored}
+                      questionStatus={inlineQuestions.textCardStates[`m-${i}`]?.status}
+                      questionAnswer={inlineQuestions.textCardStates[`m-${i}`]?.answer}
+                      onQuestionSubmit={(view, answer) => {
+                        inlineQuestions.markTextCard(`m-${i}`, 'submitted', answer)
+                        send(inlineQuestions.formatFollowUp(lang, view, answer))
+                      }}
+                      onQuestionSkip={(view) => {
+                        inlineQuestions.markTextCard(`m-${i}`, 'skipped')
+                        send(inlineQuestions.formatFollowUp(lang, view, { kind: 'skip' }))
+                      }}
+                    />
                   </div>
                 )
               )}
-              {hasTools && <ToolChipList tools={entry.tools!} />}
               {projectLinesOfReply}
               <SkillUsedNotes tools={entry.tools} />
               {entry.skillProposals?.map((key) => skillCards.render(key))}
               {entry.changes !== undefined && changesCard(entry.changes)}
-              {entry.usage && (
-                <div className="ai-message-usage">
-                  <AiUsageChip usage={entry.usage} lang={lang} />
-                </div>
-              )}
-              <AiReplyProgress reply={entry} thinking={t('aiThinking')} working={t('aiWorking')} />
-              {showToolbar && (
-                <div className="ai-msg-toolbar">
-                  <button
-                    type="button"
-                    className="ai-msg-tool-btn"
-                    onClick={() => copyMessage(entry.text, i)}
-                    aria-label={t('aiCopyReplyTitle')}
-                    data-tip={t('aiCopyReplyTitle')}
-                  >
-                    {copiedIdx === i ? <IconCheck /> : <IconCopy />}
-                  </button>
-                  {isLast && !busy && runInstructionRef.current && (
-                    <button
-                      type="button"
-                      className="ai-msg-tool-btn"
-                      onClick={retry}
-                      aria-label={t('aiRegenerateTitle')}
-                      data-tip={t('aiRegenerateTitle')}
-                    >
-                      <IconRegenerate />
-                    </button>
-                  )}
-                </div>
+              <AiReplyProgress
+                reply={entry}
+                thinking={t('aiThinking')}
+                working={t('aiWorking')}
+                paused={inlineQuestions.waitingForPerson}
+              />
+              {(showToolbar || entry.usage) && (
+                <AiReplyFooter
+                  lang={lang}
+                  isLast={isLast}
+                  copyText={showToolbar ? entry.text : undefined}
+                  onRetry={
+                    showToolbar && isLast && !busy && runInstructionRef.current ? retry : undefined
+                  }
+                  usage={entry.usage}
+                  nextSteps={
+                    isLast
+                      ? {
+                          context: {
+                            aiVisible: true,
+                            streaming: Boolean(entry.streaming),
+                            completedNormally: !entry.isError && !entry.blocked,
+                            editorKind: 'mindmap',
+                            editedDocument: entry.changes !== undefined,
+                            qualityIssueCount: 0,
+                            usedSkillName: entry.skills?.[0]?.title,
+                            canGenerateOtherDoc: true,
+                            hasSavedPath: Boolean(filePath),
+                          },
+                          onGenerateOtherDoc: openGenerateForCurrentDocument,
+                        }
+                      : undefined
+                  }
+                />
               )}
             </div>
           )
         })}
+        {inlineQuestions.activeToolCard && (
+          <AiQuestionCard
+            key={inlineQuestions.activeToolCard.id}
+            lang={lang}
+            view={inlineQuestions.activeToolCard.view}
+            status={inlineQuestions.activeToolCard.status}
+            answer={inlineQuestions.activeToolCard.answer}
+            onSubmit={inlineQuestions.submitToolCard}
+            onSkip={inlineQuestions.skipToolCard}
+          />
+        )}
         {skillTemplates.notes}
         {/* an MCP tool waiting for the person's yes (user MCP spec 7.4) */}
         <McpPermissionCard lang={lang} />
       </div>
+
+      <AiScrollToBottom
+        visible={showScrollBottom && chat.length > 0}
+        lang={lang}
+        onClick={() => {
+          stickToBottomRef.current = true
+          scrollToBottom()
+        }}
+      />
 
       {(sendGate.connectChoice || sendGate.noticeDue) && (
         <div className="ai-composer">
@@ -2072,9 +2298,11 @@ export function AiPanel({
           sendLabel={t('aiSend')}
           stopLabel={t('aiStop')}
           iconOnly
-          sendIconEnabled={<img src={sendEnterOn} alt="" aria-hidden />}
-          sendIconDisabled={<img src={sendEnterOff} alt="" aria-hidden />}
-          stopIcon={<img src={sendStop} alt="" aria-hidden />}
+          lang={lang}
+          showSkillButton
+          sendIconEnabled={<IconArrowUp size={15} />}
+          sendIconDisabled={<IconArrowUp size={15} />}
+          stopIcon={<IconStop size={12} />}
           textareaRef={inputRef}
           onChange={setPrompt}
           onSend={sendDraft}
@@ -2083,145 +2311,29 @@ export function AiPanel({
           docs={docMention}
           onPasteFiles={(files) => void onPasteFiles(files)}
           footerBelow={projectPicker}
+          footerBelowEnd={sessionUsage && <AiUsageChip usage={sessionUsage} session lang={lang} />}
           footerStart={
             <>
-              <AiModelPicker
-                bridge={MODEL_BRIDGE}
+              <AiAttachMenu
                 lang={lang}
-                subscriptionStatuses={subscription.statuses}
-                onRefreshSubscriptions={subscription.refresh}
+                onPickPc={() => void pickAttachments()}
+                onPickedDocs={attachFromDrive}
+                onPickedDrive={attachFromDrive}
               />
-              {sessionUsage && <AiUsageChip usage={sessionUsage} session lang={lang} />}
-              <button
-                type="button"
-                className="ai-attach-btn"
-                onClick={() => void pickAttachments()}
-                data-tip={t('aiAttachTitle')}
-                aria-label={t('aiAttachTitle')}
-              >
-                <img src={attachIcon} alt="" aria-hidden />
-              </button>
-              <DriveAttachButton lang={lang} onPicked={attachFromDrive} />
-              <DocAttachButton lang={lang} onPicked={attachFromDrive} />
               <McpServerButton lang={lang} />
             </>
+          }
+          footerEnd={
+            <AiModelPicker
+              bridge={MODEL_BRIDGE}
+              lang={lang}
+              subscriptionStatuses={subscription.statuses}
+              onRefreshSubscriptions={subscription.refresh}
+            />
           }
         />
       </div>
     </aside>
-  )
-}
-
-/** Step-row status icons (the same timeline glyphs as the other editors) */
-function StepIcon({ status }: { status: 'running' | 'done' | 'error' }) {
-  const common = {
-    viewBox: '0 0 24 24',
-    width: 14,
-    height: 14,
-    fill: 'none',
-    stroke: 'currentColor',
-    strokeWidth: 1.6,
-    strokeLinecap: 'round' as const,
-    strokeLinejoin: 'round' as const,
-    'aria-hidden': true,
-  }
-  if (status === 'running') {
-    return (
-      <svg {...common}>
-        <path d="M6.5 3.5h11M6.5 20.5h11M8 3.5v3.2c0 2.6 4 4.2 4 5.3 0 1.1 4 2.7 4 5.3v3.2M16 3.5v3.2c0 2.6-4 4.2-4 5.3 0 1.1-4 2.7-4 5.3v3.2" />
-      </svg>
-    )
-  }
-  if (status === 'error') {
-    return (
-      <svg {...common}>
-        <circle cx="12" cy="12" r="9" />
-        <path d="m9.2 9.2 5.6 5.6M14.8 9.2l-5.6 5.6" />
-      </svg>
-    )
-  }
-  return (
-    <svg {...common}>
-      <circle cx="12" cy="12" r="9" />
-      <path d="m8.5 12.4 2.4 2.4 4.6-5" />
-    </svg>
-  )
-}
-
-/** Tool activity of a reply: open while tools run, folded into "Worked · N steps" when they finish; a click always wins */
-function ToolChipList({ tools }: { tools: ToolActivity[] }) {
-  const { t: tr } = useI18n()
-  const [expanded, setExpanded] = useState<Set<number>>(new Set())
-  const [userOpen, setUserOpen] = useState<boolean | null>(null)
-
-  const toggle = (j: number) => {
-    setExpanded((prev) => {
-      const next = new Set(prev)
-      if (next.has(j)) next.delete(j)
-      else next.add(j)
-      return next
-    })
-  }
-
-  const anyRunning = tools.some((tool) => tool.running)
-  const open = userOpen ?? anyRunning
-  const label = anyRunning ? tr('aiGroupWorking') : tr('aiWorkedSteps', { n: tools.length })
-
-  return (
-    <div className="ai-work-group">
-      <button
-        type="button"
-        className={`ai-work-group-summary${anyRunning ? ' running' : ''}`}
-        aria-expanded={open}
-        onClick={() => setUserOpen(!open)}
-      >
-        {anyRunning && !open && <span className="ai-tool-chip-spinner" aria-hidden />}
-        <span className="ai-work-group-label">{label}</span>
-        <span className={`ai-tool-chip-caret${open ? ' open' : ''}`} aria-hidden>
-          ›
-        </span>
-      </button>
-      <div className={`ai-work-group-body${open ? ' open' : ''}`}>
-        <div className="ai-work-group-body-inner">
-          {tools.map((tool, j) => {
-            const hasOutput = !tool.running && !!tool.output
-            const isOpen = expanded.has(j)
-            const stepStatus = tool.running ? 'running' : tool.isError ? 'error' : 'done'
-            return (
-              <div key={j} className="ai-step-row">
-                <span className={`ai-step-icon ${stepStatus}`} aria-hidden>
-                  <StepIcon status={stepStatus} />
-                </span>
-                <div className="ai-step-content">
-                  {hasOutput ? (
-                    <button
-                      type="button"
-                      className="ai-step-title clickable"
-                      data-tip={tool.name}
-                      aria-expanded={isOpen}
-                      onClick={() => toggle(j)}
-                    >
-                      {tool.summary}
-                    </button>
-                  ) : (
-                    <span className="ai-step-title" data-tip={tool.name}>
-                      {tool.summary}
-                    </span>
-                  )}
-                  {hasOutput && isOpen && (
-                    <div className="ai-step-detail">
-                      <div className="ai-tool-output">
-                        <div className="ai-tool-output-pre">{tool.output}</div>
-                      </div>
-                    </div>
-                  )}
-                </div>
-              </div>
-            )
-          })}
-        </div>
-      </div>
-    </div>
   )
 }
 
@@ -2258,32 +2370,6 @@ function IconCollapse(): ReactElement {
       <rect x="1.5" y="2.5" width="13" height="11" rx="1" />
       <path d="M5.5 2.5v11" />
       <path d="M12.5 8H8.1M9.8 5.9 7.7 8l2.1 2.1" strokeWidth="1.3" />
-    </Svg>
-  )
-}
-
-function IconCopy(): ReactElement {
-  return (
-    <Svg size={16}>
-      <rect x="5.2" y="5.2" width="8.3" height="8.8" rx="1.6" />
-      <path d="M8.2 2.6H4.1A1.6 1.6 0 0 0 2.5 4.2v5.4" />
-    </Svg>
-  )
-}
-
-function IconCheck(): ReactElement {
-  return (
-    <Svg size={14}>
-      <path d="m3.4 8.4 3 3 6.2-6.6" />
-    </Svg>
-  )
-}
-
-function IconRegenerate(): ReactElement {
-  return (
-    <Svg size={18}>
-      <path d="M 12.68 6.65 a 4.86 4.86 0 0 0 -9 -1.08 M 3.32 9.35 a 4.86 4.86 0 0 0 9 1.08" />
-      <path d="M 12.95 3.05 v 2.7 h -2.7 M 3.05 12.95 v -2.7 h 2.7" />
     </Svg>
   )
 }

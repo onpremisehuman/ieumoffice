@@ -14,7 +14,7 @@ GenOffice 是一个运行在本机的办公套件：一个窗口、一排标签�
 
 三种方式任选：
 
-- 在**主页**的[快速开始](help://getting-started)区点对应的卡片（AI 文档、AI 表格、AI 幻灯片等）。
+- 在[主页](help://home-screen)的 **新建** 下点对应的磁贴（Docs、Sheets、Slides 等）。
 - 菜单 **文件 ▸ 新建**：Docs（⌘N/ctrl+N）、表格、幻灯片、Markdown、网页、PDF 六种。
 - 直接把文件拖进窗口，或双击系统里的文件（若 GenOffice 已设为默认应用）。
 

@@ -295,8 +295,10 @@ describe('mcp server', () => {
     // the HWP equations, tab stops, page border, cell diagonal and picture width (about
     // 1.7 KiB, decision 0137); 130 KiB before the HWP tools that change what was written:
     // list_equations, edit_equation, column widths of a table and contents entries (under
-    // 1 KiB), and map_read, map_apply with its typed ops and map_create (decision 0150)
-    expect(bytes).toBeLessThanOrEqual(140 * 1024)
+    // 1 KiB), and map_read, map_apply with its typed ops and map_create (decision 0150);
+    // 140 KiB before HWP outline/find ops (decision 0172) and TOC/index ops (decision 0174,
+    // about 4 KiB)
+    expect(bytes).toBeLessThanOrEqual(145 * 1024)
     expect(bytes).toBeGreaterThan(60 * 1024)
   })
 
@@ -379,9 +381,10 @@ describe('mcp server', () => {
       // epub_status (about 2 KiB); 45 KiB before hwp_apply and create_hwp (about 2.5 KiB); 48 KiB
       // before diagram_read, diagram_apply and create_drawio (about 3 KiB); measured 54291 B
       // (53.0 KiB) with map_read, map_apply and map_create added (decision 0150); 54429 B
-      // (53.2 KiB) after map_create made out required and the map wording fixes — the 54 KiB
-      // ceiling has 867 B left
-      expect(JSON.stringify(tools).length).toBeLessThan(54 * 1024)
+      // (53.2 KiB) after map_create made out required and the map wording fixes; 57101 B
+      // (55.8 KiB) with whiteboard_read, whiteboard_apply and create_whiteboard added — the 58 KiB
+      // ceiling keeps 2.2 KiB of headroom
+      expect(JSON.stringify(tools).length).toBeLessThan(58 * 1024)
     } finally {
       await client2.close()
       disposeContext(ctx2)

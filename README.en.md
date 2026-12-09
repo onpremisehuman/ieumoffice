@@ -97,9 +97,9 @@ The author's own account, in Korean, is at
 - **22 interface languages.** Korean and English were written by hand; the
   other 20 are machine translations.
 
-Released for **Windows**, with separate **betas for Macs (Apple Silicon and
-Intel) and 64-bit Linux (x64)**. The developer has not been able to check the
-Mac or Linux builds on those machines; please report problems as
+Released for **Windows**, **Macs (Apple Silicon and Intel)** and
+**64-bit Linux (x64)**. The developer cannot test the Mac or Linux builds
+directly and confirms them through user reports; please report problems as
 [issues](https://github.com/pblsketch/ieumoffice/issues).
 
 ## Connecting your subscription
@@ -267,7 +267,7 @@ choose **More info → Run anyway** (the wording differs between Windows
 versions). Download the installer only from the Releases page of this
 repository.
 
-### Mac (beta)
+### Mac
 
 The same Releases page carries two disk images, both for macOS 12 or newer:
 
@@ -277,22 +277,17 @@ The same Releases page carries two disk images, both for macOS 12 or newer:
 **About This Mac** in the Apple menu shows which one yours is: a "Chip" line
 (Apple M…) or a "Processor" line (Intel …).
 
-The Mac build has no Apple Developer signature, so macOS warns that it cannot
-verify the app the first time you open it. Allow it once:
+From 0.13.5 the Mac build is signed with an Apple Developer ID and notarized
+by Apple, so it opens without the "cannot verify" warning.
 
 1. Open the dmg and drag **IeumOffice** to **Applications**.
-2. Open IeumOffice from Applications. When the warning appears, choose **Done**.
-3. Open **System Settings → Privacy & Security**, find "IeumOffice was blocked"
-   near the bottom, choose **Open Anyway** and enter your Mac password.
-4. Choose **Open** in the window that follows. From then on it opens normally.
+2. Open IeumOffice from Applications. If macOS asks once whether to open an app
+   downloaded from the internet, choose **Open**.
 
-If macOS says the app "is damaged and can't be opened", do not move it to the
-Trash; run this in Terminal and open it again (it removes the mark macOS puts
-on downloaded files):
-
-```sh
-xattr -dr com.apple.quarantine /Applications/IeumOffice.app
-```
+Mac builds up to 0.13.4 are not signed. If you install one of those by hand,
+macOS warns the first time you open it, and you allow it with **Open Anyway**
+under **System Settings → Privacy & Security**. An app that is already
+installed gets the new version through its update as usual.
 
 What differs on a Mac:
 
@@ -315,7 +310,7 @@ What differs on a Mac:
 - Signing in finishes in the browser. If the browser asks you to paste a code,
   run `claude auth login` or `codex login` in Terminal yourself.
 
-### Linux (beta)
+### Linux
 
 The same Releases page carries three 64-bit (x86_64) Linux packages:
 
@@ -402,8 +397,7 @@ project easy to take.
 
 ## Known limitations
 
-- **Windows, Macs (beta, Apple Silicon and Intel) and 64-bit Linux (beta)
-  only.** The developer cannot check the Mac or Linux builds directly; they are
+- **Windows, Macs (Apple Silicon and Intel) and 64-bit Linux only.** The developer cannot check the Mac or Linux builds directly; they are
   checked through user reports.
 - **Unsigned installers**, as described above. That is also why the Mac build
   swaps in its updates itself instead of using Apple's update mechanism.
@@ -471,7 +465,9 @@ folder, and the same numbers are written when the PC or the app runs short of
 memory. When the app itself stops an AI run that was editing a document, one
 line holds why, as fixed words and counts. To tell when the whole app went down, the running app also writes its
 memory numbers to `crash-heartbeat.json` every 30 seconds; no document text, file names or paths, and it is never sent
-anywhere. The full list is in [PRIVACY.md](PRIVACY.md).
+anywhere.
+
+Document Scan in the mobile app processes scanned photos and recognized text strictly on your device and never uploads them. On Android, Document Scan uses Google ML Kit, whose SDK sends diagnostic and usage metrics (device info, app version, per-installation diagnostic identifier, performance, API configuration, input/output sizes, and error codes) directly to Google with no opt-out switch. On iOS, Document Scan uses Apple's built-in frameworks and sends no metrics. The full list is in [PRIVACY.md](PRIVACY.md).
 
 ## Contributing and reporting problems
 
@@ -492,11 +488,16 @@ IeumOffice is built with help from many people. See
 - [@CauchyRiemannEquations](https://github.com/CauchyRiemannEquations) — math editing in the HTML editor
 - [@dossamlab](https://github.com/dossamlab) — spreadsheet PDF export
 - [@hahadark](https://github.com/hahadark) — first-run hang under Controlled Folder Access
+- [@HubInSoft](https://github.com/HubInSoft) — paste a capture into a mind map
 - [@hunkim](https://github.com/hunkim) — Upstage Solar provider, test fixes
+- [@jmkim](https://github.com/jmkim) — network-folder saves, faster file opening
+- [@kimisjun](https://github.com/kimisjun) — mind map on the command line and in MCP
 - [@Neosiki](https://github.com/Neosiki) — CLI, HWP and ODT fixes
+- [@ryu982](https://github.com/ryu982) — 5% wheel zoom steps
 - [@thecodinglog](https://github.com/thecodinglog) — spreadsheet formula bar and cell menu
 - [@wlsgur11](https://github.com/wlsgur11) — Markdown export
 - [@wonby1n](https://github.com/wonby1n) — EPUB MCP reads
+- [@yazzang-homelab](https://github.com/yazzang-homelab) — Hangul document reading and checks
 
 ## License and acknowledgement
 

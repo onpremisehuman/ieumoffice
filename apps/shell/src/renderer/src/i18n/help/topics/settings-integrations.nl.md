@@ -33,7 +33,7 @@ GenOffice verzamelt of verstuurt geen gebruiksstatistieken, dus er is ook geen s
 Hier kies je welke editors je gebruikt en of je AI gebruikt. Dezelfde lijst verschijnt ook één keer op twee andere plekken: in de stap **Kies je editors** van de welkomstschermen bij de eerste start, en in een venster dat één keer op Start verschijnt voor wie GenOffice al gebruikte voordat deze instelling bestond. In het begin staat alles aan; laat je het zo, dan verandert er niets. Een wijziging geldt meteen in alle open vensters.
 
 - **Editors**: Word, Excel, PowerPoint, PDF, PDF-hulpmiddelen, Markdown en tekst, HTML, Mindmap, Diagram, HWP (Hangul) en E-book (EPUB). De PDF-hulpmiddelen zet je los van de PDF-editor aan en uit. Er moet minstens één editor aan blijven.
-- **Een editor die uit staat** verdwijnt uit de lijsten voor nieuwe documenten: de kaarten op Start, het **+**-menu van de tabbalk, Bestand ▸ Nieuw en de lijst met standaardapps. Documenten die al open zijn blijven open, en herstelkopieën blijven bewaard.
+- **Een editor die uit staat** verdwijnt uit de lijsten voor nieuwe documenten: de tegels op Start, het **+**-menu van de tabbalk, Bestand ▸ Nieuw en de lijst met standaardapps. Documenten die al open zijn blijven open, en herstelkopieën blijven bewaard.
 - **Open je een bestand van een uitgeschakelde editor** (dubbelklikken, slepen en neerzetten, Bestand ▸ Openen, recente bestanden), dan kies je tussen **Aanzetten en openen** en **Annuleren**. Open je meerdere van zijn bestanden tegelijk, dan wordt het maar één keer gevraagd.
 - **Andere functies die hun resultaat in een uitgeschakelde editor zouden openen**, zoals een PDF naar dat formaat omzetten, vragen het voordat ze beginnen: **Aanzetten en openen**, **Alleen het bestand maken** (het bestand wordt gemaakt en in zijn map getoond, de editor blijft uit) of **Annuleren**.
 - **Met AI-functies uit** verdwijnen de AI-panelen, AI-knoppen en -menu's, het vragenpaneel op Start, het agentvenster en de meldingen om een AI te koppelen, en de tabbladen Account, AI en Vaardigheden verdwijnen uit de instellingen. GenOffice start vanuit zijn schermen geen AI-programma. Aanmeldingen, sleutels, vaardigheden en instellingen blijven bewaard en komen terug als je AI weer aanzet. Loopt er nog AI-werk, dan wordt eerst gevraagd of je wilt **Stoppen en uitschakelen**.
@@ -68,6 +68,8 @@ Met de instellingen kun je GenOffice registreren als verwerker van .docx / .xlsx
 **Integraties** is het paneel dat GenOffice met een coding agent verbindt, en daarvoor is er een eigen artikel: Verbinden met een coding agent. De korte versie — kies een route (de opdrachtregel, of MCP), volg dat onderdeel en start daarna een nieuw gesprek en stel je vraag.
 
 Onder **Lokale HTTP-server** kan de app de server ook zelf draaien — een inschakelschakelaar en een poort —, terwijl **Geavanceerd** de URL voor de statuscontrole en het logbestand toevoegt, in plaats van hem over te laten aan de assistent. Hij luistert alleen op localhost.
+
+Bovenaan **Instellingen ▸ Integraties** groepeert **Verbonden services** Google Drive, Notion, Canva, Obsidian-kluis, Korean Law MCP, kordoc MCP en eigen MCP-servers boven het gedeelte voor codeeragents.
 
 ## Commandoregel in één oogopslag
 

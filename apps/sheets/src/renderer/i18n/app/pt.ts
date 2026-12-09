@@ -610,6 +610,13 @@ export const pt = {
   appSavingEdits: 'Salvando {count} edição(ões)…',
   appSaveCanceled: 'Salvamento cancelado.',
   appSaved: 'Salvo.',
+  appEditWhileSaving: 'Salvando. Tente de novo quando terminar.',
+  appTypedWhileSaving: 'As células digitadas durante o salvamento ainda não foram salvas.',
+  appChangeWhileSavingLost:
+    'Uma alteração feita durante o salvamento não foi mantida. Faça-a novamente.',
+  appSaveOtherWorkbook:
+    'Este salvamento era de uma pasta de trabalho que não está mais aberta, por isso foi cancelado.',
+  appPictureSheetGone: 'A planilha em que a imagem foi solta não existe mais.',
   appSaveFailed: 'Não foi possível salvar a pasta de trabalho.',
   appCfRuleUnsaveable:
     'Esta regra de formatação condicional não pode ser salva em xlsx — use outro tipo de regra.',
@@ -1621,4 +1628,12 @@ export const pt = {
   // ── ODS import ──
   appOdsImportNotice: 'O ODS foi aberto como uma cópia xlsx. Salvar gravará um arquivo xlsx.',
   appOdsFormulasDropped: 'Em {count} fórmulas, apenas os valores foram mantidos.',
+  appWorkbookLoadFailedTitle: 'Não foi possível abrir a nova pasta de trabalho',
+  appWorkbookLoadFailedBody:
+    'Falha ao criar ou carregar o arquivo da pasta de trabalho. A edição foi pausada para evitar perda de dados.',
+  appWorkbookLoadRetry: 'Tentar novamente',
+  appChartFilterApplied: 'Filtro aplicado: {value}',
+  appChartFilterCleared: 'Filtro limpo: {value}',
+  appChartFilterBroken:
+    'Célula de filtro vinculada não encontrada; o filtro por clique foi removido.',
 } satisfies Record<keyof typeof zh, string>

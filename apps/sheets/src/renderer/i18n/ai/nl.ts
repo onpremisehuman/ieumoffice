@@ -67,7 +67,7 @@ export const nl = {
   aiToolSheetFeatures: 'Status van bladfuncties lezen',
   aiToolReadCells: 'Cellen lezen',
   aiToolReadCellsCount: '{count} cellen lezen',
-  aiToolPropose: 'Wijzigingsvoorbeeld maken',
+  aiToolPropose: 'Bladwijzigingen toepassen',
   aiToolCreateDocument: 'Nieuw bestand maken',
   aiToolCreatedDocument: '{name} aangemaakt',
   aiToolReadAttachment: 'Bijlage lezen',
@@ -97,4 +97,13 @@ export const nl = {
   aiScopeRangeTip:
     'AI leest "deze kolom / deze rijen / het geselecteerde deel" als dit bereik; bij verzenden wordt het voor de hele run vastgezet',
   aiScopeClearTitle: 'Bereikbereik wissen en het hele blad gebruiken',
+  aiDeleteSheetConfirmTitle: 'Verwijderen van blad bevestigen',
+  aiDeleteSheetConfirmBody:
+    'AI wil niet-lege bladen ({names}) verwijderen met {cells} cellen en {visuals} visuele objecten. Verwijderen toestaan?',
+  aiDeleteSheetConfirmApprove: 'Verwijderen toestaan',
+  aiDeleteSheetConfirmCancel: 'Annuleren',
+  aiToolBindChartFilter: 'Klikfilter van grafiek koppelen',
+  aiToolUnbindChartFilter: 'Klikfilter van grafiek ontkoppelen',
+  aiToolAddSlicer: 'Slicer toevoegen',
+  aiToolRemoveSlicer: 'Slicer verwijderen',
 } satisfies Record<keyof typeof zh, string>

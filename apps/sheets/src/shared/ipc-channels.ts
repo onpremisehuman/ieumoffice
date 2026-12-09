@@ -59,6 +59,7 @@ export const IPC_CHANNELS = {
   /** Open explicit paths (chat attachments) as merge-source sessions — no dialog */
   openWorkbooksForMerge: 'workbook:open-for-merge',
   readWorkbookRange: 'workbook:read-range',
+  filterWorkbookRows: 'workbook:filter-rows',
   readWorkbookFormulas: 'workbook:read-formulas',
   /** Sidecar-side Find over the file's chunk index (streamed workbooks) */
   findWorkbookCells: 'workbook:find-cells',
@@ -79,6 +80,8 @@ export const IPC_CHANNELS = {
   readLocalImage: 'shell:read-local-image',
   closeWorkbook: 'workbook:close',
   saveWorkbook: 'workbook:save',
+  openPasswordStatus: 'sheets:open-password-status',
+  requestOpenPassword: 'sheets:request-open-password',
   /** Chunked upload of a large save's cell edits, consumed by the next save */
   saveEditsBegin: 'workbook:save-edits-begin',
   saveEditsChunk: 'workbook:save-edits-chunk',
@@ -115,6 +118,7 @@ export const IPC_CHANNELS = {
   aiChat: 'ai:chat',
   aiStream: 'ai:stream',
   aiStreamCancel: 'ai:stream-cancel',
+  aiToolCancel: 'ai:tool-cancel',
   aiStreamChunk: 'ai:stream-chunk',
   aiImageSearch: 'ai:image-search',
   aiFetchImage: 'ai:fetch-image',
@@ -136,4 +140,8 @@ export const IPC_CHANNELS = {
   filesAddPastedImage: 'sheets:files-add-pasted-image',
   filesRead: 'sheets:files-read',
   filesReadImage: 'sheets:files-read-image',
+  // File-backed new-workbook load error banner & retry (sheets-main.ts)
+  workbookLoadFailed: 'sheets:workbook-load-failed',
+  consumeWorkbookLoadError: 'sheets:consume-workbook-load-error',
+  retryWorkbookLoad: 'sheets:retry-workbook-load',
 } as const

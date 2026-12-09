@@ -69,6 +69,8 @@ import {
   MAX_REMOTE_IMAGE_BYTES,
   readBodyCapped,
   writeJsonAtomic,
+  isBesideDocument,
+  sharedPathGrants,
   assertFileSaved,
   createRecoveryStore,
   registerRecoveryEditor,
@@ -111,13 +113,12 @@ import {
   diagramPictureExtOfName,
   rhwpWasmPath,
 } from '@genoffice/file-parse'
-import { convertHtmlToDocx } from '../../../../packages/html2docx/src'
-import { ElectronBrowserDriver } from '../../../../packages/html2docx/src/drivers/electron'
-import { isFileUrlOf } from '../../../../packages/html2docx/src/drivers/file-url'
+import type { ElectronBrowserDriver } from '../../../../packages/html2docx/src/drivers/electron'
 import {
   AI_MEDIA_PROVIDERS,
   AI_SEARCH_PROVIDERS,
   activeCustomEndpoint,
+  closeAllAntigravityPanelSessions,
   inspectLocalModelForIpc,
   isAiOverloadedError,
   chatForProvider,
@@ -149,7 +150,12 @@ import {
   sealAiSecrets,
   withMigratedSubscriptionNoticeVersion,
 } from '@genoffice/ai-provider'
+import type { AgentToolCall } from '@genoffice/agent-core'
 import { listCodexModels, shutdownCodexAppServers } from '@genoffice/ai-provider/codex-app-server'
+import {
+  ACP_TOOL_RESULT_CHANNEL,
+  createAcpToolBroker,
+} from '@genoffice/electron-utils/acp-tool-channels'
 import { listCustomModelsForIpc } from '@genoffice/ai-provider/custom-models'
 import { createKeyModelRefresher, withStoredMainFields } from '@genoffice/ai-provider/key-models'
 import {
@@ -164,6 +170,7 @@ import {
 } from '@genoffice/ai-provider/subscription'
 import {
   abortMediaCalls,
+  abortToolCall,
   aiToolCapabilities,
   createCodexImageGenerator,
   generateImageTool,
@@ -175,6 +182,7 @@ import {
   analyzeMediaTool,
   documentMediaRoots,
   withMediaCallSignal,
+  withToolCallSignal,
   type AiToolCallContext,
   type AiToolCapabilities,
 } from '@genoffice/ai-search'
@@ -221,6 +229,7 @@ import hwpExportWorkerPath from './hwp-export-worker?modulePath'
 import type { HwpConversion, HwpFormat, HwpLook, Loss } from '@genoffice/docx2hwp'
 import { convertInWorker, exportHwp, hwpLossMessageBox } from './hwp-export'
 import { createDocsRecovery } from './docs-recovery'
+import { bareFileName } from './file-name'
 import {
   adoptLazyMediaHashes,
   forgetLazyMediaOwner,
@@ -277,6 +286,7 @@ import { printPdfViaCups } from '@genoffice/electron-utils/print-cups'
 import { printOutcome } from '@genoffice/electron-utils/print-job'
 import {
   ensurePrintLayoutIpc,
+  imageSaveDialogSpec,
   LABEL_SPEC_FILE_NAME,
   registerPrintLayoutIpc,
 } from '@genoffice/electron-utils/print-arranged'
@@ -289,6 +299,7 @@ import {
   validSectPrXml,
 } from './print-job-pdf'
 import { addPdfInternalLinks } from './pdf-links'
+import { printDocsPdf } from './pdf-bold'
 import {
   assignStarredGroup,
   dropStarredItems,
@@ -3532,12 +3543,18 @@ export function defaultSaveDir(): string {
   return configuredDefaultSaveDir(app)
 }
 
-/** first free path for fileName inside dir: name.ext, name-2.ext, name-3.ext… */
+/** first free path for fileName inside dir: name.ext, name-2.ext, name-3.ext…
+ *  fileName arrives from renderers and MCP callers as a *suggestion*, so it is
+ *  reduced to its bare name first (file-name.ts): a `..` segment or an
+ *  absolute path must not steer the write out of dir — docs:save-new's
+ *  suggested name had no dialog or grant behind it, and every new-file write
+ *  funnels through here. */
 export function uniquePathIn(dir: string, fileName: string): string {
-  const dot = fileName.lastIndexOf('.')
-  const base = dot > 0 ? fileName.slice(0, dot) : fileName
-  const ext = dot > 0 ? fileName.slice(dot) : ''
-  let candidate = join(dir, fileName)
+  const bare = bareFileName(fileName)
+  const dot = bare.lastIndexOf('.')
+  const base = dot > 0 ? bare.slice(0, dot) : bare
+  const ext = dot > 0 ? bare.slice(dot) : ''
+  let candidate = join(dir, bare)
   for (let i = 2; existsSync(candidate); i++) candidate = join(dir, `${base}-${i}${ext}`)
   return candidate
 }
@@ -3770,6 +3787,19 @@ const tornDownWcIds = new Set<number>()
 
 // per renderer, kept current on open/save/save-as/rename; only the local-media allowlist reads it
 const openDocByWc = new Map<number, string>()
+
+// the encrypted document a password prompt is open for, per renderer: the
+// decrypt retry's path must be the one main itself flagged as needing a
+// password, not any path the renderer names
+const pendingDecryptByWc = new Map<number, string>()
+
+/** Attachment reads verify against what this view's user put in front of the
+ *  app: dialog picks, OS drops, clipboard file pastes and shell attachment
+ *  pickers land in the shared grant ledger, and files sitting beside the open
+ *  document are its own neighbors. Everything else is refused. */
+function canReadAttachment(wcId: number, filePath: string): boolean {
+  return sharedPathGrants().has(wcId, filePath) || isBesideDocument(openDocByWc.get(wcId), filePath)
+}
 
 function rememberOpenDoc(wcId: number, filePath: string): void {
   openDocByWc.set(wcId, filePath)
@@ -4158,7 +4188,10 @@ async function loadDocx(
   const encrypted = format === 'docx' && isEncryptedDocx(original)
   if (encrypted) {
     const pwd = password ?? docPasswordFor(wcId, filePath)
-    if (!pwd) return { needsPassword: true, path: filePath, name: basename(filePath) }
+    if (!pwd) {
+      pendingDecryptByWc.set(wcId, filePath)
+      return { needsPassword: true, path: filePath, name: basename(filePath) }
+    }
     plainBytes = await decryptDocx(original, pwd) // throws DocxDecryptError
     rememberDocPassword(wcId, filePath, pwd)
   } else {
@@ -4607,6 +4640,11 @@ export function registerAiIpc(): void {
     cancelLocalTestForIpc(input, event.sender.id),
   )
 
+  const acpToolBroker = createAcpToolBroker()
+  ipcMain.handle(ACP_TOOL_RESULT_CHANNEL, (event, raw: unknown) => {
+    acpToolBroker.resolve(event.sender.id, raw)
+  })
+
   ipcMain.handle('ai:stream', async (event, request: AiStreamRequest) => {
     // per-request settings get the same schema check as the persisted ones: a
     // compromised renderer could otherwise hand cliPath/baseUrl straight to
@@ -4671,6 +4709,7 @@ export function registerAiIpc(): void {
     }
     try {
       let stopReason: string | undefined
+      let acpNative = false
       await streamForProvider(
         provider,
         config,
@@ -4693,6 +4732,33 @@ export function registerAiIpc(): void {
             answerStarted()
             out.push({ requestId, type: 'tool-call', toolCall })
           },
+          // only a turn of the person's conversation may run on an ACP agent (decision 0192)
+          ...(request.interactive === true
+            ? {
+                onAcpToolCall: async (toolCall: AgentToolCall) => {
+                  answerStarted()
+                  const callId = globalThis.crypto.randomUUID()
+                  const pending = acpToolBroker.waitForResult({
+                    senderId: event.sender.id,
+                    requestId,
+                    callId,
+                    signal: controller.signal,
+                  })
+                  out.flush()
+                  send({ requestId, type: 'acp-tool-call', callId, toolCall })
+                  const result = await pending
+                  return {
+                    id: toolCall.id,
+                    name: toolCall.name,
+                    output: result.output,
+                    ...(result.isError ? { isError: true } : {}),
+                  }
+                },
+                onAcpNativeDone: () => {
+                  acpNative = true
+                },
+              }
+            : {}),
           onActivity: () => {
             // Headers are not an answer: a local server may send them while it is
             // still loading the model. Keep pinging until the first real chunk.
@@ -4706,7 +4772,12 @@ export function registerAiIpc(): void {
         },
         localTimeoutMs === undefined ? undefined : { timeoutMs: localTimeoutMs },
       )
-      out.push({ requestId, type: 'done', stopReason })
+      out.push({
+        requestId,
+        type: 'done',
+        ...(stopReason !== undefined ? { stopReason } : {}),
+        ...(acpNative ? { acpNative: true } : {}),
+      })
     } catch (err) {
       if (controller.signal.aborted) {
         out.push({ requestId, type: 'done' })
@@ -4715,6 +4786,7 @@ export function registerAiIpc(): void {
       }
     } finally {
       // success, error and cancel all leave through here: the timer never survives the turn
+      acpToolBroker.cancelRequest(requestId)
       keepalive?.stop()
       out.flush()
       unwatchSender()
@@ -4732,18 +4804,30 @@ export function registerAiIpc(): void {
     abortMediaCalls(event.sender.id)
   })
 
-  // shared search tools (content + images): Serper with DuckDuckGo fallback (same source as slides/sheets)
-  ipcMain.handle('ai:web-search', async (_event, query: string, maxResults?: number) => {
-    try {
-      return await webSearchTool(
-        SETTINGS_PATH(),
-        String(query),
-        typeof maxResults === 'number' ? maxResults : 6,
-      )
-    } catch (err) {
-      return { results: [], method: 'error', error: String(err) }
-    }
+  ipcMain.handle('ai:tool-cancel', (event, callId: unknown) => {
+    if (typeof callId !== 'string' || callId.trim() === '') return
+    abortToolCall(event.sender.id, callId)
   })
+
+  // shared search tools (content + images): Serper with DuckDuckGo fallback (same source as slides/sheets)
+  ipcMain.handle(
+    'ai:web-search',
+    async (event, query: string, maxResults?: number, callId?: unknown) => {
+      const id = typeof callId === 'string' && callId.trim() !== '' ? callId.trim() : undefined
+      try {
+        return await withToolCallSignal(event.sender, id, (signal) =>
+          webSearchTool(
+            SETTINGS_PATH(),
+            String(query),
+            typeof maxResults === 'number' ? maxResults : 6,
+            { signal },
+          ),
+        )
+      } catch (err) {
+        return { results: [], method: 'error', error: String(err) }
+      }
+    },
+  )
   ipcMain.handle('ai:image-search', async (_event, query: string, maxResults?: number) => {
     try {
       return await imageSearchTool(
@@ -4758,12 +4842,14 @@ export function registerAiIpc(): void {
 
   // reads one web page as text for the model (article, document, a skill's SKILL.md);
   // the settings file is only opened for its GitHub read token. The read counts as a
-  // media call, so Stop (ai:stream-cancel → abortMediaCalls) or a closed tab cuts the download.
-  ipcMain.handle('ai:read-url', async (event, url: unknown, offset?: unknown) => {
+  // media call, so Stop (ai:stream-cancel → abortMediaCalls), a per-call cancel
+  // (ai:tool-cancel), or a closed tab cuts the download.
+  ipcMain.handle('ai:read-url', async (event, url: unknown, offset?: unknown, callId?: unknown) => {
     const request = normalizeReadUrlRequest(url, offset)
     if (!request.ok) return request
+    const id = typeof callId === 'string' && callId.trim() !== '' ? callId.trim() : undefined
     try {
-      return await withMediaCallSignal(event.sender, (signal) =>
+      return await withToolCallSignal(event.sender, id, (signal) =>
         readUrlTool(SETTINGS_PATH(), request.url, request.offset, { signal }),
       )
     } catch {
@@ -5209,7 +5295,18 @@ export function registerDocsIpc(): void {
     return loadDocx(result.filePaths[0], event.sender.id)
   })
 
-  ipcMain.handle('docs:open-path', (event, filePath: string) => loadDocx(filePath, event.sender.id))
+  ipcMain.handle('docs:open-path', (event, filePath: string) => {
+    // renderer-facing open channel: File > Open Recent echoes paths main itself
+    // handed out (recent.json), and the shared ledger carries anything this
+    // view's user picked or dropped. e2e drives fixture paths.
+    if (
+      process.env.GENOFFICE_E2E !== '1' &&
+      !readRecentFiles().includes(filePath) &&
+      !sharedPathGrants().has(event.sender.id, filePath)
+    )
+      return null
+    return loadDocx(filePath, event.sender.id)
+  })
 
   // w:altChunk HTML: the same html2docx chain as the HTML app's export, in a
   // hidden window; the renderer parses the result and shows its blocks
@@ -5225,6 +5322,13 @@ export function registerDocsIpc(): void {
       // scripts and fetches nothing (CSP), and its window may load this one
       // file and nothing else: not the chunk's neighbours on disk, not the network.
       await writeFile(htmlPath, altChunkDocument(html), 'utf8')
+      const [{ convertHtmlToDocx }, { ElectronBrowserDriver }, { isFileUrlOf }] = await Promise.all(
+        [
+          import('../../../../packages/html2docx/src'),
+          import('../../../../packages/html2docx/src/drivers/electron'),
+          import('../../../../packages/html2docx/src/drivers/file-url'),
+        ],
+      )
       driver = await ElectronBrowserDriver.create(ALT_CHUNK_VIEWPORT, {
         allowRequest: (url) => isFileUrlOf(url, htmlPath),
       })
@@ -5302,6 +5406,11 @@ export function registerDocsIpc(): void {
     async (event, filePath: string, password: string): Promise<DecryptOpenResult> => {
       if (typeof filePath !== 'string' || typeof password !== 'string' || password.length === 0) {
         return { ok: false, reason: 'error', error: 'invalid arguments' }
+      }
+      // the retry's path must be the one main itself flagged as needing a
+      // password for this view — not any path the renderer names
+      if (pendingDecryptByWc.get(event.sender.id) !== filePath) {
+        return { ok: false, reason: 'error', error: 'docs: path not pending decrypt' }
       }
       try {
         const result = await loadDocx(filePath, event.sender.id, password)
@@ -6073,19 +6182,27 @@ export function registerDocsIpc(): void {
       properties: ['openFile', 'multiSelections'],
     })
     if (result.canceled || result.filePaths.length === 0) return null
+    sharedPathGrants().grant(event.sender.id, result.filePaths)
     return collectAttachments(result.filePaths)
   })
 
-  ipcMain.handle('files:add', (_event, paths: string[]) => collectAttachments(paths))
+  ipcMain.handle('files:add', (_event, paths: string[]) => {
+    // panel drops and clipboard file pastes are recorded by the preload bridge
+    // before this runs; minting a grant for renderer-named paths here would
+    // let a compromised renderer read whatever it names
+    return collectAttachments(paths)
+  })
 
   ipcMain.handle(
     'files:read',
     async (
-      _event,
+      event,
       filePath: string,
       offset: number,
       maxChars: number,
     ): Promise<AttachmentReadResult> => {
+      if (!canReadAttachment(event.sender.id, filePath))
+        return { ok: false, error: 'docs: path not granted to this view' }
       const name = basename(filePath)
       const ext = diagramPictureExtOf(filePath) ?? name.split('.').pop()?.toLowerCase() ?? ''
       if (!ATTACHABLE_EXTS.has(ext)) return { ok: false, error: tm('errUnsupportedExt', { ext }) }
@@ -6110,7 +6227,9 @@ export function registerDocsIpc(): void {
   )
 
   // image attachments read raw bytes → base64; AiPanel puts them into the user message's images for multimodal
-  ipcMain.handle('files:read-image', (_event, filePath: string): AttachmentImageResult => {
+  ipcMain.handle('files:read-image', (event, filePath: string): AttachmentImageResult => {
+    if (!canReadAttachment(event.sender.id, filePath))
+      return { ok: false, error: 'docs: path not granted to this view' }
     const name = basename(filePath)
     const ext = name.split('.').pop()?.toLowerCase() ?? ''
     const mime = ATTACHMENT_IMAGE_MIME[ext]
@@ -6129,8 +6248,9 @@ export function registerDocsIpc(): void {
   // clipboard-pasted images (screenshots and other bitmaps with no local path): saved to a temp file then use the regular attachment path
   ipcMain.handle(
     'files:add-pasted-image',
-    (_event, data: unknown, ext: unknown): AttachmentAddResult => {
+    (event, data: unknown, ext: unknown): AttachmentAddResult => {
       const filePath = savePastedImage(data, ext)
+      if (filePath) sharedPathGrants().grant(event.sender.id, [filePath])
       return filePath
         ? collectAttachments([filePath])
         : { accepted: [], rejected: [tm('errNotImage')] }
@@ -6233,6 +6353,18 @@ export function registerDocsIpc(): void {
       })
       return result.canceled || !result.filePath ? null : result.filePath
     },
+    pickImageSavePath: async (event, editor, image) => {
+      const name =
+        typeof editor === 'object' && editor !== null
+          ? (editor as { name?: unknown }).name
+          : undefined
+      const spec = imageSaveDialogSpec(printPdfDefaultName(name).replace(/\.pdf$/i, ''), image)
+      const result = await saveDialog(event as IpcMainInvokeEvent, {
+        defaultPath: spec.defaultFileName,
+        filters: spec.filters,
+      })
+      return result.canceled || !result.filePath ? null : result.filePath
+    },
   })
 
   // Print selection: the selected content as a .docx of its own, laid out in a
@@ -6308,6 +6440,7 @@ export function registerDocsIpc(): void {
       outPath?: string,
       scale?: number,
       links?: unknown,
+      boldMarks?: unknown,
     ) => {
       // Renderer-supplied page geometry reaches Chromium printToPDF verbatim:
       // reject non-finite/out-of-range sizes (0.1in..50in) and scales (0.1..5),
@@ -6332,16 +6465,20 @@ export function registerDocsIpc(): void {
         allowPdfWrite(event.sender.id, filePath)
       }
       try {
-        const printed = await event.sender.printToPDF({
-          printBackground: true,
-          // custom pageSize is in inches; the docx page padding provides the margins
-          pageSize: {
-            width: pageWidthTwips / TWIPS_PER_INCH,
-            height: pageHeightTwips / TWIPS_PER_INCH,
+        const printed = await printDocsPdf(
+          event.sender,
+          {
+            printBackground: true,
+            // custom pageSize is in inches; the docx page padding provides the margins
+            pageSize: {
+              width: pageWidthTwips / TWIPS_PER_INCH,
+              height: pageHeightTwips / TWIPS_PER_INCH,
+            },
+            margins: { top: 0, bottom: 0, left: 0, right: 0 },
+            ...pdfScale(scale),
           },
-          margins: { top: 0, bottom: 0, left: 0, right: 0 },
-          ...pdfScale(scale),
-        })
+          boldMarks,
+        )
         const data = await withInternalLinks(printed, links)
         await atomicWriteFile(filePath, data)
         if (!isImageExportTemp(event.sender.id, filePath)) openGeneratedFile(filePath)
@@ -6558,22 +6695,32 @@ export function registerDocsIpc(): void {
   // mixed paper-size export: the renderer prints group by group per size (other pages hidden via CSS); this produces one group's bytes
   ipcMain.handle(
     'docs:print-pdf-buffer',
-    async (event, pageWidthTwips: number, pageHeightTwips: number, scale?: number) => {
+    async (
+      event,
+      pageWidthTwips: number,
+      pageHeightTwips: number,
+      scale?: number,
+      boldMarks?: unknown,
+    ) => {
       // Renderer-supplied page geometry reaches Chromium printToPDF verbatim:
       // reject non-finite/out-of-range sizes (0.5in..50in) and scales (0.1..5).
       if (!validPrintGeometry(pageWidthTwips, pageHeightTwips, scale)) {
         return { ok: false, error: 'invalid page size or scale' }
       }
       try {
-        const data = await event.sender.printToPDF({
-          printBackground: true,
-          pageSize: {
-            width: pageWidthTwips / TWIPS_PER_INCH,
-            height: pageHeightTwips / TWIPS_PER_INCH,
+        const data = await printDocsPdf(
+          event.sender,
+          {
+            printBackground: true,
+            pageSize: {
+              width: pageWidthTwips / TWIPS_PER_INCH,
+              height: pageHeightTwips / TWIPS_PER_INCH,
+            },
+            margins: { top: 0, bottom: 0, left: 0, right: 0 },
+            ...pdfScale(scale),
           },
-          margins: { top: 0, bottom: 0, left: 0, right: 0 },
-          ...pdfScale(scale),
-        })
+          boldMarks,
+        )
         return { ok: true, base64: data.toString('base64') }
       } catch (err) {
         return { ok: false, error: String(err) }
@@ -6623,7 +6770,14 @@ export function registerDocsIpc(): void {
     },
   )
 
-  ipcMain.handle('win:new', (_event, openPath: string | null) => {
+  ipcMain.handle('win:new', (event, openPath: string | null) => {
+    // the only legitimate argument is this view's own open document
+    if (
+      openPath !== null &&
+      openPath !== undefined &&
+      openDocByWc.get(event.sender.id) !== openPath
+    )
+      return
     // A pathless new tab/window starts as a blank document, not the start screen
     const path = openPath ?? undefined
     if (shellHooks) shellHooks.openTab(path, path ? undefined : { newBlank: true })
@@ -7738,6 +7892,9 @@ export function startDocsStandalone(): void {
   // No subscription CLI this app started outlives it. app.exit() and
   // process.exit() skip will-quit, and 'exit' is the one event every such way
   // out still emits (the shell hooks the same two for its own process).
-  app.on('will-quit', () => shutdownSubscriptionChildren())
+  app.on('will-quit', () => {
+    void closeAllAntigravityPanelSessions()
+    shutdownSubscriptionChildren()
+  })
   process.on('exit', () => shutdownSubscriptionChildren())
 }

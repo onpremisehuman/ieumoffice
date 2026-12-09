@@ -143,6 +143,7 @@ export const AI_CHANNELS = {
   stream: 'ai:stream',
   streamChunk: 'ai:stream-chunk',
   streamCancel: 'ai:stream-cancel',
+  toolCancel: 'ai:tool-cancel',
   webSearch: 'ai:web-search',
   readUrl: 'ai:read-url',
   imageSearch: 'ai:image-search',
@@ -180,7 +181,7 @@ export type MindmapOpenStatus = 'ok' | 'legacy-format' | 'encrypted' | 'unreadab
  */
 export type OpenFileResult =
   | { status: 'ok'; bytes: Uint8Array; restored?: 'file' | 'untitled' }
-  | { status: 'import'; importer: 'freemind'; bytes: Uint8Array; title: string }
+  | { status: 'import'; importer: 'freemind' | 'thinkwise'; bytes: Uint8Array; title: string }
   | { status: Exclude<MindmapOpenStatus, 'ok'> }
 
 // ---- save ----
@@ -509,9 +510,11 @@ export interface MindmapAiApi {
   aiStream(request: AiStreamRequest): Promise<void>
   aiStreamCancel(requestId: string): Promise<void>
   onAiStream(handler: (chunk: AiStreamChunk) => void): () => void
-  webSearch(query: string, maxResults?: number): Promise<WebSearchResult>
+  webSearch(query: string, maxResults?: number, callId?: string): Promise<WebSearchResult>
   /** Read one web page as text (the shared ai:read-url handler), paged by character offset */
-  readUrl(url: string, offset?: number): Promise<ReadUrlResult>
+  readUrl(url: string, offset?: number, callId?: string): Promise<ReadUrlResult>
+  /** Cancel a single in-flight read_url / web_search call without aborting the AI stream */
+  cancelToolCall?(callId: string): Promise<void>
   imageSearch(query: string, maxResults?: number): Promise<ImageSearchResult>
   /** AI image generation (mindmap-owned channel; the main process picks the backend) */
   generateImage(op: { prompt: string; aspectRatio?: string; model?: string }): Promise<{

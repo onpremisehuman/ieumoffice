@@ -20,8 +20,12 @@ import type {
 import { installDropOpenBridge } from '@genoffice/electron-utils/drop-open'
 import { mcpToolsBridge } from '@genoffice/electron-utils/mcp-tools-bridge'
 import { outboundBridge } from '@genoffice/electron-utils/outbound-bridge'
+import { ACP_TOOL_BRIDGE_KEY } from '@genoffice/electron-utils/acp-tool-channels'
+import { acpToolBridge } from '@genoffice/electron-utils/acp-tool-bridge'
 import { userSkillsBridge } from '@genoffice/electron-utils/user-skills-bridge'
 import { APP_CHOICE_BRIDGE_KEY, appChoiceBridge } from '@genoffice/electron-utils/app-choice-bridge'
+import { VERSION_TIMELINE_BRIDGE_KEY } from '@genoffice/electron-utils/version-timeline-channels'
+import { versionTimelineBridge } from '@genoffice/electron-utils/version-timeline-bridge'
 import {
   PROJECT_FOLDER_BRIDGE_KEY,
   projectFolderBridge,
@@ -69,6 +73,13 @@ import type { ResultStoreApi } from '../shared/result-store-api'
 import type { TabsApi, TabSummary } from '../shared/tabs-api'
 import { TABS_CHANNELS } from '../shared/tabs-api'
 import { SPLIT_TABS_CHANNELS } from '../shared/split-view-api'
+import {
+  FILE_PANEL_CHANNELS,
+  type FilePanelApi,
+  type FilePanelItemAction,
+  type FilePanelQuickLookState,
+  type FilePanelState,
+} from '../shared/file-panel-api'
 import type { SplitHint, SplitViewState } from '../shared/split-view-api'
 import type { GenerateHomeApi } from '../shared/generate-api'
 import { GENERATE_HOME_CHANNELS } from '../shared/generate-home-channels'
@@ -88,6 +99,11 @@ import {
   type HomeKindsApi,
   type HomeKindsSettings,
 } from '../shared/home-kinds'
+import {
+  MOBILE_STORE_CHANNELS,
+  normalizeMobileStoreState,
+  type MobileStoreApi,
+} from '../shared/mobile-store'
 import type { SubscriptionApi } from '../shared/subscription-api'
 import {
   SHELL_SUBSCRIPTION_CHANNELS,
@@ -295,6 +311,9 @@ const homeApi: HomeApi = {
   },
   async newDiagram(opts) {
     await ipcRenderer.invoke(HOME_CHANNELS.newDiagram, opts)
+  },
+  async newWhiteboard(opts) {
+    await ipcRenderer.invoke(HOME_CHANNELS.newWhiteboard, opts)
   },
   async newHwp(opts) {
     await ipcRenderer.invoke(HOME_CHANNELS.newHwp, opts)
@@ -676,6 +695,9 @@ const homeApi: HomeApi = {
       ? { ok: true }
       : { ok: false, error: typeof raw.error === 'string' ? raw.error : 'Connection failed' }
   },
+  async openAiModelSettings() {
+    await ipcRenderer.invoke('ai:open-model-settings')
+  },
   async connectFreeAi(input) {
     return freeAiConnectResultOf(await ipcRenderer.invoke(FREE_AI_IPC_CHANNELS.connect, input))
   },
@@ -698,6 +720,9 @@ contextBridge.exposeInMainWorld('aiOffice', homeApi)
 const integrationsApi: IntegrationsApi = {
   async status() {
     return (await ipcRenderer.invoke(INTEGRATIONS_CHANNELS.status)) as IntegrationsStatus
+  },
+  async skillUpdateDue() {
+    return (await ipcRenderer.invoke(INTEGRATIONS_CHANNELS.skillUpdateDue)) === true
   },
   async installSkill(target) {
     return (await ipcRenderer.invoke(
@@ -807,6 +832,14 @@ const mcpServersApi: McpServersApi = {
   answerRuntimeDownload: (id, download) =>
     ipcRenderer.invoke(MCP_SERVERS_CHANNELS.answerRuntimeDownload, id, download === true),
   retry: (id) => ipcRenderer.invoke(MCP_SERVERS_CHANNELS.retry, id),
+  connectPreset: (input) => ipcRenderer.invoke(MCP_SERVERS_CHANNELS.connectPreset, input),
+  pickVaultFolder: () => ipcRenderer.invoke(MCP_SERVERS_CHANNELS.pickVaultFolder),
+  addVault: (input) => ipcRenderer.invoke(MCP_SERVERS_CHANNELS.addVault, input),
+  removeVault: (vaultId) => ipcRenderer.invoke(MCP_SERVERS_CHANNELS.removeVault, vaultId),
+  renameVault: (vaultId, name) =>
+    ipcRenderer.invoke(MCP_SERVERS_CHANNELS.renameVault, vaultId, name),
+  setVaultEnabled: (vaultId, enabled) =>
+    ipcRenderer.invoke(MCP_SERVERS_CHANNELS.setVaultEnabled, vaultId, enabled === true),
 }
 contextBridge.exposeInMainWorld(MCP_SERVERS_SETTINGS_KEY, mcpServersApi)
 
@@ -818,6 +851,7 @@ contextBridge.exposeInMainWorld(PROJECT_FOLDER_BRIDGE_KEY, projectFolderBridge(i
 // the home AI question's outbound guard: the internet-tools switch and the address
 // question (decision 0062); without it the guard in the renderer blocks nothing
 contextBridge.exposeInMainWorld('aiOfficeOutbound', outboundBridge())
+contextBridge.exposeInMainWorld(ACP_TOOL_BRIDGE_KEY, acpToolBridge())
 // the person's MCP servers for the home AI question: list and call approved tools
 // (the main process checks each). The home window gets no Drive bridge.
 contextBridge.exposeInMainWorld('aiOfficeMcpTools', mcpToolsBridge())
@@ -987,6 +1021,78 @@ const tabsApi: TabsApi = {
 
 contextBridge.exposeInMainWorld('aiOfficeTabs', tabsApi)
 
+const ITEM_ACTIONS: ReadonlySet<FilePanelItemAction> = new Set([
+  'open',
+  'quickLook',
+  'reveal',
+  'copyPath',
+  'addRoot',
+])
+
+const filePanelApi: FilePanelApi = {
+  async get() {
+    return (await ipcRenderer.invoke(FILE_PANEL_CHANNELS.get)) as FilePanelState
+  },
+  setOpen(open) {
+    ipcRenderer.send(FILE_PANEL_CHANNELS.setOpen, open)
+  },
+  setWidth(width, commit) {
+    ipcRenderer.send(FILE_PANEL_CHANNELS.setWidth, width, commit)
+  },
+  onChanged(handler) {
+    const listener = (_event: IpcRendererEvent, state: FilePanelState) => handler(state)
+    ipcRenderer.on(FILE_PANEL_CHANNELS.changed, listener)
+    return () => ipcRenderer.removeListener(FILE_PANEL_CHANNELS.changed, listener)
+  },
+  async listDocumentFolder(dir) {
+    const result = (await ipcRenderer.invoke(
+      FILE_PANEL_CHANNELS.listDocumentFolder,
+      dir,
+    )) as FolderListing | null
+    return result ?? { dir, folders: [], files: [], missing: true }
+  },
+  async showItemMenu(kind, path, x, y, canAddRoot) {
+    const result: unknown = await ipcRenderer.invoke(
+      FILE_PANEL_CHANNELS.itemMenu,
+      kind,
+      path,
+      x,
+      y,
+      canAddRoot,
+    )
+    return typeof result === 'string' && ITEM_ACTIONS.has(result as FilePanelItemAction)
+      ? (result as FilePanelItemAction)
+      : null
+  },
+  async quickLookOpen(path, nav) {
+    return (await ipcRenderer.invoke(FILE_PANEL_CHANNELS.quickLookOpen, path, nav)) === true
+  },
+  quickLookClose() {
+    ipcRenderer.send(FILE_PANEL_CHANNELS.quickLookClose)
+  },
+  onQuickLookChanged(handler) {
+    const listener = (_event: IpcRendererEvent, state: unknown) => {
+      if (!state || typeof state !== 'object') return
+      const rec = state as Partial<FilePanelQuickLookState>
+      handler({
+        open: rec.open === true,
+        path: typeof rec.path === 'string' ? rec.path : null,
+      })
+    }
+    ipcRenderer.on(FILE_PANEL_CHANNELS.quickLookChanged, listener)
+    return () => ipcRenderer.removeListener(FILE_PANEL_CHANNELS.quickLookChanged, listener)
+  },
+  onQuickLookStep(handler) {
+    const listener = (_event: IpcRendererEvent, delta: unknown) => {
+      if (delta === -1 || delta === 1) handler(delta)
+    }
+    ipcRenderer.on(FILE_PANEL_CHANNELS.quickLookStep, listener)
+    return () => ipcRenderer.removeListener(FILE_PANEL_CHANNELS.quickLookStep, listener)
+  },
+}
+
+contextBridge.exposeInMainWorld('aiOfficeFilePanel', filePanelApi)
+
 // Home's entry points into the generate window ("make a new document from these files")
 const generateHomeApi: GenerateHomeApi = {
   async openWithPaths(paths) {
@@ -1072,6 +1178,20 @@ const homeKindsApi: HomeKindsApi = {
 }
 contextBridge.exposeInMainWorld('aiOfficeHomeKinds', homeKindsApi)
 
+// Where to get the phone app (decision 0231): home card and Settings → About row
+const mobileStoreApi: MobileStoreApi = {
+  async get() {
+    return normalizeMobileStoreState(await ipcRenderer.invoke(MOBILE_STORE_CHANNELS.get))
+  },
+  async open() {
+    await ipcRenderer.invoke(MOBILE_STORE_CHANNELS.open)
+  },
+  async dismiss() {
+    await ipcRenderer.invoke(MOBILE_STORE_CHANNELS.dismiss)
+  },
+}
+contextBridge.exposeInMainWorld('aiOfficeMobileStore', mobileStoreApi)
+
 // Which editors are on and whether AI is on; the running AI job count and "stop all"
 // (EditorChoiceApi in ../shared/editor-choice)
 contextBridge.exposeInMainWorld(APP_CHOICE_BRIDGE_KEY, appChoiceBridge())
@@ -1085,6 +1205,11 @@ const recoveryListApi: RecoveryListApi = {
     ipcRenderer.invoke(RECOVERY_LIST_CHANNELS.submit, result) as Promise<void>,
 }
 contextBridge.exposeInMainWorld('aiOfficeRecovery', recoveryListApi)
+contextBridge.exposeInMainWorld(VERSION_TIMELINE_BRIDGE_KEY, versionTimelineBridge())
+contextBridge.exposeInMainWorld('aiOfficeDiagnostics', {
+  preview: () => ipcRenderer.invoke('diagnostics:preview'),
+  saveZip: () => ipcRenderer.invoke('diagnostics:save-zip'),
+})
 
 // open documents dragged from the OS anywhere over Home or the tab strip
 installDropOpenBridge()

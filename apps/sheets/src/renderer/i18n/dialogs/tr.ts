@@ -698,4 +698,13 @@ export const tr = {
   dlgSizeMoveOnly: 'Taşı ama hücrelerle birlikte boyutlandırma',
   dlgSizeFixed: 'Hücrelerle birlikte taşıma veya boyutlandırma',
   dlgSizeInvalid: 'Geçerli bir boyut ve döndürme değeri girin.',
+  dlgChartClickFilterTitle: 'Tıklama filtresini bağla',
+  dlgChartClickFilterBind: 'Tıklama filtresini bağla',
+  dlgChartClickFilterUnbind: 'Tıklama filtresini kaldır',
+  dlgChartClickFilterTarget: 'Filtre hücresi (açılır liste)',
+  dlgChartClickFilterAllValue: 'Temizleme değeri (Tümü)',
+  dlgChartClickFilterBadge: 'Tıklama filtresi',
+  dlgSlicerModePivot: 'Pivot tablo alanı',
+  dlgSlicerModeCell: 'Filtre hücresi (açılır liste)',
+  dlgSlicerCellEmpty: 'Açılır liste doğrulamasına sahip hücre bulunamadı.',
 } satisfies Record<keyof typeof zh, string>

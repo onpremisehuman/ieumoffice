@@ -210,12 +210,12 @@ const drawnTitles = (): string[] =>
   )
 
 describe('the AI button and panel', () => {
-  it('sits at the far end of the toolbar and opens the panel beside the map', async () => {
+  it('sits first in the toolbar and opens the panel beside the map', async () => {
     const bytes = await (await documentOf(plainSheet())).save()
     await mountApp(
       fakeApi({ pending: 'C:/maps/a.xmind', bytes, statuses: statusMap('ready', 'ready') }),
     )
-    const button = container.querySelector<HTMLButtonElement>('.mm-tools-end [data-action="ai"]')
+    const button = container.querySelector<HTMLButtonElement>('.mm-tools-ai [data-action="ai"]')
     expect(button).not.toBeNull()
     expect(button!.textContent).toContain('AI')
     const stage = container.querySelector('.mm-stage')!
@@ -302,6 +302,7 @@ describe('a run', () => {
     }
     expect(request.tools.map((tool) => tool.name).sort()).toEqual(
       [
+        'ask_questions',
         'edit_map',
         'image_search',
         'insert_image',

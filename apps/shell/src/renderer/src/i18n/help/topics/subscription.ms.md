@@ -46,13 +46,13 @@ Sambungan disemak apabila aplikasi dimulakan, apabila anda membuka Tetapan, dan 
 
 Jika kad Claude atau Codex menyatakan log masuk tidak selesai, pilih **Buka tetingkap log masuk**. Kod yang dipaparkan pelayar perlu ditampal di tetingkap itu; kod yang dipaparkan sebelum ini tidak lagi berfungsi.
 
-## Tanpa langganan: AI percuma
+## Sambung dengan kunci API
 
-Tiada langganan Claude atau ChatGPT? Di bawah Tetapan ▸ AI, **Guna secara percuma** menyambungkan AI percuma sebagai gantinya. Memilih **Belum ada kedua-duanya** pada langkah menyambung AI dalam skrin alu-aluan memaparkan kad yang sama, dan memilihnya dalam panel AI apabila tiada apa-apa yang disambungkan menawarkan **Sambungkan AI percuma**.
+Buka model AI dalam Tetapan ▸ AI ▸ Lanjutan. Pautan **Sambung dengan kunci API** pada skrin alu-aluan dan panel AI membuka tab yang sama.
 
-- **OpenRouter**: tekan **Sambung dalam pelayar**. Pelayar anda membuka OpenRouter; daftar atau log masuk, dan benarkan akses. Apabila pelayar menyatakan sudah bersambung, tutup tab itu dan kembali. Tiada kunci untuk disalin, dan kad itu menunjukkan baki permintaan percuma hari ini.
-- **Google Gemini**: tekan **Dapatkan kunci**, buat kunci dalam Google AI Studio, tampalkan ke dalam kad dan tekan **Sambung**. Hanya untuk mereka yang berumur 18 tahun ke atas. Kunci yang dibuat dalam projek Google yang pengebilannya dihidupkan boleh dikenakan caj.
-- Setelah disambungkan, AI itu menjadi **AI yang digunakan**. Jika kedua-duanya disambungkan, **Guna AI ini** pada kad akan bertukar antara keduanya. **Putuskan sambungan** membuang kunci itu daripada GenOffice.
+- **OpenRouter**: Tampal kunci atau benarkan sambungan dalam pelayar. Sambungan melalui pelayar menyimpan model percuma. Model berakhiran :free adalah percuma. Baki kuota dipaparkan jika OpenRouter melaporkannya.
+- **Google Gemini**: Cipta kunci dalam Google AI Studio, tampal dan pilih model. Untuk pengguna berumur 18 tahun ke atas. Projek yang mendayakan pengebilan boleh dikenakan caj.
+- Simpan kunci dan model, kemudian pilih untuk menggunakan AI ini.
 - Model percuma lebih lemah daripada model langganan, dan setiap hari hanya membenarkan bilangan permintaan yang terhad. Satu suntingan dokumen boleh menggunakan beberapa permintaan. Apabila kuota hari ini habis, panel AI akan memberitahu anda, dan bila ia boleh digunakan semula.
 - Semasa anda menggunakannya secara percuma, apa yang anda hantar mungkin digunakan untuk menambah baik AI syarikat itu. Berhati-hati dengan dokumen yang mengandungi maklumat peribadi.
 

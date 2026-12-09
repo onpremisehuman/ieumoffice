@@ -575,6 +575,13 @@ export const tr = {
   appSavingEdits: '{count} düzenleme kaydediliyor…',
   appSaveCanceled: 'Kaydetme iptal edildi.',
   appSaved: 'Kaydedildi.',
+  appEditWhileSaving: 'Kaydetme sürüyor. Bitince yeniden deneyin.',
+  appTypedWhileSaving: 'Kaydetme sırasında yazılan hücreler henüz kaydedilmedi.',
+  appChangeWhileSavingLost:
+    'Kaydetme sırasında yapılan bir değişiklik korunamadı. Lütfen yeniden yapın.',
+  appSaveOtherWorkbook:
+    'Bu kaydetme artık açık olmayan bir çalışma kitabına aitti, bu yüzden iptal edildi.',
+  appPictureSheetGone: 'Resmin bırakıldığı sayfa artık yok.',
   appSaveFailed: 'Çalışma kitabı kaydedilemedi.',
   appCfRuleUnsaveable:
     'Bu koşullu biçimlendirme kuralı xlsx biçimine kaydedilemiyor — başka bir kural türüne geçin.',
@@ -1579,4 +1586,11 @@ export const tr = {
   appSpellChangedAll: '"{word}" içeren {count} hücre düzeltildi.',
   appOdsImportNotice: 'ODS bir xlsx kopyası olarak açıldı. Kaydetmek bir xlsx dosyası yazar.',
   appOdsFormulasDropped: '{count} formül yalnızca değer olarak tutuldu.',
+  appWorkbookLoadFailedTitle: 'Yeni çalışma kitabı açılamadı',
+  appWorkbookLoadFailedBody:
+    'Çalışma kitabı dosyası oluşturulamadı veya yüklenemedi. Veri kaybını önlemek için düzenleme duraklatıldı.',
+  appWorkbookLoadRetry: 'Yeniden dene',
+  appChartFilterApplied: 'Filtre uygulandı: {value}',
+  appChartFilterCleared: 'Filtre temizlendi: {value}',
+  appChartFilterBroken: 'Bağlı filtre hücresi bulunamadı; tıklama filtresi temizlendi.',
 } satisfies Record<keyof typeof zh, string>

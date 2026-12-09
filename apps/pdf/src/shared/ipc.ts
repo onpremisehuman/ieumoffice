@@ -3,6 +3,8 @@ import type { Lang } from '@genoffice/i18n'
 import type { AiSettings, AiStreamChunk, AiStreamRequest } from '@genoffice/ai-provider'
 import type { SubscriptionApi } from './subscription-api'
 import type { PrintLayoutBridge } from '@genoffice/electron-utils/print-layout-bridge'
+import type { PrintDuplex, PrintJobOptions, PrinterInfo } from '@genoffice/electron-utils/print-job'
+export type { PrintDuplex, PrintJobOptions, PrinterInfo }
 import type { DocumentTree, InlineRun } from '../../../../packages/pdf-structure/src/tree/types'
 import type { PageFingerprint } from '../../../../packages/pdf-structure/src/tree/extract'
 import type { MarkdownWarning } from '../../../../packages/pdf-structure/src/markdown/write'
@@ -28,16 +30,43 @@ import type {
   PassageCardInput,
 } from '../../../../packages/pdf-structure/src/store/reading'
 import type { TranslationBlockKey } from '../../../../packages/pdf-structure/src/store/keys'
+import type {
+  SplitBookmarkEntry,
+  SplitFixedKind,
+  SplitMode,
+  SplitNamingPattern,
+  SplitOutputOptions,
+  SplitPartPlan,
+  SplitPlanRequest,
+  SplitRange,
+  SplitSizeUnit,
+} from './split-plan'
+export type {
+  SplitBookmarkEntry,
+  SplitFixedKind,
+  SplitMode,
+  SplitNamingPattern,
+  SplitOutputOptions,
+  SplitPartPlan,
+  SplitPlanRequest,
+  SplitRange,
+  SplitSizeUnit,
+}
 
 /**
  * The PDF tools window's tasks the ribbon's "PDF tools" menu opens with the
  * view's file (decision 0030); the shell checks the name again.
  */
 export const PDF_TOOLS_HANDOFF = [
+  'organize',
+  'interleave',
   'blankPages',
   'duplex',
   'overlay',
   'stripAnnots',
+  'ocr',
+  'pdfToImages',
+  'convertFromPdf',
   'toText',
   'compress',
   'encrypt',
@@ -72,12 +101,18 @@ export const PDF_CHANNELS = {
   insertPdf: 'pdf:insert-pdf',
   copyPages: 'pdf:copy-pages',
   pastePages: 'pdf:paste-pages',
+  insertImagePages: 'pdf:insert-image-pages',
+  insertDroppedPages: 'pdf:insert-dropped-pages',
   copiedPageCount: 'pdf:copied-page-count',
   compareReadPdf: 'pdf:compare-read-pdf',
   compareReadOpen: 'pdf:compare-read-open',
   reduceFileSize: 'pdf:reduce-file-size',
   insertBlankPage: 'pdf:insert-blank-page',
   splitPdf: 'pdf:split-pdf',
+  splitPdfProgress: 'pdf:split-pdf-progress',
+  splitPdfCancel: 'pdf:split-pdf-cancel',
+  splitDialogRequest: 'pdf:split-dialog-request',
+  takeSplitDialogRequest: 'pdf:take-split-dialog-request',
   mergePdf: 'pdf:merge-pdf',
   mergePages: 'pdf:merge-pages',
   replacePages: 'pdf:replace-pages',
@@ -461,6 +496,8 @@ export interface AnnotDeleteInput {
   /** PDF object number (pdf.js annotation id "123R" → 123) */
   objNum: number
   subtype: MarkupType | 'note' | 'polygon'
+  /** Text-markup geometry when rect reflects a synthesized viewer appearance. */
+  quadPoints?: number[]
   /** Annotation /Rect in PDF user space, for fallback matching */
   rect: [number, number, number, number]
   /** /Contents to match. Required identity for notes: every comment of a thread shares
@@ -468,20 +505,26 @@ export interface AnnotDeleteInput {
   contents?: string
 }
 
-/** Reply target: a note (Text) annotation saved in the file. The object number is only a
+/** Reply target: a Text or supported text-markup comment saved in the file. The object number is only a
     lookup hint — pdfium stages that run before pdf-lib may renumber objects — so the
     parent is confirmed by rect + contents at write time. */
 export interface NoteReplyTarget {
+  /** Absent for legacy Text comments. */
+  subtype?: MarkupType | 'note'
+  quadPoints?: number[]
   objNum: number
   rect: [number, number, number, number]
   contents: string
 }
 
-/** Rewrite the /Contents of a note (Text) annotation saved in the file, in place —
+/** Rewrite the /Contents of a Text or supported text-markup comment saved in the file, in place —
     the object keeps its number so saved replies' /IRT chains stay intact (unlike
     delete + re-add). Identity matches like NoteReplyTarget: rect + current contents,
     with the object number as a tie-break hint. */
 export interface NoteEditInput {
+  /** Absent for legacy Text comments. */
+  subtype?: MarkupType | 'note'
+  quadPoints?: number[]
   pageIndex: number
   objNum: number
   rect: [number, number, number, number]
@@ -692,6 +735,23 @@ export interface TextInsertInput {
   align?: 'left' | 'center' | 'right'
   /** Final displayed page rotation; insertion matrix counter-rotates text into screen space. */
   rotate?: number
+  /** Selection-level styles: [start,end) code-unit ranges into text, ascending and
+      non-overlapping (a line break counts as one unit). Each present field overrides the
+      whole-insert value (color / font / fontSize / bold / italic) for its range;
+      each line splits into one text object per distinct style. */
+  styleRuns?: {
+    start: number
+    end: number
+    color?: [number, number, number]
+    font?: string
+    size?: number
+    bold?: boolean
+    italic?: boolean
+  }[]
+  /** Stretch or squeeze every line horizontally to exactly this many pt. The OCR
+      bake fits each run to its recognized box, so selections and search hits sit
+      on the scan's ink instead of a font's natural width. */
+  fitWidth?: number
   /** PDF text render mode 3 — present, selectable and searchable, never painted.
       The OCR bake layer's inserts: white glyphs would still show on grey paper,
       photos and dark headers, and light up under selection. */
@@ -702,6 +762,10 @@ export interface TextInsertInput {
 export interface TextEditValidation {
   /** null = the edit would apply; string = reason it would be skipped */
   reason: string | null
+  /** The run (or, when it did not match, every text object under the edit rect) is
+      drawn invisible (render mode 3): an OCR layer over a page picture. Rewriting or
+      moving it changes nothing visible, so editors patch the picture instead. */
+  invisible?: true
   /** Ink bounds [x1,y1,x2,y2] of the matched text objects (PDF user space). The renderer's
       edit rect is a pdf.js layout box (font metrics); glyph ink can poke out of it, so the
       preview cover must use the engine's real bounds or remnants of the old run show through */
@@ -764,6 +828,10 @@ export type ImageEditInput =
       /** Final display rotation of the page (0/90/180/270); the image content is
           counter-rotated so it shows upright on rotated pages */
       rotate?: number
+      /** Place it right above the topmost picture under rect, whatever the page
+          draws before or after that picture (a scan's ink patch: over the scan,
+          under any text). `layer` applies when no picture lies under rect. */
+      overPicture?: true
     }
   | {
       kind: 'transformImage'
@@ -1116,6 +1184,42 @@ export interface PastePagesRequest {
   afterPageIndex: number
 }
 
+/** Pictures dropped on the view, inserted as one page each (no dialog) */
+export interface InsertImagePagesRequest {
+  path: string
+  /** Insert after this page index of the file as saved; -1 means front of the document */
+  afterPageIndex: number
+  /** JPEG or PNG bytes; the view turns other picture formats into PNG first */
+  images: Uint8Array[]
+  /** Page size in points (portrait), taken from the neighboring page; the picture fits inside */
+  paper: { w: number; h: number }
+}
+
+export type InsertImagePagesResult =
+  { ok: true; insertedCount: number } | { ok: false; error: string; protected?: true }
+
+/** One file dropped on the thumbnails, in drop order */
+export type DroppedPageItem =
+  /** PDF bytes already unlocked by the view (decryptPdf); a PDF still carrying /Encrypt is skipped */
+  | { kind: 'pdf'; bytes: Uint8Array }
+  /** JPEG or PNG bytes; one page each, fitted to `paper` */
+  | { kind: 'image'; bytes: Uint8Array }
+
+/** PDFs and pictures dropped on the thumbnails, inserted in one write */
+export interface InsertDroppedPagesRequest {
+  path: string
+  /** Insert after this page index of the file as saved; -1 means front of the document */
+  afterPageIndex: number
+  items: DroppedPageItem[]
+  /** Page size in points (portrait) for the pictures, taken from the neighboring page */
+  paper: { w: number; h: number }
+}
+
+/** insertedCount 0: no item could be read, and the file was not written */
+export type InsertDroppedPagesResult =
+  | { ok: true; insertedCount: number; skippedCount: number }
+  | { ok: false; error: string; protected?: true }
+
 /** insertedCount 0: nothing has been copied */
 export type PastePagesResult =
   { ok: true; insertedCount: number } | { ok: false; error: string; protected?: true }
@@ -1129,16 +1233,27 @@ export interface InsertBlankPageRequest {
 
 export type InsertBlankPageResult = { ok: true } | { ok: false; error: string }
 
-/** Split the file into chunks of chunkSize pages: main shows a folder picker and writes one PDF per chunk */
+/** Split the file by plan (ranges, fixed, bookmarks, maxSize) or legacy chunkSize */
 export interface SplitPdfRequest {
   path: string
-  chunkSize: number
-  /** Base for output file names: <baseName>-1.pdf, <baseName>-2.pdf, … */
+  /** Legacy fixed chunk size (kept for AI tool and backwards compatibility) */
+  chunkSize?: number
+  /** Structured split plan (ranges, fixed, bookmarks, maxSize) */
+  plan?: SplitPlanRequest
+  /** Base for output file names */
   baseName: string
+  /** Output naming pattern and subfolder options */
+  output?: SplitOutputOptions
 }
 
 export type SplitPdfResult =
-  | { ok: true; savedDir: string; count: number }
+  | {
+      ok: true
+      savedDir: string
+      count: number
+      firstPath?: string
+      oversizedPages?: number[]
+    }
   | { ok: true; canceled: true }
   | { ok: false; error: string }
 
@@ -1669,6 +1784,7 @@ export const AI_CHANNELS = {
   stream: 'ai:stream',
   streamChunk: 'ai:stream-chunk',
   streamCancel: 'ai:stream-cancel',
+  toolCancel: 'ai:tool-cancel',
   imageSearch: 'ai:image-search',
   webSearch: 'ai:web-search',
   readUrl: 'ai:read-url',
@@ -1871,10 +1987,20 @@ export interface PdfApi {
   /** Page clipboard of the thumbnail sidebar; absent in a build without it */
   copyPages?(request: CopyPagesRequest): Promise<CopyPagesResult>
   pastePages?(request: PastePagesRequest): Promise<PastePagesResult>
+  /** Pictures dropped on the view as new pages; absent in a build without it */
+  insertImagePages?(request: InsertImagePagesRequest): Promise<InsertImagePagesResult>
+  /** PDFs and pictures dropped on the thumbnails as new pages; absent in a build without it */
+  insertDroppedPages?(request: InsertDroppedPagesRequest): Promise<InsertDroppedPagesResult>
+  /** Open dropped documents in new tabs; false when none of them is a document the app opens */
+  openDroppedDocuments?(files: File[]): boolean
   /** How many pages the page clipboard holds (0 = nothing copied) */
   copiedPageCount?(): Promise<number>
   insertBlankPage(request: InsertBlankPageRequest): Promise<InsertBlankPageResult>
   splitPdf(request: SplitPdfRequest): Promise<SplitPdfResult>
+  cancelSplitPdf?(): Promise<void>
+  onSplitPdfProgress?(handler: (progress: { done: number; total: number }) => void): () => void
+  onSplitDialogRequest?(handler: () => void): () => void
+  takeSplitDialogRequest?(): Promise<boolean>
   mergePdf(request: MergePdfRequest): Promise<MergePdfResult>
   mergePages(request: MergePagesRequest): Promise<MergePagesResult>
   replacePages(request: ReplacePagesRequest): Promise<ReplacePagesResult>
@@ -1918,9 +2044,11 @@ export interface PdfApi {
   /** Web image search for AI tools (app-wide ai:image-search handler) */
   imageSearch(query: string, maxResults?: number): Promise<ImageSearchResponse>
   /** Web search for AI tools (app-wide ai:web-search handler) */
-  webSearch(query: string, maxResults?: number): Promise<WebSearchResult>
+  webSearch(query: string, maxResults?: number, callId?: string): Promise<WebSearchResult>
   /** Read one web page as text for AI tools (app-wide ai:read-url handler), paged by offset */
-  readUrl(url: string, offset?: number): Promise<ReadUrlResult>
+  readUrl(url: string, offset?: number, callId?: string): Promise<ReadUrlResult>
+  /** Cancel a single in-flight read_url / web_search call without aborting the AI stream */
+  cancelToolCall?(callId: string): Promise<void>
   /** Download an image URL in the main process (SSRF-guarded, avoids CORS); null on failure */
   fetchImage(url: string): Promise<{ base64: string; mime: string } | null>
   /** AI image generation (Codex subscription or a media API key); returns a downloadable URL or an error message.

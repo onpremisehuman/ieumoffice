@@ -381,6 +381,10 @@ describe('the Advanced key pane', () => {
   it('opens on the selected provider, or on the first one that takes a key', () => {
     expect(initialAdvancedProvider({ provider: 'openai' }, AI_PROVIDERS)).toBe('openai')
     expect(initialAdvancedProvider({ provider: 'codex' }, AI_PROVIDERS)).toBe('codex')
+    expect(initialAdvancedProvider({ provider: 'codex' }, AI_PROVIDERS, true)).toBe('gemini')
+    expect(initialAdvancedProvider({ provider: 'openrouter' }, AI_PROVIDERS, true)).toBe(
+      'openrouter',
+    )
     const first = initialAdvancedProvider({ provider: 'auto' }, AI_PROVIDERS)
     expect(first).toBe(AI_PROVIDERS.find((m) => !m.needsCliPath)!.id)
     // a CLI selected: its own pane opens, where its path is

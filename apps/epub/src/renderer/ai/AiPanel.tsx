@@ -14,6 +14,8 @@
  * person's send (or a message they queued), through the send gate.
  */
 import {
+  aiPanelWidthAtPointer,
+  AiAttachMenu,
   AiChangesCard,
   AiBlockedNotice,
   AiComposer,
@@ -22,23 +24,38 @@ import {
   AiInputTruncatedNotice,
   AiMark,
   AiModelPicker,
+  AiPanelHeader,
+  AiPanelSideButton,
+  AiAssistantBody,
+  AiQuestionCard,
+  AiQuestionReceipt,
+  isQuestionToolActivity,
+  questionToolActivities,
+  AiReplyFooter,
+  openGenerateForCurrentDocument,
+  useAiInlineQuestions,
+  AiScrollToBottom,
   AiToolsUnsupportedNotice,
   type AiModelPickerBridge,
   AiQueueStrip,
   AI_QUEUE_LABELS,
   AiSubscriptionUsageLine,
+  AiWorkSteps,
+  formatStalledRunSummary,
+  useAiEscapeStop,
+  IconArrowUp,
+  IconStop,
+  AiEmptyHints,
   aiSubscriptionText,
   AiReplyProgress,
   AiUsageChip,
   addTokenUsage,
   type AiTokenUsageView,
   createFileNav,
-  Markdown,
   useAiSendGate,
   useChatRunQueue,
-  DriveAttachButton,
+  useScrollToBottom,
   type DriveAttachPicked,
-  DocAttachButton,
   McpPermissionCard,
   McpServerButton,
   useMcpWindow,
@@ -81,6 +98,7 @@ import {
   useSubscriptionUsageUpdates,
 } from '@genoffice/ui'
 import { useEffect, useRef, useState } from 'react'
+import type { Lang } from '@genoffice/i18n'
 import type { PointerEvent as ReactPointerEvent, ReactElement, ReactNode } from 'react'
 import {
   AgentLoop,
@@ -125,10 +143,6 @@ import { createSearchSkill } from './search-skill'
 import { createElectronTransport } from './transport'
 import { blockedRunFor, mergeSubscriptionUsage, type BlockedRun } from './connection'
 import { useSubscriptionConnection } from './subscription-client'
-import sendEnterOn from './assets/send-enter-on.png'
-import sendEnterOff from './assets/send-enter-off.png'
-import sendStop from './assets/send-stop.png'
-import attachIcon from './assets/attach-icon.png'
 import fileDocumentIcon from './assets/file-document.png'
 import fileExcelIcon from './assets/file-excel.png'
 import fileGeneralIcon from './assets/file-general.png'
@@ -170,6 +184,8 @@ const PANEL_WIDTH_KEY = 'epub-ai-panel-width'
 const PANEL_WIDTH_DEFAULT = 360
 const PANEL_WIDTH_MIN = 280
 const TOOL_OUTPUT_MAX_CHARS = 2000
+/** Cap on a question tool's input and output kept in the transcript (the store cuts at 16,000 too) */
+const QUESTION_TOOL_FIELD_MAX = 16_000
 
 /** The AI part of the preload bridge. A preload from an older build may lack any of it. */
 function aiApi(): Partial<EpubAiApi> {
@@ -239,6 +255,76 @@ interface ToolActivity {
   running?: boolean
   isError?: boolean
   output?: string
+  /** Tool input (JSON); kept for question tools so a reopened chat redraws the card */
+  input?: string
+  /** Hide intermediate self-correcting retry failures from the normal step timeline */
+  hiddenFromSteps?: boolean | undefined
+}
+
+/** A question tool's input as JSON for the transcript; undefined when it cannot be written. */
+function questionInputText(input: unknown): string | undefined {
+  try {
+    const text = JSON.stringify(input)
+    return text ? text.slice(0, QUESTION_TOOL_FIELD_MAX) : undefined
+  } catch {
+    return undefined
+  }
+}
+
+/** A stored tool activity as the transcript shows it: question tools keep their input and whole output. */
+function restoredToolOf(tool: {
+  readonly name: string
+  readonly summary: string
+  readonly isError?: boolean | undefined
+  readonly input?: string | undefined
+  readonly output?: string | undefined
+}): ToolActivity {
+  if (isQuestionToolActivity(tool)) {
+    return {
+      name: tool.name,
+      summary: tool.summary,
+      isError: tool.isError,
+      ...(tool.input !== undefined ? { input: tool.input } : {}),
+      ...(tool.output !== undefined ? { output: tool.output } : {}),
+    }
+  }
+  return {
+    name: tool.name,
+    summary: tool.summary,
+    isError: tool.isError,
+    output: tool.output ? tool.output.slice(0, TOOL_OUTPUT_MAX_CHARS) : undefined,
+  }
+}
+
+/**
+ * The work steps of one reply. A restored reply draws each question tool as a
+ * read-only card instead of a step; a live reply keeps its card at the foot of the chat.
+ */
+function ReplyToolSteps({
+  lang,
+  tools,
+  restored,
+  isError,
+}: {
+  lang: Lang
+  tools: ToolActivity[] | undefined
+  restored: boolean | undefined
+  isError?: boolean | undefined
+}): ReactElement | null {
+  if (!tools || tools.length === 0) return null
+  if (!restored) return <AiWorkSteps lang={lang} steps={tools} isError={isError} />
+  return (
+    <>
+      <AiWorkSteps
+        lang={lang}
+        steps={tools.filter((tool) => !isQuestionToolActivity(tool))}
+        isError={isError}
+      />
+      {questionToolActivities(tools).map((activity, k) => (
+        <AiQuestionReceipt key={`q${k}`} lang={lang} activity={activity} />
+      ))}
+    </>
+  )
 }
 
 interface ChatEntry {
@@ -267,6 +353,8 @@ interface ChatEntry {
   otherEditorTools?: { editor: ProjectEditor; fileRef?: string; count: number }
   /** the book changes of the run this reply ends: rendered as the changes card */
   changes?: RunChanges
+  /** came from a stored conversation: question cards are read-only */
+  restored?: boolean
 }
 
 /** A project chat's message as this panel shows it */
@@ -276,16 +364,8 @@ function chatEntryOf(entry: ProjectChatEntry & { skillProposals?: string[] }): C
   return {
     role: entry.role,
     text: entry.text,
-    ...(entry.tools && entry.tools.length > 0
-      ? {
-          tools: entry.tools.map((tool) => ({
-            name: tool.name,
-            summary: tool.summary,
-            isError: tool.isError,
-            output: tool.output ? tool.output.slice(0, TOOL_OUTPUT_MAX_CHARS) : undefined,
-          })),
-        }
-      : {}),
+    restored: true,
+    ...(entry.tools && entry.tools.length > 0 ? { tools: entry.tools.map(restoredToolOf) } : {}),
     ...(attachments ? { attachments } : {}),
     ...(skills.length > 0 ? { skills } : {}),
     ...(entry.skillProposals ? { skillProposals: entry.skillProposals } : {}),
@@ -370,6 +450,7 @@ export function AiPanel({ host, filePath, onCollapse }: AiPanelProps): ReactElem
   const { lang, t } = useI18n()
   const [chat, setChat] = useState<ChatEntry[]>([])
   const [prompt, setPrompt] = useState('')
+  const inlineQuestions = useAiInlineQuestions()
   const [busy, setBusy] = useState(false)
   /** Claude / Codex connection: live statuses and the connect-card actions */
   const subscription = useSubscriptionConnection()
@@ -408,6 +489,7 @@ export function AiPanel({ host, filePath, onCollapse }: AiPanelProps): ReactElem
     settings: aiSettings,
     statuses: subscription.statuses,
     store: MODEL_BRIDGE,
+    holdOnCheckFailure: true,
     start: (held) => {
       send(held.text, held.attachments, held.skillUse)
     },
@@ -436,6 +518,8 @@ export function AiPanel({ host, filePath, onCollapse }: AiPanelProps): ReactElem
       // a queued message waits instead of being refused and dropped; in front of "not
       // connected" the queue is paused so it does not start by itself after a sign-in
       if (!sendGateRef.current.admitQueued(() => msgQueueRef.current.setPaused(true))) return false
+      // the queued message starts its own run: it gets its one card
+      inlineQuestions.supersedeOpen()
       return send(text, meta.atts, meta.skillUse)
     },
   })
@@ -493,10 +577,14 @@ export function AiPanel({ host, filePath, onCollapse }: AiPanelProps): ReactElem
   /** a reply runs (set at once by `send`, before the state renders) */
   const busyRef = useRef(busy)
   busyRef.current = busy
-  const [copiedIdx, setCopiedIdx] = useState<number | null>(null)
   const chatRef = useRef<HTMLDivElement>(null)
   const inputRef = useRef<HTMLTextAreaElement>(null)
   const stickToBottomRef = useRef(true)
+  const {
+    showButton: showScrollBottom,
+    onScroll: onScrollBottom,
+    scrollToBottom,
+  } = useScrollToBottom(chatRef)
   const [attachments, setAttachments] = useState<AttachmentMeta[]>([])
   const attachmentsRef = useRef(attachments)
   attachmentsRef.current = attachments
@@ -795,6 +883,7 @@ export function AiPanel({ host, filePath, onCollapse }: AiPanelProps): ReactElem
           host: () => recordingHost(hostRef.current, () => runRecordRef.current),
         }),
         createSearchSkill(),
+        inlineQuestions.askQuestionsSkill,
         createFilesSkill(availableAttachments),
         // the person's skills: use_skill, read_skill_file, propose_skill (app-run tools)
         ...panelUserSkills({
@@ -829,9 +918,22 @@ export function AiPanel({ host, filePath, onCollapse }: AiPanelProps): ReactElem
             name: call.name,
             summary: execution.summary,
             isError: execution.isError,
+            ...(execution.hiddenFromSteps ? { hiddenFromSteps: true } : {}),
             output: execution.output?.slice(0, TOOL_OUTPUT_MAX_CHARS),
           }
-          runToolsRef.current.push(activity)
+          // a question card is kept whole (input and output) so a reopened chat redraws it
+          const questionInput = isQuestionToolActivity(call)
+            ? questionInputText(call.input)
+            : undefined
+          runToolsRef.current.push(
+            isQuestionToolActivity(call)
+              ? {
+                  ...activity,
+                  output: execution.output?.slice(0, QUESTION_TOOL_FIELD_MAX),
+                  ...(questionInput !== undefined ? { input: questionInput } : {}),
+                }
+              : activity,
+          )
           patchLast((last) => {
             // the running row pushed by onToolStart is swapped out (a call that never ran has none)
             const tools = [...(last.tools ?? [])]
@@ -848,10 +950,12 @@ export function AiPanel({ host, filePath, onCollapse }: AiPanelProps): ReactElem
           setSessionUsage((prev) => addTokenUsage(prev, usage))
           patchLast({ usage: runUsageRef.current })
         },
-        onDone: ({ text, cancelled, turnLimit, truncated }) => {
-          const base = turnLimit
-            ? [text, tGlobal('aiTurnLimit')].filter(Boolean).join('\n\n')
-            : text || (cancelled ? tGlobal('aiStopped') : '')
+        onDone: ({ text, cancelled, turnLimit, truncated, stalled }) => {
+          const base = stalled
+            ? formatStalledRunSummary(langRef.current, runToolsRef.current)
+            : turnLimit
+              ? [text, tGlobal('aiTurnLimit')].filter(Boolean).join('\n\n')
+              : text || (cancelled ? tGlobal('aiStopped') : '')
           const final = truncated
             ? [base, tGlobal('aiTruncatedNote')].filter(Boolean).join('\n\n')
             : base
@@ -955,12 +1059,8 @@ export function AiPanel({ host, filePath, onCollapse }: AiPanelProps): ReactElem
           return msgs.map((m) => ({
             role: m.role,
             text: m.text,
-            tools: m.tools?.map((tool) => ({
-              name: tool.name,
-              summary: tool.summary,
-              isError: tool.isError,
-              output: tool.output ? tool.output.slice(0, TOOL_OUTPUT_MAX_CHARS) : undefined,
-            })),
+            restored: true,
+            tools: m.tools?.map(restoredToolOf),
             attachments: restoredAtts(m),
             ...(m.role === 'user' && skillChipRefsOf(m.skills).length > 0
               ? { skills: skillChipRefsOf(m.skills) }
@@ -1024,6 +1124,7 @@ export function AiPanel({ host, filePath, onCollapse }: AiPanelProps): ReactElem
     const el = chatRef.current
     if (!el) return
     stickToBottomRef.current = el.scrollHeight - el.scrollTop - el.clientHeight < 48
+    onScrollBottom()
   }
 
   /** a request made before this window's project was known: sent once it is */
@@ -1153,12 +1254,16 @@ export function AiPanel({ host, filePath, onCollapse }: AiPanelProps): ReactElem
     }
     msgQueue.enqueue(text, { atts, skillUse })
     setPrompt('')
+    // a message sent while a card waits closes it: the run goes on without the answer
+    // (and cannot ask again in this run)
+    inlineQuestions.closeOpenCard()
   }
 
   /** the composer's send: the typed text goes out with the chosen skills */
   const sendDraft = () => {
     const text = prompt.trim()
     if (!text) return
+    inlineQuestions.supersedeOpen()
     skills.withSkills(text, (skillUse) => send(text, undefined, skillUse))
   }
 
@@ -1174,6 +1279,12 @@ export function AiPanel({ host, filePath, onCollapse }: AiPanelProps): ReactElem
     if (loop?.busy) loop.cancel()
     else cancelPendingSend()
   }
+
+  useAiEscapeStop({
+    busy,
+    onStop: stop,
+    isBlocked: () => document.fullscreenElement !== null,
+  })
 
   const retry = (): void => {
     send(runInstructionRef.current, [], lastSkillUseRef.current)
@@ -1212,6 +1323,8 @@ export function AiPanel({ host, filePath, onCollapse }: AiPanelProps): ReactElem
     clearMarks()
     skills.resetConversation()
     skillCards.reset()
+    // question cards belong to the chat: an open one answers skip, all states go
+    inlineQuestions.resetConversation()
     attachmentsRef.current = []
     setAttachments([])
     setAttachNotice(null)
@@ -1559,12 +1672,6 @@ export function AiPanel({ host, filePath, onCollapse }: AiPanelProps): ReactElem
     void aiApi().openSourcePath?.(path)
   })
 
-  const copyMessage = (text: string, idx: number): void => {
-    void navigator.clipboard?.writeText(text)
-    setCopiedIdx(idx)
-    window.setTimeout(() => setCopiedIdx((cur) => (cur === idx ? null : cur)), 1200)
-  }
-
   // The display width follows the window (at most 60% of it); a wider window brings the chosen width back
   useEffect(() => {
     const onResize = (): void => setPanelWidth(clampPanelWidth(preferredWidthRef.current))
@@ -1575,7 +1682,7 @@ export function AiPanel({ host, filePath, onCollapse }: AiPanelProps): ReactElem
   const resizeCleanupRef = useRef<(() => void) | null>(null)
   useEffect(() => () => resizeCleanupRef.current?.(), [])
 
-  /** Dragging the panel's inner edge (its left one: the panel sits at the right of the window). */
+  /** Dragging the panel's inner edge: the one facing the book, on whichever side the panel sits. */
   const startResize = (e: ReactPointerEvent<HTMLDivElement>): void => {
     e.preventDefault()
     const resizer = e.currentTarget
@@ -1583,7 +1690,7 @@ export function AiPanel({ host, filePath, onCollapse }: AiPanelProps): ReactElem
     document.body.style.cursor = 'col-resize'
     document.body.style.userSelect = 'none'
     const onMove = (ev: PointerEvent): void => {
-      const w = clampPanelWidth(window.innerWidth - ev.clientX)
+      const w = clampPanelWidth(aiPanelWidthAtPointer(ev.clientX))
       preferredWidthRef.current = w
       setPanelWidth(w)
     }
@@ -1636,39 +1743,45 @@ export function AiPanel({ host, filePath, onCollapse }: AiPanelProps): ReactElem
         aria-orientation="vertical"
         aria-label={aiSubscriptionText(lang, 'aiAssistant')}
       />
-      <header className="ai-panel-header">
-        <span className="ai-panel-title">
-          <AiMark size={22} />
-          {aiSubscriptionText(lang, 'aiAssistant')}
-        </span>
-        <div className="ai-panel-header-actions">
-          {projectChatMenu}
-          {chat.length > 0 && (
+      <AiPanelHeader
+        lang={lang}
+        chatMenu={projectChatMenu}
+        actions={
+          <>
+            <AiPanelSideButton
+              lang={lang}
+              onMove={(side) => window.epubApi.setAiPanelPrefs({ side })}
+            />
+            {chat.length > 0 && (
+              <button
+                type="button"
+                className="ai-header-btn"
+                onClick={newChat}
+                data-tip={t('aiNewChat')}
+                aria-label={t('aiNewChat')}
+              >
+                <IconNewChat />
+              </button>
+            )}
             <button
               type="button"
-              className="ai-header-btn"
-              onClick={newChat}
-              data-tip={t('aiNewChat')}
-              aria-label={t('aiNewChat')}
+              className="ai-header-btn ai-panel-collapse"
+              onClick={onCollapse}
+              data-tip={t('aiCollapsePanel')}
+              aria-label={t('aiCollapsePanel')}
             >
-              <IconNewChat />
+              <IconCollapse />
             </button>
-          )}
-          <button
-            type="button"
-            className="ai-header-btn ai-panel-collapse"
-            onClick={onCollapse}
-            data-tip={t('aiCollapsePanel')}
-            aria-label={t('aiCollapsePanel')}
-          >
-            <IconCollapse />
-          </button>
-        </div>
-      </header>
+          </>
+        }
+      />
 
       <div className="ai-chat" ref={chatRef} onScroll={onChatScroll}>
         {chat.length === 0 && (
           <div className="ai-chat-empty">
+            <div className="ai-chat-empty-badge">
+              <AiMark size={24} />
+            </div>
             <div className="ai-chat-empty-title">{t('aiEmptyTitle')}</div>
             <div className="ai-chat-empty-body">{t('aiEmptyBody')}</div>
             <div className="ai-starter-list">
@@ -1686,6 +1799,7 @@ export function AiPanel({ host, filePath, onCollapse }: AiPanelProps): ReactElem
                 </button>
               ))}
             </div>
+            <AiEmptyHints lang={lang} showSkill={Boolean(skills.composer)} showDocMention />
           </div>
         )}
         {chat.map((entry, i) => {
@@ -1737,6 +1851,12 @@ export function AiPanel({ host, filePath, onCollapse }: AiPanelProps): ReactElem
               key={i}
               className={`ai-msg ai-msg-assistant${entry.isError ? ' ai-msg-error' : ''}${entry.streaming ? ' ai-msg-streaming' : ''}`}
             >
+              <ReplyToolSteps
+                lang={lang}
+                tools={entry.tools}
+                restored={entry.restored}
+                isError={entry.isError}
+              />
               {entry.blocked ? (
                 <AiBlockedNotice
                   kind={entry.blocked.kind}
@@ -1752,11 +1872,26 @@ export function AiPanel({ host, filePath, onCollapse }: AiPanelProps): ReactElem
               ) : (
                 entry.text && (
                   <div dir="auto">
-                    <Markdown text={entry.text} navs={[fileNav]} />
+                    <AiAssistantBody
+                      lang={lang}
+                      text={entry.text}
+                      navs={[fileNav]}
+                      streaming={entry.streaming}
+                      restored={entry.restored}
+                      questionStatus={inlineQuestions.textCardStates[`m-${i}`]?.status}
+                      questionAnswer={inlineQuestions.textCardStates[`m-${i}`]?.answer}
+                      onQuestionSubmit={(view, answer) => {
+                        inlineQuestions.markTextCard(`m-${i}`, 'submitted', answer)
+                        send(inlineQuestions.formatFollowUp(lang, view, answer))
+                      }}
+                      onQuestionSkip={(view) => {
+                        inlineQuestions.markTextCard(`m-${i}`, 'skipped')
+                        send(inlineQuestions.formatFollowUp(lang, view, { kind: 'skip' }))
+                      }}
+                    />
                   </div>
                 )
               )}
-              {hasTools && <ToolChipList tools={entry.tools!} />}
               {projectLinesOfReply}
               <SkillUsedNotes tools={entry.tools} />
               {entry.skillProposals?.map((key) => skillCards.render(key))}
@@ -1765,47 +1900,79 @@ export function AiPanel({ host, filePath, onCollapse }: AiPanelProps): ReactElem
                   lang={lang}
                   state={entry.changes.state}
                   count={entry.changes.count}
+                  lines={entry.changes.lines}
+                  onShowLine={(idx) => {
+                    const line = entry.changes?.lines?.[idx]
+                    if (line?.spineIndex !== undefined && line.blockId) {
+                      hostRef.current.focusBlock?.(line.spineIndex, line.blockId)
+                    }
+                  }}
                   canRevert={i === lastChangesIdx && !busy && !reverting}
                   onRevert={() => void revertRun(i, entry.changes!)}
                   onClearMarks={marksOf === entry.changes.entries[0] ? clearMarks : null}
                 />
               )}
-              {entry.usage && (
-                <div className="ai-message-usage">
-                  <AiUsageChip usage={entry.usage} lang={lang} />
-                </div>
-              )}
-              <AiReplyProgress reply={entry} thinking={t('aiThinking')} working={t('aiWorking')} />
-              {showToolbar && (
-                <div className="ai-msg-toolbar">
-                  <button
-                    type="button"
-                    className="ai-msg-tool-btn"
-                    onClick={() => copyMessage(entry.text, i)}
-                    aria-label={t('aiCopyReplyTitle')}
-                    data-tip={t('aiCopyReplyTitle')}
-                  >
-                    {copiedIdx === i ? <IconCheck /> : <IconCopy />}
-                  </button>
-                  {isLast && !busy && runInstructionRef.current && (
-                    <button
-                      type="button"
-                      className="ai-msg-tool-btn"
-                      onClick={retry}
-                      aria-label={t('aiRegenerateTitle')}
-                      data-tip={t('aiRegenerateTitle')}
-                    >
-                      <IconRegenerate />
-                    </button>
-                  )}
-                </div>
+              <AiReplyProgress
+                reply={entry}
+                thinking={t('aiThinking')}
+                working={t('aiWorking')}
+                paused={inlineQuestions.waitingForPerson}
+              />
+              {(showToolbar || entry.usage) && (
+                <AiReplyFooter
+                  lang={lang}
+                  isLast={isLast}
+                  copyText={showToolbar ? entry.text : undefined}
+                  onRetry={
+                    showToolbar && isLast && !busy && runInstructionRef.current ? retry : undefined
+                  }
+                  usage={entry.usage}
+                  nextSteps={
+                    isLast
+                      ? {
+                          context: {
+                            aiVisible: true,
+                            streaming: Boolean(entry.streaming),
+                            completedNormally: !entry.isError && !entry.blocked,
+                            editorKind: 'epub',
+                            editedDocument: Boolean(entry.changes),
+                            qualityIssueCount: 0,
+                            usedSkillName: entry.skills?.[0]?.title,
+                            canGenerateOtherDoc: true,
+                            hasSavedPath: Boolean(filePath),
+                          },
+                          onGenerateOtherDoc: openGenerateForCurrentDocument,
+                        }
+                      : undefined
+                  }
+                />
               )}
             </div>
           )
         })}
+        {inlineQuestions.activeToolCard && (
+          <AiQuestionCard
+            key={inlineQuestions.activeToolCard.id}
+            lang={lang}
+            view={inlineQuestions.activeToolCard.view}
+            status={inlineQuestions.activeToolCard.status}
+            answer={inlineQuestions.activeToolCard.answer}
+            onSubmit={inlineQuestions.submitToolCard}
+            onSkip={inlineQuestions.skipToolCard}
+          />
+        )}
         {/* an MCP tool waiting for the person's yes (user MCP spec 7.4) */}
         <McpPermissionCard lang={lang} />
       </div>
+
+      <AiScrollToBottom
+        visible={showScrollBottom && chat.length > 0}
+        lang={lang}
+        onClick={() => {
+          stickToBottomRef.current = true
+          scrollToBottom()
+        }}
+      />
 
       {(sendGate.connectChoice || sendGate.noticeDue) && (
         <div className="ai-composer">
@@ -1883,9 +2050,11 @@ export function AiPanel({ host, filePath, onCollapse }: AiPanelProps): ReactElem
           sendLabel={t('aiSend')}
           stopLabel={t('aiStop')}
           iconOnly
-          sendIconEnabled={<img src={sendEnterOn} alt="" aria-hidden />}
-          sendIconDisabled={<img src={sendEnterOff} alt="" aria-hidden />}
-          stopIcon={<img src={sendStop} alt="" aria-hidden />}
+          lang={lang}
+          showSkillButton
+          sendIconEnabled={<IconArrowUp size={15} />}
+          sendIconDisabled={<IconArrowUp size={15} />}
+          stopIcon={<IconStop size={12} />}
           textareaRef={inputRef}
           onChange={setPrompt}
           onSend={sendDraft}
@@ -1894,144 +2063,29 @@ export function AiPanel({ host, filePath, onCollapse }: AiPanelProps): ReactElem
           docs={docMention}
           onPasteFiles={(files) => void onPasteFiles(files)}
           footerBelow={projectPicker}
+          footerBelowEnd={sessionUsage && <AiUsageChip usage={sessionUsage} session lang={lang} />}
           footerStart={
             <>
-              <AiModelPicker
-                bridge={MODEL_BRIDGE}
+              <AiAttachMenu
                 lang={lang}
-                subscriptionStatuses={subscription.statuses}
+                onPickPc={() => void pickAttachments()}
+                onPickedDocs={attachFromDrive}
+                onPickedDrive={attachFromDrive}
               />
-              {sessionUsage && <AiUsageChip usage={sessionUsage} session lang={lang} />}
-              <button
-                type="button"
-                className="ai-attach-btn"
-                onClick={() => void pickAttachments()}
-                data-tip={t('aiAttachTitle')}
-                aria-label={t('aiAttachTitle')}
-              >
-                <img src={attachIcon} alt="" aria-hidden />
-              </button>
-              <DriveAttachButton lang={lang} onPicked={attachFromDrive} />
-              <DocAttachButton lang={lang} onPicked={attachFromDrive} />
               <McpServerButton lang={lang} />
             </>
+          }
+          footerEnd={
+            <AiModelPicker
+              bridge={MODEL_BRIDGE}
+              lang={lang}
+              subscriptionStatuses={subscription.statuses}
+              onRefreshSubscriptions={subscription.refresh}
+            />
           }
         />
       </div>
     </aside>
-  )
-}
-
-/** Step-row status icons (the same timeline glyphs as the other editors) */
-function StepIcon({ status }: { status: 'running' | 'done' | 'error' }) {
-  const common = {
-    viewBox: '0 0 24 24',
-    width: 14,
-    height: 14,
-    fill: 'none',
-    stroke: 'currentColor',
-    strokeWidth: 1.6,
-    strokeLinecap: 'round' as const,
-    strokeLinejoin: 'round' as const,
-    'aria-hidden': true,
-  }
-  if (status === 'running') {
-    return (
-      <svg {...common}>
-        <path d="M6.5 3.5h11M6.5 20.5h11M8 3.5v3.2c0 2.6 4 4.2 4 5.3 0 1.1 4 2.7 4 5.3v3.2M16 3.5v3.2c0 2.6-4 4.2-4 5.3 0 1.1-4 2.7-4 5.3v3.2" />
-      </svg>
-    )
-  }
-  if (status === 'error') {
-    return (
-      <svg {...common}>
-        <circle cx="12" cy="12" r="9" />
-        <path d="m9.2 9.2 5.6 5.6M14.8 9.2l-5.6 5.6" />
-      </svg>
-    )
-  }
-  return (
-    <svg {...common}>
-      <circle cx="12" cy="12" r="9" />
-      <path d="m8.5 12.4 2.4 2.4 4.6-5" />
-    </svg>
-  )
-}
-
-/** Tool activity of a reply: open while tools run, folded into "Worked · N steps" when they finish; a click always wins */
-function ToolChipList({ tools }: { tools: ToolActivity[] }) {
-  const { t: tr } = useI18n()
-  const [expanded, setExpanded] = useState<Set<number>>(new Set())
-  const [userOpen, setUserOpen] = useState<boolean | null>(null)
-
-  const toggle = (j: number) => {
-    setExpanded((prev) => {
-      const next = new Set(prev)
-      if (next.has(j)) next.delete(j)
-      else next.add(j)
-      return next
-    })
-  }
-
-  const anyRunning = tools.some((tool) => tool.running)
-  const open = userOpen ?? anyRunning
-  const label = anyRunning ? tr('aiGroupWorking') : tr('aiWorkedSteps', { n: tools.length })
-
-  return (
-    <div className="ai-work-group">
-      <button
-        type="button"
-        className={`ai-work-group-summary${anyRunning ? ' running' : ''}`}
-        aria-expanded={open}
-        onClick={() => setUserOpen(!open)}
-      >
-        {anyRunning && !open && <span className="ai-tool-chip-spinner" aria-hidden />}
-        <span className="ai-work-group-label">{label}</span>
-        <span className={`ai-tool-chip-caret${open ? ' open' : ''}`} aria-hidden>
-          ›
-        </span>
-      </button>
-      <div className={`ai-work-group-body${open ? ' open' : ''}`}>
-        <div className="ai-work-group-body-inner">
-          {tools.map((tool, j) => {
-            const hasOutput = !tool.running && !!tool.output
-            const isOpen = expanded.has(j)
-            const stepStatus = tool.running ? 'running' : tool.isError ? 'error' : 'done'
-            return (
-              <div key={j} className="ai-step-row">
-                <span className={`ai-step-icon ${stepStatus}`} aria-hidden>
-                  <StepIcon status={stepStatus} />
-                </span>
-                <div className="ai-step-content">
-                  {hasOutput ? (
-                    <button
-                      type="button"
-                      className="ai-step-title clickable"
-                      data-tip={tool.name}
-                      aria-expanded={isOpen}
-                      onClick={() => toggle(j)}
-                    >
-                      {tool.summary}
-                    </button>
-                  ) : (
-                    <span className="ai-step-title" data-tip={tool.name}>
-                      {tool.summary}
-                    </span>
-                  )}
-                  {hasOutput && isOpen && (
-                    <div className="ai-step-detail">
-                      <div className="ai-tool-output">
-                        <div className="ai-tool-output-pre">{tool.output}</div>
-                      </div>
-                    </div>
-                  )}
-                </div>
-              </div>
-            )
-          })}
-        </div>
-      </div>
-    </div>
   )
 }
 
@@ -2068,32 +2122,6 @@ function IconCollapse(): ReactElement {
       <rect x="1.5" y="2.5" width="13" height="11" rx="1" />
       <path d="M5.5 2.5v11" />
       <path d="M12.5 8H8.1M9.8 5.9 7.7 8l2.1 2.1" strokeWidth="1.3" />
-    </Svg>
-  )
-}
-
-function IconCopy(): ReactElement {
-  return (
-    <Svg size={16}>
-      <rect x="5.2" y="5.2" width="8.3" height="8.8" rx="1.6" />
-      <path d="M8.2 2.6H4.1A1.6 1.6 0 0 0 2.5 4.2v5.4" />
-    </Svg>
-  )
-}
-
-function IconCheck(): ReactElement {
-  return (
-    <Svg size={14}>
-      <path d="m3.4 8.4 3 3 6.2-6.6" />
-    </Svg>
-  )
-}
-
-function IconRegenerate(): ReactElement {
-  return (
-    <Svg size={18}>
-      <path d="M 12.68 6.65 a 4.86 4.86 0 0 0 -9 -1.08 M 3.32 9.35 a 4.86 4.86 0 0 0 9 1.08" />
-      <path d="M 12.95 3.05 v 2.7 h -2.7 M 3.05 12.95 v -2.7 h 2.7" />
     </Svg>
   )
 }

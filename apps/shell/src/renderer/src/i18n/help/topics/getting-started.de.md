@@ -14,7 +14,7 @@ Das Fenster besteht aus drei Teilen:
 
 Eines davon genügt:
 
-- Klicken Sie auf eine Schnellerstellungskarte im Bereich [Schnellstart](help://getting-started) der **Startseite** (AI Docs, AI Sheets, AI Slides, …).
+- Klicken Sie auf der [Startseite](help://home-screen) auf eine Kachel unter **Neu erstellen** (Docs, Sheets, Slides, …).
 - Menü **Datei ▸ Neu**: Docs (⌘N/ctrl+N), Sheets, Slides, Markdown, HTML oder PDF.
 - Ziehen Sie eine Datei auf das Fenster oder doppelklicken Sie sie im Dateimanager (wenn GenOffice die Standard-App ist).
 

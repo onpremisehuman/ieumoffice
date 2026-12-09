@@ -283,6 +283,7 @@ export interface HomeApi {
   newMindmap(opts?: NewFileOpts): Promise<void>
   /** open a new, untitled one-page diagram tab; its first save proposes .drawio */
   newDiagram(opts?: NewFileOpts): Promise<void>
+  newWhiteboard(opts?: NewFileOpts): Promise<void>
   /** open a blank HWP editor tab; the file is named at its first save */
   newHwp(opts?: NewFileOpts): Promise<void>
   /** create a blank single-page PDF in the default save folder and open it */
@@ -473,13 +474,14 @@ export interface HomeApi {
     provider: AiSearchProviderId
     apiKey: string
   }): Promise<{ ok: boolean; error?: string }>
+  openAiModelSettings(): Promise<void>
   /**
    * Make a free connection: OpenRouter through its browser sign-in (resolves
    * once the browser came back, failed or was cancelled), Gemini by checking a
-   * pasted key. On success the main process has stored it as the AI in use.
+   * pasted key. Advanced settings pass activate: false to save without selecting it.
    */
   connectFreeAi(
-    input: { provider: 'openrouter' } | { provider: 'gemini'; apiKey: string },
+    input: { provider: 'openrouter'; activate?: false } | { provider: 'gemini'; apiKey: string },
   ): Promise<FreeAiConnectResult>
   /** stop an OpenRouter browser sign-in that is still waiting */
   cancelFreeAiConnect(): Promise<void>
@@ -587,6 +589,7 @@ export const HOME_CHANNELS = {
   newHtml: 'home:new-html',
   newMindmap: 'home:new-mindmap',
   newDiagram: 'home:new-diagram',
+  newWhiteboard: 'home:new-whiteboard',
   newHwp: 'home:new-hwp',
   newPdf: 'home:new-pdf',
   removeRecent: 'home:remove-recent',

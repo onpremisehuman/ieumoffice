@@ -1,11 +1,19 @@
-import { useCallback, useEffect, useId, useLayoutEffect, useRef, useState } from 'react'
+import {
+  Suspense,
+  lazy,
+  useCallback,
+  useEffect,
+  useId,
+  useLayoutEffect,
+  useRef,
+  useState,
+} from 'react'
 import type {
   DragEvent as ReactDragEvent,
   PointerEvent as ReactPointerEvent,
   ReactElement,
 } from 'react'
 import logoLockup from './assets/genoffice-logo.svg'
-import { KbAskPanel } from './KbAskPanel'
 import iconDocx from './assets/file-docx.svg'
 import iconXlsx from './assets/file-xlsx.svg'
 import iconPptx from './assets/file-pptx.svg'
@@ -16,6 +24,7 @@ import iconMindmap from './assets/file-mindmap.svg'
 import iconHwp from './assets/file-hwp.svg'
 import iconEpub from './assets/file-epub.svg'
 import iconDiagram from './assets/file-diagram.svg'
+import iconWhiteboard from './assets/file-whiteboard.svg'
 import { placeFolderMenu } from './folder-menu-position'
 import type {
   FolderEntry,
@@ -51,31 +60,41 @@ import {
   openGenerateWithGroup,
   openGenerateWithPaths,
 } from './generate/home-entry'
-import { SettingsModal } from './SettingsModal'
 import { HOME_KIND_LABEL, useHomeKinds } from './SettingsHomeKinds'
 import { visibleHomeKinds, type HomeKind } from '../../shared/home-kinds'
 import { hiddenNewDocumentKinds, isEditorItemId } from '../../shared/editor-choice'
 import type { SettingsTarget } from './SettingsModal'
-import { skillUpdateDue } from './IntegrationsPane'
+import { skillUpdateDue } from './integrations-helpers'
 import { onFilesChanged } from './file-events'
-import { FirstConnectionDialog } from './FirstConnectionNotice'
 import { firstConnectionNoticeShown, useAiFeaturesOn } from './ai-features'
+import { FirstConnectionDialog } from './FirstConnectionNotice'
 import { LaunchRecoveryList } from './RecoveryList'
+import { MobileStoreHomeCard } from './MobileStore'
 import { OneTimeEditorPick } from './editor-choice/OneTimeEditorPick'
 import type { SubscriptionConnection } from './subscription-client'
 import { homeAiEntry } from './subscription-status'
 import './pdf-tools/globals'
 import './quick-look/globals'
-import './quick-look/quick-look.css'
-import { QuickLookView } from './quick-look/QuickLookView'
 import { quickLookText } from './i18n/strings-quick-look'
 import type { QuickLookPayload } from '../../shared/quick-look-api'
 import { agentText } from './i18n/strings-agent'
-import { DriveNavIcon, DrivePanel, useDriveState } from './DrivePanel'
+import { DriveNavIcon, useDriveState } from './drive-state'
 import { driveUiText } from './i18n/strings-drive'
-import { ProjectsPanel, subscribeProjectScreen, type ProjectScreenRequest } from './ProjectsPanel'
+import { subscribeProjectScreen, type ProjectScreenRequest } from './project-screen-events'
 import { projectsText } from './i18n/strings-projects'
 import { skillsText } from './i18n/strings-skills'
+
+const SettingsModal = lazy(() =>
+  import('./SettingsModal').then((m) => ({ default: m.SettingsModal })),
+)
+const KbAskPanel = lazy(() => import('./KbAskPanel').then((m) => ({ default: m.KbAskPanel })))
+const DrivePanel = lazy(() => import('./DrivePanel').then((m) => ({ default: m.DrivePanel })))
+const ProjectsPanel = lazy(() =>
+  import('./ProjectsPanel').then((m) => ({ default: m.ProjectsPanel })),
+)
+const QuickLookView = lazy(() =>
+  import('./quick-look/QuickLookView').then((m) => ({ default: m.QuickLookView })),
+)
 
 declare global {
   interface Window {
@@ -124,13 +143,17 @@ const FILE_ICONS: Record<string, string> = {
   'drawio.svg': iconDiagram,
   'drawio.png': iconDiagram,
   vsdx: iconDiagram,
+  whiteboard: iconWhiteboard,
+  excalidraw: iconWhiteboard,
+  'excalidraw.png': iconWhiteboard,
+  'excalidraw.svg': iconWhiteboard,
 }
 
 /* Formats the open-local card advertises. Too long for the card at any window
    width, so it ellipsizes and a hover ScreenTip carries the full list. Keep in
    sync with the main-process open-dialog filter (OPEN_DIALOG_EXTENSIONS). */
 const OPEN_LOCAL_EXTENSIONS =
-  '.docx / .doc / .odt / .xlsx / .xlsm / .xls / .csv / .tsv / .ods / .pptx / .ppt / .pdf / .md / .html / .xmind / .mm / .hwp / .hwpx / .epub / .drawio / .dio / .drawio.svg / .drawio.png / .vsdx'
+  '.docx / .doc / .odt / .xlsx / .xlsm / .xls / .csv / .tsv / .ods / .pptx / .ppt / .pdf / .md / .html / .xmind / .mm / .hwp / .hwpx / .epub / .drawio / .dio / .drawio.svg / .drawio.png / .vsdx / .whiteboard / .excalidraw'
 
 /** drag payload of home file/folder rows (JSON array of absolute paths) */
 const DRAG_PATHS_MIME = 'application/x-genoffice-paths'
@@ -162,7 +185,7 @@ function fixedViewportWidth(): number {
   return document.documentElement.clientWidth
 }
 
-function FileBadge({ ext, size }: { ext: string; size: number }) {
+export function FileBadge({ ext, size }: { ext: string; size: number }) {
   const icon = FILE_ICONS[ext]
   if (icon) {
     return <img src={icon} width={size} height={size} alt="" aria-hidden="true" />
@@ -187,7 +210,7 @@ function FileBadge({ ext, size }: { ext: string; size: number }) {
   )
 }
 
-function FolderIcon({ size = 16, open = false }: { size?: number; open?: boolean }) {
+export function FolderIcon({ size = 16, open = false }: { size?: number; open?: boolean }) {
   return (
     <svg width={size} height={size} viewBox="0 0 16 16" fill="none" aria-hidden="true">
       <path
@@ -202,7 +225,7 @@ function FolderIcon({ size = 16, open = false }: { size?: number; open?: boolean
   )
 }
 
-function Chevron({ open }: { open: boolean }) {
+export function Chevron({ open }: { open: boolean }) {
   return (
     <svg
       width="12"
@@ -232,16 +255,37 @@ function MoreDots() {
   )
 }
 
+const timeFormatters = new Map<string, Intl.DateTimeFormat>()
+const dateFormatters = new Map<string, Intl.DateTimeFormat>()
+
+function cachedTimeFormat(locale: string): Intl.DateTimeFormat {
+  let fmt = timeFormatters.get(locale)
+  if (!fmt) {
+    fmt = new Intl.DateTimeFormat(locale, { hour: '2-digit', minute: '2-digit' })
+    timeFormatters.set(locale, fmt)
+  }
+  return fmt
+}
+
+function cachedDateFormat(locale: string): Intl.DateTimeFormat {
+  let fmt = dateFormatters.get(locale)
+  if (!fmt) {
+    fmt = new Intl.DateTimeFormat(locale, { month: 'short', day: 'numeric' })
+    dateFormatters.set(locale, fmt)
+  }
+  return fmt
+}
+
 function formatModified(mtimeMs: number, i18n: I18n): string {
   const date = new Date(mtimeMs)
   const now = new Date()
   const startOfDay = (d: Date) => new Date(d.getFullYear(), d.getMonth(), d.getDate()).getTime()
   const days = Math.round((startOfDay(now) - startOfDay(date)) / 86400000)
   if (days <= 0) {
-    return `${i18n.t('today')} · ${date.toLocaleTimeString(i18n.dateLocale, { hour: '2-digit', minute: '2-digit' })}`
+    return `${i18n.t('today')} · ${cachedTimeFormat(i18n.dateLocale).format(date)}`
   }
   if (days === 1) return i18n.t('yesterday')
-  return date.toLocaleDateString(i18n.dateLocale, { month: 'short', day: 'numeric' })
+  return cachedDateFormat(i18n.dateLocale).format(date)
 }
 
 function formatSize(bytes: number): string {
@@ -326,6 +370,7 @@ const FILTERS: { key: string; label: StringKey }[] = [
   { key: 'hwp', label: 'filterHwp' },
   { key: 'epub', label: 'filterEpub' },
   { key: 'drawio', label: 'filterDiagram' },
+  { key: 'whiteboard', label: 'filterWhiteboard' },
 ]
 
 /** sidebar filter keys that stand for a family of extensions (mirrors recent-files.ts) */
@@ -338,6 +383,7 @@ const FILTER_FAMILY: Record<string, readonly string[]> = {
   hwp: ['hwp', 'hwpx'],
   xmind: ['xmind', 'mm'],
   drawio: ['drawio', 'dio', 'drawio.svg', 'drawio.png', 'vsdx'],
+  whiteboard: ['whiteboard', 'excalidraw', 'excalidraw.png', 'excalidraw.svg'],
 }
 
 function matchesFilter(entry: RecentEntry, filter: string): boolean {
@@ -891,14 +937,36 @@ function AccountEntry({
     onOpenChange?.(settingsOpen)
   }, [settingsOpen, onOpenChange])
 
-  // the skill state is a few file reads; re-probe after the modal closes so an
-  // update done inside it clears the dot
+  // Check only the bundled vs installed skill versions (skipping the CLI PATH
+  // probe) and defer the initial mount check slightly so Home lists paint first.
+  const initialSkillCheckRef = useRef(true)
   useEffect(() => {
-    if (settingsOpen) return
+    if (settingsOpen) {
+      initialSkillCheckRef.current = false
+      return
+    }
     let alive = true
-    void window.aiOfficeIntegrations?.status().then((st) => {
-      if (alive) setSkillUpdate(skillUpdateDue(st))
-    })
+    const probe = () => {
+      const api = window.aiOfficeIntegrations
+      if (!api) return
+      const req = api.skillUpdateDue
+        ? api.skillUpdateDue()
+        : api.status().then((st) => skillUpdateDue(st))
+      void req
+        .then((due) => {
+          if (alive) setSkillUpdate(due)
+        })
+        .catch(() => undefined)
+    }
+    if (initialSkillCheckRef.current) {
+      initialSkillCheckRef.current = false
+      const timer = window.setTimeout(probe, 800)
+      return () => {
+        alive = false
+        window.clearTimeout(timer)
+      }
+    }
+    probe()
     return () => {
       alive = false
     }
@@ -960,14 +1028,16 @@ function AccountEntry({
   return (
     <div className="account-entry">
       {settingsOpen && (
-        <SettingsModal
-          onClose={closeSettings}
-          onFileSearchChange={onFileSearchSettingsChange}
-          skillUpdateDue={skillUpdate}
-          onSkillUpdateDue={setSkillUpdate}
-          target={target}
-          overWelcome={overWelcome}
-        />
+        <Suspense fallback={null}>
+          <SettingsModal
+            onClose={closeSettings}
+            onFileSearchChange={onFileSearchSettingsChange}
+            skillUpdateDue={skillUpdate}
+            onSkillUpdateDue={setSkillUpdate}
+            target={target}
+            overWelcome={overWelcome}
+          />
+        </Suspense>
       )}
       <button
         className="account-btn"
@@ -1120,6 +1190,8 @@ export function Home({
   onNoticeAcknowledge,
   welcomeOpen = false,
   onSettingsOpenChange,
+  initialProjectRequest = null,
+  active = true,
 }: {
   /** the live subscription connection (AppFrame owns the one instance) */
   connection: SubscriptionConnection
@@ -1136,6 +1208,10 @@ export function Home({
   welcomeOpen?: boolean
   /** Settings opened or closed (the welcome window stands down while it is open) */
   onSettingsOpenChange?: (open: boolean) => void
+  /** a project-screen open request buffered by AppFrame before Home mounted */
+  initialProjectRequest?: ProjectScreenRequest | null
+  /** false while an editor tab covers Home; disables Home's global Space shortcut */
+  active?: boolean
 }) {
   const i18n = useI18n()
   const { t, lang } = i18n
@@ -1185,6 +1261,14 @@ export function Home({
   const [projectsNoticeAsked, setProjectsNoticeAsked] = useState(false)
   const projectsOffered = typeof window.projectFolderApi?.listProjects === 'function'
   // an AI panel's "[view]" (instructions or memory changed) opens the screen at that section
+  useEffect(() => {
+    if (!initialProjectRequest) return
+    setProjectsMode(true)
+    setAskMode(false)
+    setDriveMode(false)
+    setSelectedFolder(null)
+    setProjectRequest(initialProjectRequest)
+  }, [initialProjectRequest])
   useEffect(
     () =>
       subscribeProjectScreen(window.projectFolderApi, (request) => {
@@ -1972,62 +2056,65 @@ export function Home({
     html: () => window.aiOffice.newHtml(newFileOpts),
     xmind: () => window.aiOffice.newMindmap(newFileOpts),
     drawio: () => window.aiOffice.newDiagram(newFileOpts),
+    whiteboard: () => window.aiOffice.newWhiteboard(newFileOpts),
     hwp: () => window.aiOffice.newHwp(newFileOpts),
     pdf: () => window.aiOffice.newPdf(newFileOpts),
   }
 
   function renderQuickCards() {
+    // Settings → General decides which kinds show and in what order. Every
+    // editor has the AI, so the tiles carry the format name only (DESIGN.md).
+    const tileKinds = shownKinds.filter(
+      (kind): kind is Exclude<HomeKind, 'pdfTools'> => kind !== 'pdfTools',
+    )
+    const showPdfTools = shownKinds.includes('pdfTools')
     return (
-      <div className="quick-cards">
-        {/* Settings → General decides which kinds show and in what order */}
-        {shownKinds.map((kind) =>
-          kind === 'pdfTools' ? (
+      <>
+        {tileKinds.length > 0 && (
+          <>
+            <div className="quick-group-label">{t('homeNewGroup')}</div>
+            <div className="quick-cards">
+              {tileKinds.map((kind) => (
+                <button
+                  key={kind}
+                  className="quick-card"
+                  data-kind={kind}
+                  data-tip={HOME_KIND_LABEL[kind].sub}
+                  onClick={() => void NEW_ITEM_ACTION[kind]()}
+                >
+                  <FileBadge ext={kind} size={20} />
+                  <span className="quick-title">{t(HOME_KIND_LABEL[kind].title)}</span>
+                </button>
+              ))}
+            </div>
+          </>
+        )}
+        <div className="quick-actions">
+          {/* the one filled button on the home screen */}
+          <button
+            className="quick-open"
+            onClick={() => void window.aiOffice.browse()}
+            data-tip={OPEN_LOCAL_EXTENSIONS}
+          >
+            <FolderIcon size={16} />
+            <span>{t('openLocal')}</span>
+          </button>
+          {showPdfTools && (
             // decision 0030: PDF tasks without AI, in their own window
             <button
-              key={kind}
-              className="quick-card"
+              className="quick-pdf-tools"
+              data-kind="pdfTools"
+              data-tip={t('pdfToolsCardSub')}
               onClick={() => void window.aiOfficePdfToolsHome.open()}
             >
-              <FileBadge ext="pdf" size={30} />
-              <span className="quick-text">
-                <span className="quick-title-row">
-                  <span className="quick-title">{t('pdfToolsCard')}</span>
-                </span>
-                <span className="quick-sub">{t('pdfToolsCardSub')}</span>
+              {t('pdfToolsCard')}
+              <span className="quick-pdf-tools-chevron" aria-hidden="true">
+                ›
               </span>
             </button>
-          ) : (
-            <button key={kind} className="quick-card" onClick={() => void NEW_ITEM_ACTION[kind]()}>
-              <FileBadge ext={kind} size={30} />
-              <span className="quick-text">
-                <span className="quick-title-row">
-                  <span className="quick-title">{t(HOME_KIND_LABEL[kind].title)}</span>
-                  {/* "AI Docs" already says it; the chip is for titles that do not */}
-                  {!/\bAI\b/.test(t(HOME_KIND_LABEL[kind].title)) && (
-                    <span className="ai-chip">AI</span>
-                  )}
-                </span>
-                <span className="quick-sub">{HOME_KIND_LABEL[kind].sub}</span>
-              </span>
-            </button>
-          ),
-        )}
-        <button
-          className="quick-card"
-          onClick={() => void window.aiOffice.browse()}
-          data-tip={OPEN_LOCAL_EXTENSIONS}
-        >
-          <span className="quick-folder">
-            <FolderIcon size={18} />
-          </span>
-          <span className="quick-text">
-            <span className="quick-title-row">
-              <span className="quick-title">{t('openLocal')}</span>
-            </span>
-            <span className="quick-sub">{OPEN_LOCAL_EXTENSIONS}</span>
-          </span>
-        </button>
-      </div>
+          )}
+        </div>
+      </>
     )
   }
 
@@ -2725,29 +2812,18 @@ export function Home({
     )
   }
 
-  const renderEmpty = (hint: string) => (
-    <p className="empty proj-empty">
-      <svg
-        className="proj-empty-icon"
-        width="48"
-        height="48"
-        viewBox="0 0 24 24"
-        fill="none"
-        aria-hidden="true"
-      >
-        <path
-          d="M6.29297 3.75H14.1729C14.4927 3.75 14.7979 3.88392 15.0146 4.11914L18.5566 7.96387C18.7512 8.17512 18.8593 8.45208 18.8594 8.73926V19.1055C18.8593 19.7376 18.346 20.25 17.7139 20.25H6.29297C5.66091 20.2499 5.14855 19.7375 5.14844 19.1055V4.89453C5.14855 4.26247 5.66091 3.75011 6.29297 3.75Z"
-          stroke="currentColor"
-          strokeWidth="1.5"
-        />
-        <path
-          d="M13.8984 4V7.11C13.8984 8.15382 14.7446 9 15.7884 9H18.8984"
-          stroke="currentColor"
-          strokeWidth="1.5"
-        />
-      </svg>
-      <span className="empty-hint">{hint}</span>
-    </p>
+  /** quiet empty state inside the list box: a title line and, when given, one hint line */
+  const renderEmpty = (message: string, hint?: string) => (
+    <div className="empty proj-empty">
+      {hint ? (
+        <>
+          <span className="empty-title">{message}</span>
+          <span className="empty-hint">{hint}</span>
+        </>
+      ) : (
+        <span className="empty-hint">{message}</span>
+      )}
+    </div>
   )
 
   // ── Folder view ────────────────────────────────────────
@@ -2957,7 +3033,22 @@ export function Home({
   }, [])
 
   useEffect(() => {
+    if (!active && quickLookPath) {
+      if (quickLookCloseTimerRef.current !== null) {
+        window.clearTimeout(quickLookCloseTimerRef.current)
+        quickLookCloseTimerRef.current = null
+      }
+      setQuickLookPath(null)
+      setQuickLookPayload(null)
+      setQuickLookLoading(false)
+      setQuickLookClosing(false)
+      setQuickLookNavDir('none')
+    }
+  }, [active, quickLookPath])
+
+  useEffect(() => {
     const onKeyDown = (event: KeyboardEvent) => {
+      if (!active) return
       if (event.defaultPrevented || event.metaKey || event.ctrlKey || event.altKey) return
       const target = event.target as HTMLElement | null
       const tag = target?.tagName
@@ -3046,9 +3137,6 @@ export function Home({
     return (
       <main className="content">
         <section className="quick-start" aria-label={t('secQuickStart')}>
-          <div className="section-head">
-            <span className="section-label">{t('secQuickStart')}</span>
-          </div>
           {renderQuickCards()}
         </section>
 
@@ -3153,28 +3241,15 @@ export function Home({
   // ── Plain view ────────────────────────────────────────
 
   function renderGlobalContent() {
-    const now = new Date()
-    const hour = now.getHours()
-    const greetKey =
-      hour < 6
-        ? 'greetEvening'
-        : hour < 12
-          ? 'greetMorning'
-          : hour < 18
-            ? 'greetAfternoon'
-            : 'greetEvening'
-    const cjk = lang === 'zh' || lang === 'zh-TW' || lang === 'ja'
-    const greeting = `${t(greetKey)}${cjk ? '。' : '. '}`
     return (
       <main className="content">
         <section className="quick-start" aria-label={t('secQuickStart')}>
           <div className="home-hero">
-            <h1 className="hero-title">
-              {greeting}
-              <span className="hero-ask">{t(greetAskKey)}</span>
-            </h1>
+            {/* one line: the question alone, no time-of-day greeting above it */}
+            <h1 className="hero-title">{t(greetAskKey)}</h1>
           </div>
           {renderQuickCards()}
+          <MobileStoreHomeCard />
         </section>
 
         <section
@@ -3295,6 +3370,7 @@ export function Home({
                 : navCounts.recent === 0
                   ? t('emptyRecent')
                   : t('emptyFiltered'),
+              view === 'recent' && navCounts.recent === 0 ? t('emptyRecentHint') : undefined,
             )
           ) : (
             <div className={`recent-table${selectedPaths.length > 0 ? ' has-selection' : ''}`}>
@@ -3546,37 +3622,43 @@ export function Home({
       {selectedFolder && rootOf(selectedFolder, roots)?.readable ? (
         renderFolderContent()
       ) : driveMode && driveOffered ? (
-        <DrivePanel
-          lang={lang}
-          dateLocale={i18n.dateLocale}
-          onOpenSettings={() => setSettingsRequest({ section: 'integrations' })}
-        />
+        <Suspense fallback={null}>
+          <DrivePanel
+            lang={lang}
+            dateLocale={i18n.dateLocale}
+            onOpenSettings={() => setSettingsRequest({ section: 'integrations' })}
+          />
+        </Suspense>
       ) : projectsMode && projectsOffered ? (
-        <ProjectsPanel
-          request={projectRequest}
-          aiSettings={aiSettings}
-          statuses={connection.statuses}
-          noticeDue={noticeDue}
-          onNoticeNeeded={() => setProjectsNoticeAsked(true)}
-          onOpenAiSettings={() => setSettingsRequest({ section: 'aiModel' })}
-          aiOn={aiOn}
-          onOpenHomeAsk={(chat) => {
-            if (!aiOn) return
-            setProjectsMode(false)
-            setAskMode(true)
-            setAskOpenChat((prev) => ({ ...chat, seq: (prev?.seq ?? 0) + 1 }))
-          }}
-        />
+        <Suspense fallback={null}>
+          <ProjectsPanel
+            request={projectRequest}
+            aiSettings={aiSettings}
+            statuses={connection.statuses}
+            noticeDue={noticeDue}
+            onNoticeNeeded={() => setProjectsNoticeAsked(true)}
+            onOpenAiSettings={() => setSettingsRequest({ section: 'aiApiKey' })}
+            aiOn={aiOn}
+            onOpenHomeAsk={(chat) => {
+              if (!aiOn) return
+              setProjectsMode(false)
+              setAskMode(true)
+              setAskOpenChat((prev) => ({ ...chat, seq: (prev?.seq ?? 0) + 1 }))
+            }}
+          />
+        </Suspense>
       ) : askMode && aiOn ? (
-        <KbAskPanel
-          connection={connection}
-          aiSettings={aiSettings}
-          noticeDue={noticeDue}
-          onOpenAiSettings={() => setSettingsRequest({ section: 'aiModel' })}
-          openChatRequest={askOpenChat}
-          onOpenPath={(path) => void window.aiOffice.openPath(path)}
-          onGoToRecents={() => changeView('recent')}
-        />
+        <Suspense fallback={null}>
+          <KbAskPanel
+            connection={connection}
+            aiSettings={aiSettings}
+            noticeDue={noticeDue}
+            onOpenAiSettings={() => setSettingsRequest({ section: 'aiApiKey' })}
+            openChatRequest={askOpenChat}
+            onOpenPath={(path) => void window.aiOffice.openPath(path)}
+            onGoToRecents={() => changeView('recent')}
+          />
+        </Suspense>
       ) : (
         renderGlobalContent()
       )}
@@ -3719,43 +3801,47 @@ export function Home({
           className={`ql-overlay${quickLookClosing ? ' ql-overlay-closing' : ''}`}
           onClick={closeQuickLook}
         >
-          <QuickLookView
-            lang={lang}
-            payload={quickLookPayload}
-            loading={quickLookLoading}
-            closing={quickLookClosing}
-            navDirection={quickLookNavDir}
-            canPrev={visiblePreviewPaths.indexOf(quickLookPath) > 0}
-            canNext={
-              visiblePreviewPaths.indexOf(quickLookPath) !== -1 &&
-              visiblePreviewPaths.indexOf(quickLookPath) < visiblePreviewPaths.length - 1
-            }
-            onPrev={() => {
-              const idx = visiblePreviewPaths.indexOf(quickLookPath)
-              if (idx > 0) {
-                const prev = visiblePreviewPaths[idx - 1]!
-                hoveredFilePathRef.current = prev
-                openQuickLook(prev, 'up')
+          <Suspense fallback={null}>
+            <QuickLookView
+              lang={lang}
+              payload={quickLookPayload}
+              loading={quickLookLoading}
+              closing={quickLookClosing}
+              navDirection={quickLookNavDir}
+              listIndex={visiblePreviewPaths.indexOf(quickLookPath)}
+              listTotal={visiblePreviewPaths.length}
+              canPrev={visiblePreviewPaths.indexOf(quickLookPath) > 0}
+              canNext={
+                visiblePreviewPaths.indexOf(quickLookPath) !== -1 &&
+                visiblePreviewPaths.indexOf(quickLookPath) < visiblePreviewPaths.length - 1
               }
-            }}
-            onNext={() => {
-              const idx = visiblePreviewPaths.indexOf(quickLookPath)
-              if (idx !== -1 && idx < visiblePreviewPaths.length - 1) {
-                const next = visiblePreviewPaths[idx + 1]!
-                hoveredFilePathRef.current = next
-                openQuickLook(next, 'down')
-              }
-            }}
-            onOpenInEditor={() => {
-              const target = quickLookPath
-              closeQuickLook()
-              void window.aiOffice.openPath(target)
-            }}
-            onRevealInFolder={() => {
-              void window.aiOffice.revealPath(quickLookPath)
-            }}
-            onClose={closeQuickLook}
-          />
+              onPrev={() => {
+                const idx = visiblePreviewPaths.indexOf(quickLookPath)
+                if (idx > 0) {
+                  const prev = visiblePreviewPaths[idx - 1]!
+                  hoveredFilePathRef.current = prev
+                  openQuickLook(prev, 'up')
+                }
+              }}
+              onNext={() => {
+                const idx = visiblePreviewPaths.indexOf(quickLookPath)
+                if (idx !== -1 && idx < visiblePreviewPaths.length - 1) {
+                  const next = visiblePreviewPaths[idx + 1]!
+                  hoveredFilePathRef.current = next
+                  openQuickLook(next, 'down')
+                }
+              }}
+              onOpenInEditor={() => {
+                const target = quickLookPath
+                closeQuickLook()
+                void window.aiOffice.openPath(target)
+              }}
+              onRevealInFolder={() => {
+                void window.aiOffice.revealPath(quickLookPath)
+              }}
+              onClose={closeQuickLook}
+            />
+          </Suspense>
         </div>
       )}
 

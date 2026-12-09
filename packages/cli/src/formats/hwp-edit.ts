@@ -17,7 +17,8 @@ import {
 import { classifyOpError, type OpFailure } from '../op-errors'
 import { CliError, EXIT } from '../result'
 import type { BatchMode } from '../batch'
-import { rhwpWasmPath } from '../resources'
+import { genofficeUserDataDir } from '../gui'
+import { hwp5WasmPath, rhwpWasmPath } from '../resources'
 
 /**
  * Editing a Hangul (HWP / HWPX) document without the editor: the app's own AI tools
@@ -41,6 +42,9 @@ const NOT_HEADLESS: Record<string, string> = {
   read_selection: 'there is no selection without the editor',
   replace_selection: 'there is no selection without the editor',
   format_selection: 'there is no selection without the editor',
+  search_references:
+    'searches the web and stages unverified entries into the in-app bibliography library',
+  parse_reference_lines: 'interactive preview helper for the in-app Bibliography tab',
 }
 
 let engine: Promise<Engine> | null = null
@@ -63,19 +67,47 @@ function loadEngine(): Promise<Engine> {
 }
 
 async function appModules() {
-  const [plugin, skill, saveFixes, savePlan, tails, kinds, tabs, tracked, memos] =
-    await Promise.all([
-      import('../../../../apps/hwp/studio-plugin/agent-plugin.mjs'),
-      import('../../../../apps/hwp/src/renderer/ai/hwp-skill'),
-      import('../../../../apps/hwp/src/main/save-fixes'),
-      import('../../../../apps/hwp/src/main/save-plan'),
-      import('../../../../apps/hwp/src/main/section-tails'),
-      import('../../../../apps/hwp/src/main/field-kinds'),
-      import('../../../../apps/hwp/src/main/tab-widths'),
-      import('../../../../apps/hwp/src/main/tracked-changes'),
-      import('../../../../apps/hwp/src/main/memos'),
-    ])
-  return { plugin, skill, saveFixes, savePlan, tails, kinds, tabs, tracked, memos }
+  const [
+    plugin,
+    skill,
+    saveFixes,
+    savePlan,
+    tails,
+    kinds,
+    tabs,
+    tracked,
+    memos,
+    hwp5File,
+    outlineSettings,
+    bibliography,
+  ] = await Promise.all([
+    import('../../../../apps/hwp/studio-plugin/agent-plugin.mjs'),
+    import('../../../../apps/hwp/src/renderer/ai/hwp-skill'),
+    import('../../../../apps/hwp/src/main/save-fixes'),
+    import('../../../../apps/hwp/src/main/save-plan'),
+    import('../../../../apps/hwp/src/main/section-tails'),
+    import('../../../../apps/hwp/src/main/field-kinds'),
+    import('../../../../apps/hwp/src/main/tab-widths'),
+    import('../../../../apps/hwp/src/main/tracked-changes'),
+    import('../../../../apps/hwp/src/main/memos'),
+    import('../../../../apps/hwp/src/main/hwp5-file'),
+    import('../../../../apps/hwp/src/main/outline-settings'),
+    import('../../../../apps/hwp/src/main/bibliography'),
+  ])
+  hwp5File.setHwp5WasmPathResolver(() => hwp5WasmPath())
+  return {
+    plugin,
+    skill,
+    saveFixes,
+    savePlan,
+    tails,
+    kinds,
+    tabs,
+    tracked,
+    memos,
+    outlineSettings,
+    bibliography,
+  }
 }
 
 type AppModules = Awaited<ReturnType<typeof appModules>>
@@ -158,12 +190,40 @@ function bridgeOf(surface: AgentPluginSurface): AgentBridge {
   return bridge as unknown as AgentBridge
 }
 
+export interface HwpSessionOptions {
+  /** Explicit bibliography JSON file path (overrides the app's hwp-bibliography.json). */
+  bibliographyPath?: string
+}
+
 async function sessionOf(
   doc: HwpDocument,
   mods: AppModules,
   extra: Pick<HwpEditSession, 'base' | 'originalHwpx' | 'trackingDropped'>,
+  env: NodeJS.ProcessEnv = process.env,
+  options?: HwpSessionOptions,
 ): Promise<HwpEditSession> {
   const surface = mods.plugin.agentPlugin.activate(headlessHost(doc)) as AgentPluginSurface
+  const appOutlineStyleMap = mods.outlineSettings.readHwpOutlineStyleMap({
+    getPath: () => genofficeUserDataDir(env),
+  })
+  let bibEntries
+  if (options?.bibliographyPath) {
+    const loaded = mods.bibliography.loadBibliographyFile(options.bibliographyPath)
+    if (!loaded.ok) {
+      const reason =
+        loaded.reason === 'not_found'
+          ? 'file_not_found'
+          : loaded.reason === 'too_large'
+            ? 'resource_limit'
+            : 'invalid_argument'
+      throw new CliError(EXIT.file, loaded.error, undefined, { reason })
+    }
+    bibEntries = loaded.entries
+  } else {
+    bibEntries = mods.bibliography.readBibliography({
+      getPath: () => genofficeUserDataDir(env),
+    })
+  }
   const { skill } = mods.skill.createHwpSkill({
     bridge: bridgeOf(surface),
     // activity labels are for the app's panel; the op results carry the model-facing text
@@ -172,12 +232,18 @@ async function sessionOf(
     // a scripted batch has no one to ask: a change that would take memos is refused
     confirmMemoRemoval: async () => false,
     imageGenAvailable: () => false,
+    getOutlineStyleMap: () => appOutlineStyleMap,
+    getBibEntries: () => bibEntries,
   })
   return { doc, surface, skill, mods, ...extra }
 }
 
 /** Open an `.hwp` / `.hwpx` for editing, as the app's editor tab opens it. */
-export async function openHwpForEdit(bytes: Uint8Array): Promise<HwpEditSession> {
+export async function openHwpForEdit(
+  bytes: Uint8Array,
+  env: NodeJS.ProcessEnv = process.env,
+  options?: HwpSessionOptions,
+): Promise<HwpEditSession> {
   const [{ HwpDocument }, mods] = await Promise.all([loadEngine(), appModules()])
   let data = bytes
   let trackingDropped = false
@@ -212,15 +278,24 @@ export async function openHwpForEdit(bytes: Uint8Array): Promise<HwpEditSession>
     throw openFailure(thrown)
   }
   const originalHwpx = mods.savePlan.bytesMatchFormat(data, 'hwpx') ? data : null
-  return sessionOf(doc, mods, { base, originalHwpx, trackingDropped })
+  return sessionOf(doc, mods, { base, originalHwpx, trackingDropped }, env, options)
 }
 
 /** A new document: the engine's blank one (one empty paragraph on an A4 page), as a new HWP tab starts. */
-export async function blankHwpForEdit(): Promise<HwpEditSession> {
+export async function blankHwpForEdit(
+  env: NodeJS.ProcessEnv = process.env,
+  options?: HwpSessionOptions,
+): Promise<HwpEditSession> {
   const [{ HwpDocument }, mods] = await Promise.all([loadEngine(), appModules()])
   const doc = HwpDocument.createEmpty()
   doc.createBlankDocument()
-  return sessionOf(doc, mods, { base: {}, originalHwpx: null, trackingDropped: false })
+  return sessionOf(
+    doc,
+    mods,
+    { base: {}, originalHwpx: null, trackingDropped: false },
+    env,
+    options,
+  )
 }
 
 export function closeHwpSession(session: HwpEditSession): void {
@@ -257,7 +332,9 @@ const HWP_GROUPS: { name: string; summary: string; ops: string[] }[] = [
     ops: [
       'read_document',
       'read_memos',
+      'read_outline',
       'find_text',
+      'find_in_document',
       'list_tables',
       'read_table',
       'check_layout',
@@ -268,8 +345,12 @@ const HWP_GROUPS: { name: string; summary: string; ops: string[] }[] = [
       'read_note_settings',
       'read_page_setup',
       'read_page_layout',
+      'inspect_page_fit',
+      'check_form_guard',
+      'lookup_hwp_guide',
       'read_formatting',
       'list_paragraph_looks',
+      'list_index_marks',
     ],
   },
   {
@@ -298,6 +379,7 @@ const HWP_GROUPS: { name: string; summary: string; ops: string[] }[] = [
       'set_page_number',
       'set_columns',
       'insert_break',
+      'fit_pages',
       'set_page_border',
       'resize_picture',
       'set_header_footer',
@@ -329,6 +411,28 @@ const HWP_GROUPS: { name: string; summary: string; ops: string[] }[] = [
     name: 'notes',
     summary: 'footnotes and endnotes, and a table of contents',
     ops: ['insert_note', 'edit_note', 'delete_note', 'insert_toc', 'refresh_toc'],
+  },
+  {
+    name: 'outline',
+    summary: 'headings by 1-based section and paragraph from read_outline',
+    ops: ['change_outline_level', 'move_outline_section'],
+  },
+  {
+    name: 'index',
+    summary: 'index marks and index block by 1-based section and paragraph or find',
+    ops: ['mark_index', 'remove_index_mark', 'insert_index', 'refresh_index'],
+  },
+  {
+    name: 'bibliography',
+    summary: 'citations and bibliography from the app library or --bibliography file',
+    ops: [
+      'list_references',
+      'audit_citations',
+      'insert_citation',
+      'switch_citation_style',
+      'insert_bibliography',
+      'refresh_bibliography',
+    ],
   },
 ]
 

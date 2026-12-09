@@ -206,7 +206,8 @@ function selectionStyle(
 /// edit session itself; the FOCUSING_* bits follow DOM focus, which the
 /// clicked ribbon button holds at this point.
 function cellEditorHoldsText(runtime: UniverRuntime): boolean {
-  const context = runtime.univer.__getInjector().get(IContextService)
+  const context = runtime.univer?.__getInjector()?.get(IContextService)
+  if (!context) return false
   return (
     context.getContextValue(EDITOR_ACTIVATED) &&
     !context.getContextValue(FOCUSING_EDITOR_INPUT_FORMULA) &&
@@ -1442,8 +1443,18 @@ export function handleRibbonCommand(ctx: RibbonCommandContext, command: string):
     void handleInsertPivotChart(ctx.visualContext(), command.slice('insert-pivot-chart:'.length))
     return
   }
-  if (command === 'slicer-open') {
-    handleOpenSlicerPicker(ctx.pivotContext())
+  if (
+    command === 'slicer-open' ||
+    command === 'slicer-open:pivot' ||
+    command === 'slicer-open:cell'
+  ) {
+    const mode =
+      command === 'slicer-open:pivot'
+        ? 'pivot'
+        : command === 'slicer-open:cell'
+          ? 'cell'
+          : undefined
+    handleOpenSlicerPicker(ctx.pivotContext(), mode)
     return
   }
   if (command === 'timeline-open') {
@@ -1987,10 +1998,13 @@ export function handleRibbonCommand(ctx: RibbonCommandContext, command: string):
       case 'merge-workbooks': {
         const runtime = ctx.univerRef.current
         if (!runtime) return
+        // a save waits for the merge (see VisualActionContext.runEdit)
+        const edits = ctx.visualContext()
         void mergeWorkbooksIntoCurrent({
           runtime,
           lazyWorkbookRef: ctx.lazyWorkbookRef,
           setMessage: ctx.setMessage,
+          ...(edits.runEdit ? { runEdit: edits.runEdit } : {}),
         })
         return
       }

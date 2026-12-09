@@ -192,6 +192,9 @@ const READING_CALLS: ReadonlySet<string> = new Set([
   'foreignChanges',
   'readText',
   'documentProfile',
+  'inspectPageFit',
+  'snapshotForm',
+  'checkFormGuard',
   'findText',
   'listTables',
   'readTable',
@@ -216,6 +219,12 @@ const READING_CALLS: ReadonlySet<string> = new Set([
   'showMemoAnchors',
   'selectMemo',
   'setMemoLock',
+  'notifySavedAtRevision',
+  'installWorkpaneMenu',
+  'findMatches',
+  'revealFindMatch',
+  'readOutline',
+  'caretPosition',
 ])
 
 /**

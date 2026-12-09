@@ -51,7 +51,7 @@ import {
   type AgentMcpSession,
 } from './agent-sessions'
 import type { AgentSkillToolHooks } from './agent-mcp'
-import { startAgentMcpRelays, type AgentRelayHub } from './agent-mcp-relay'
+import type { AgentRelayHub } from './agent-mcp-relay'
 import {
   agentSkillProposalOf,
   agentTemplateCandidates,
@@ -411,6 +411,7 @@ export async function startAgentForWindow(
     sessionId: result.sessionId,
     skills: result.skills,
     ...(result.mcpKeepInside ? { mcpKeepInside: result.mcpKeepInside } : {}),
+    ...(result.mcpExternalVaults ? { mcpExternalVaults: result.mcpExternalVaults } : {}),
     ...(result.instructionsTruncated
       ? { instructionsTruncated: result.instructionsTruncated }
       : {}),
@@ -651,7 +652,14 @@ export function configureAgentWindow(next: AgentWindowDeps): void {
     startRelays: userMcp
       ? async (session, ask) => {
           const hub = userMcp()
-          if (!hub) return { relays: [], keepResultsInside: [], stop: async () => undefined }
+          if (!hub)
+            return {
+              relays: [],
+              keepResultsInside: [],
+              externalVaults: [],
+              stop: async () => undefined,
+            }
+          const { startAgentMcpRelays } = await import('./agent-mcp-relay')
           return startAgentMcpRelays({
             hub,
             ask,

@@ -1,6 +1,6 @@
 # Giriş ekranı: dosyalarınız nerede durur
 
-Giriş, GenOffice'in başlangıç sayfasıdır: solda bir gezinme kenar çubuğu, sağda dosya listeleri ve hızlı oluşturma kartları.
+Giriş, GenOffice'in başlangıç sayfasıdır: solda bir gezinme kenar çubuğu, sağda yeni belge kutucukları, **Dosya aç** düğmesi ve dosya listesi.
 
 ## Kenar çubuğu gezinmesi
 
@@ -16,7 +16,7 @@ Burada Çöp Kutusu girdisi yoktur. Silinen dosyalar sistem çöp kutusuna gider
 
 ## Dosya listesi
 
-Her satır bir simge, dosya adı, değiştirilme zamanı ve daha fazlasını gösterir. Satırın **⋯ menüsü** şunları sunar:
+Listenin adı, tür filtreleri (**Tümü**, ...) ve arama kutusu aynı satırdadır; liste bunların altında kenarlıklı tek bir kutuda durur. Her satır bir simge, dosya adı, değiştirilme zamanı ve daha fazlasını gösterir. Satırın **⋯ menüsü** şunları sunar:
 
 - **Aç** ve dosyayı dosya yöneticinizde bulmak için **Klasörde göster**.
 - **Yolu kopyala**.
@@ -33,28 +33,29 @@ Bir satırdaki onay kutusunu işaretleyin ya da ⌘/ctrl tuşuyla tıklayın ve 
 
 ## Arama
 
-Üstteki arama kutusu aynı anda iki şeyle eşleşir:
+Dosya listesinin hemen üstündeki satırda bulunan arama kutusu aynı anda iki şeyle eşleşir:
 
 - **Dosya adları**: ada göre hızlı filtreleme.
 - **Dosya içerikleri**: GenOffice dosyalarınızı arka planda dizinler (docx/odt/xlsx/pptx/pdf/md/html içindeki metin), böylece gövde metninde arama da dosya bulur. Kapsam ve anahtarlar arama ayarlarındadır.
 
-## Hızlı başlangıç kartları
+## Yeni oluştur
 
-Listelerin üstündeki kartlar tek adımda yeni bir belge oluşturur. Bir karta tıklamak o türde bir dosya oluşturur ve düzenleyicisini açar — hemen yazmaya başlayın ya da AI sizin için taslak çıkarsın (her düzenleyicinin şeridinde bir **AI düğmesi**, seçim sağ tık menüsünde de **AI'ya sor** vardır).
+**Yeni oluştur** altındaki küçük kutucuklar tek adımda yeni bir belge oluşturur. Her kutucuk biçimin simgesini ve adını gösterir; üzerine gelince uzantı görünür. Bir kutucuğa tıklamak o türde bir dosya oluşturur ve düzenleyicisini açar — hemen yazmaya başlayın ya da AI sizin için taslak çıkarsın (her düzenleyicinin şeridinde bir **AI düğmesi**, seçim sağ tık menüsünde de **AI'ya sor** vardır).
 
 Yeni dosya, kenar çubuğunda o anda seçili olan klasöre gider; seçim yoksa varsayılan klasöre gider.
 
-Kartları gizlemek veya sıralarını değiştirmek için Ayarlar → Genel altındaki **Giriş ekranındaki yeni belgeler**’i kullanın. Kapattığınız bir tür yalnızca kartlardan ve Yeni menülerinden çıkar; o türdeki dosyalar eskisi gibi açılır. Giriş ekranında ⌘N/Ctrl+N hâlâ gösterilen ilk türü oluşturur. Ayarlar → Düzenleyiciler ve AI altında bir düzenleyiciyi kapatmak farklıdır: onun kartları ve menü öğeleri de kaybolur, dosyalarını açarken önce sorulur.
+Kutucukları gizlemek veya sıralarını değiştirmek için Ayarlar → Genel altındaki **Giriş ekranındaki yeni belgeler**’i kullanın. Kapattığınız bir tür yalnızca kutucuklardan ve Yeni menülerinden çıkar; o türdeki dosyalar eskisi gibi açılır. Giriş ekranında ⌘N/Ctrl+N hâlâ gösterilen ilk türü oluşturur. Ayarlar → Düzenleyiciler ve AI altında bir düzenleyiciyi kapatmak farklıdır: onun kutucukları ve menü öğeleri de kaybolur, dosyalarını açarken önce sorulur.
 
-Kartların her birinin yaptığı iş:
+Bazı kutucukların yaptığı iş:
 
-- **AI Docs** (.docx): Docs düzenleyicisinde boş bir metin belgesi. Dosya diske yalnızca **ilk kaydetmede** yazılır; yeni belgeler AI paneli açık olarak başlar (istemiyorsanız Ayarlar → "AI paneli" altından Kapalı ya da Katlanmış seçin).
-- **AI Sheets** (.xlsx): Sheets düzenleyicisinde boş bir elektronik tablo. Kaydedene kadar diskte dosya yoktur — ad ilk kaydetmeye ayrılır; ilk AI üretiminden sonra dosya içeriğinden otomatik olarak da yeniden adlandırılabilir.
-- **AI Slides** (.pptx): Slides düzenleyicisinde boş bir sunum.
-- **AI Markdown** (.md): Markdown düzenleyicisinde boş bir Markdown belgesi.
-- **AI HTML** (.html): HTML düzenleyicisinde boş bir web sayfası.
-- **AI PDF** (.pdf): diğerlerinden farklı — hedef klasörde **hemen** gerçek, tek sayfalık boş bir PDF oluşturur ve onu sıradan bir dosya olarak açar (PDF düzenleyicisi gerçek dosyalarla çalışır). Not eklemek, karartmak veya metin eklemek için uygundur; dosya ilk kaydetmede içeriğinden otomatik olarak yeniden adlandırılabilir.
-- **Yerel dosyaları aç**: Word (.docx/.doc/.odt), Excel (.xlsx/.xlsm/.xls/.csv/.tsv), PowerPoint (.pptx/.ppt), PDF, Markdown (.md/.markdown) ve web sayfaları (.html/.htm) için sistem dosya seçicisi. Çoklu seçim çalışır; her dosya kendi sekmesini alır. Düz metin dosyaları (.txt, .json) da burada açılır — Markdown düzenleyicisinin kaynak görünümüne düşerler.
+- **Belgeler** (.docx): Docs düzenleyicisinde boş bir metin belgesi. Dosya diske yalnızca **ilk kaydetmede** yazılır; yeni belgeler AI paneli açık olarak başlar (istemiyorsanız Ayarlar → "AI paneli" altından Kapalı ya da Katlanmış seçin).
+- **E-Tablolar** (.xlsx): Sheets düzenleyicisinde boş bir elektronik tablo. Kaydedene kadar diskte dosya yoktur — ad ilk kaydetmeye ayrılır; ilk AI üretiminden sonra dosya içeriğinden otomatik olarak da yeniden adlandırılabilir.
+- **Sunumlar** (.pptx): Slides düzenleyicisinde boş bir sunum.
+- **Markdown** (.md): Markdown düzenleyicisinde boş bir Markdown belgesi.
+- **HTML** (.html): HTML düzenleyicisinde boş bir web sayfası.
+- **PDF** (.pdf): diğerlerinden farklı — hedef klasörde **hemen** gerçek, tek sayfalık boş bir PDF oluşturur ve onu sıradan bir dosya olarak açar (PDF düzenleyicisi gerçek dosyalarla çalışır). Not eklemek, karartmak veya metin eklemek için uygundur; dosya ilk kaydetmede içeriğinden otomatik olarak yeniden adlandırılabilir.
+
+Kutucukların altındaki **Dosya aç** düğmesi Word (.docx/.doc/.odt), Excel (.xlsx/.xlsm/.xls/.csv/.tsv), PowerPoint (.pptx/.ppt), PDF, Markdown (.md/.markdown) ve web sayfaları (.html/.htm) için sistem dosya seçicisini açar. Çoklu seçim çalışır; her dosya kendi sekmesini alır. Düz metin dosyaları (.txt, .json) da burada açılır — Markdown düzenleyicisinin kaynak görünümüne düşerler. Yanındaki **PDF araçları ›** [PDF araçları](help://pdf-tools) penceresini açar.
 
 > İpucu: Menü çubuğundaki Dosya ▸ Yeni aynı belge türlerini oluşturur (⌘N/Ctrl+N metin belgesi açar); bir dosyayı pencerenin içine sürüklemek onu açar.
 

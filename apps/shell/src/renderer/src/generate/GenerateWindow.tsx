@@ -13,6 +13,7 @@ import {
 } from '../../../shared/generate-api'
 import { defaultGeneratePrompt } from '../../../shared/generate-default-prompts'
 import { generateText, type GenerateStringKey } from '../i18n/strings-generate'
+import { speakerNotesToggleLabel } from '../i18n/strings-generate-extra'
 import { editorPromptText } from '../i18n/strings-editor-prompt'
 import { formatBytes } from './format'
 import { generateAiView } from './ai-off'
@@ -25,6 +26,7 @@ const KIND_LABEL: Record<AiTargetKind, GenerateStringKey> = {
   slides: 'kindSlides',
   html: 'kindHtml',
   mindmap: 'kindMindmap',
+  whiteboard: 'kindWhiteboard',
 }
 
 /** 8.6: what each conversion without AI makes */
@@ -32,6 +34,7 @@ const CONVERT_LABEL: Record<ConvertKind, GenerateStringKey> = {
   'mindmap-to-markdown': 'convertToMarkdown',
   'mindmap-to-slides': 'convertToSlides',
   'markdown-to-mindmap': 'convertToMindmap',
+  'whiteboard-to-markdown': 'convertToMarkdown',
 }
 
 /** why a conversion did not happen */
@@ -334,6 +337,17 @@ export function GenerateWindow() {
             }}
           />
           <div className="gen-hint">{t('requestHint')}</div>
+          {state.kind === 'slides' && (
+            <label className="gen-option-check" data-testid="gen-speaker-notes-toggle">
+              <input
+                type="checkbox"
+                checked={state.speakerNotesSeparate}
+                disabled={busy}
+                onChange={(event) => void api.setSpeakerNotesSeparate(event.target.checked)}
+              />
+              <span>{speakerNotesToggleLabel(state.lang)}</span>
+            </label>
+          )}
         </section>
 
         {view.showAi && (state.notices.usage || state.notices.longMaterial) && (

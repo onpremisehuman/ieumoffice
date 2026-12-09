@@ -14,7 +14,7 @@ A janela tem três partes:
 
 De qualquer uma destas formas:
 
-- Clique num cartão de criação rápida na secção [Início rápido](help://getting-started) do **Início** (AI Docs, AI Sheets, AI Slides, ...).
+- Clique num bloco em **Criar novo** no [Início](help://home-screen) (Docs, Sheets, Slides, ...).
 - Menu **Arquivo ▸ Novo**: Docs (⌘N/ctrl+N), Sheets, Slides, Markdown, HTML ou PDF.
 - Arraste um ficheiro para a janela, ou clique duas vezes nele no gestor de ficheiros (se o GenOffice for a aplicação predefinida).
 

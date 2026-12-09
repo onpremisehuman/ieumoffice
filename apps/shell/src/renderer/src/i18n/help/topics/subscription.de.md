@@ -46,13 +46,13 @@ Die Verbindung wird geprüft, wenn die App startet, wenn Sie die Einstellungen �
 
 Meldet die Claude- oder Codex-Karte, dass eine Anmeldung nicht abgeschlossen wurde, wählen Sie **Anmeldefenster öffnen**. Einen Code, den der Browser zeigt, müssen Sie in dieses Fenster einfügen; ein zuvor angezeigter Code gilt nicht mehr.
 
-## Ohne Abonnement: kostenlose KI
+## Mit API-Schlüssel verbinden
 
-Kein Claude- oder ChatGPT-Abonnement? Unter Einstellungen ▸ KI verbindet **Kostenlos nutzen** stattdessen eine kostenlose KI. Wählen Sie im Schritt „KI verbinden“ der Willkommensbildschirme **Noch keins von beiden**, erscheinen dieselben Karten; wählen Sie es im KI-Bereich, solange nichts verbunden ist, bietet er **Kostenlose KI verbinden** an.
+Öffnen Sie das KI-Modell unter Einstellungen ▸ KI ▸ Erweitert. Über **Mit API-Schlüssel verbinden** im Willkommen und im KI-Bereich gelangen Sie zum selben Reiter.
 
-- **OpenRouter**: Klicken Sie auf **Im Browser verbinden**. Ihr Browser öffnet OpenRouter; registrieren Sie sich oder melden Sie sich an, und erlauben Sie den Zugriff. Sobald der Browser meldet, dass die Verbindung steht, schließen Sie den Tab und kehren Sie zurück. Es muss kein Schlüssel kopiert werden, und die Karte zeigt, wie viele kostenlose Anfragen heute noch übrig sind.
-- **Google Gemini**: Klicken Sie auf **Schlüssel erstellen**, erstellen Sie in Google AI Studio einen Schlüssel, fügen Sie ihn in die Karte ein und klicken Sie auf **Verbinden**. Nur für Personen ab 18 Jahren. Ein Schlüssel aus einem Google-Projekt mit aktivierter Abrechnung kann Kosten verursachen.
-- Nach dem Verbinden wird diese KI unter **Verwendete KI** ausgewählt. Sind beide verbunden, wechselt **Diese KI verwenden** auf einer Karte zwischen ihnen. **Trennen** entfernt den Schlüssel aus GenOffice.
+- **OpenRouter**: Fügen Sie einen Schlüssel ein oder genehmigen Sie die Verbindung im Browser. Bei der Verbindung im Browser wird ein kostenloses Modell gespeichert. Modelle mit :free sind kostenlos. Das Restkontingent erscheint, wenn OpenRouter es meldet.
+- **Google Gemini**: Erstellen Sie einen Schlüssel in Google AI Studio, fügen Sie ihn ein und wählen Sie ein Modell. Ab 18 Jahren. Bei Projekten mit aktiver Abrechnung können Kosten entstehen.
+- Speichern Sie Schlüssel und Modell und wählen Sie anschließend diese KI aus.
 - Kostenlose Modelle sind schwächer als die Modelle eines Abonnements, und pro Tag ist nur eine begrenzte Zahl von Anfragen möglich. Eine einzige Bearbeitung eines Dokuments kann mehrere davon verbrauchen. Ist das heutige Kontingent aufgebraucht, sagt der KI-Bereich das und auch, wann die KI wieder genutzt werden kann.
 - Solange Sie die KI kostenlos nutzen, kann das, was Sie senden, zur Verbesserung der KI dieses Unternehmens verwendet werden. Seien Sie vorsichtig mit Dokumenten, die personenbezogene Daten enthalten.
 

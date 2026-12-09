@@ -14,7 +14,15 @@ import { applySaveRequest } from '../src/main/save-pdf'
 import { analyzeStreamStrokedText } from '../src/main/stroke-ctm'
 import { applyTextEdits, applyTextInserts, loadPdfium, withDocument } from '../src/main/text-edit'
 
-vi.mock('electron', () => ({ nativeImage: {} }))
+vi.mock('electron', () => ({
+  nativeImage: {
+    createFromBuffer: () => ({
+      isEmpty: () => false,
+      getSize: () => ({ width: 2, height: 2 }),
+      toBitmap: () => Buffer.alloc(16, 255),
+    }),
+  },
+}))
 
 // 2x2 opaque PNG (same fixture as image-edit-form-xobject.test.ts)
 const PNG_2X2 =
@@ -109,6 +117,8 @@ async function regionDiffPixels(
 
 /** Region covering the standard sample text around (60, 600) in PDF user space */
 const TEXT_BAND = { x1: 40, y1: 560, x2: 320, y2: 660 }
+const SCALED_FORM_HEADER =
+  'q 0.12 0 0 0.12 0 0 cm 2 w 0 0 0 RG 0 0 0 rg BT /F1 100 Tf 2 Tr 1 0 0 1 500 5000 Tm (Form Header) Tj ET Q'
 
 describe('analyzeStreamStrokedText', () => {
   it('tracks nested q/Q, chained cm, w, ExtGState /LW, strings, TJ, and inline images', () => {
@@ -156,9 +166,7 @@ continued) Tj ET
 
 describe('stroked text CTM preservation on save', () => {
   it('keeps existing form content untouched on static form fill (insertImage above text) and preserves stroke on subsequent transform', async () => {
-    const origStream =
-      'q 0.12 0 0 0.12 0 0 cm 2 w 0 0 0 RG 0 0 0 rg BT /F1 100 Tf 2 Tr 1 0 0 1 500 5000 Tm (Form Header) Tj ET Q'
-    const orig = await makePdfWithStream(origStream)
+    const orig = await makePdfWithStream(SCALED_FORM_HEADER)
 
     // 1. Static form fill: inserts transparent PNG above text
     const { bytes: filled } = await applySaveRequest(orig, {
@@ -206,6 +214,75 @@ describe('stroked text CTM preservation on save', () => {
     const diffAfterMove = await regionDiffPixels(orig, moved, TEXT_BAND)
     expect(diffAfterMove.darkA).toBeGreaterThan(500)
     expect(diffAfterMove.diffPx).toBe(0)
+  })
+
+  it('saves an interactive form value without changing the existing stroked label', async () => {
+    const doc = await PDFDocument.load(await makePdfWithStream(SCALED_FORM_HEADER))
+    const field = doc.getForm().createTextField('name')
+    field.addToPage(doc.getPage(0), { x: 100, y: 200, width: 80, height: 20 })
+    const original = await doc.save({ useObjectStreams: false })
+
+    const { bytes } = await applySaveRequest(original, {
+      path: '/tmp/interactive-form.pdf',
+      markups: [],
+      drawings: [],
+      formValues: [{ name: 'name', kind: 'text', value: 'Sample value' }],
+      stamps: [],
+    })
+
+    const reopened = await PDFDocument.load(bytes)
+    const savedField = reopened.getForm().getTextField('name')
+    expect(savedField.getText()).toBe('Sample value')
+    expect(savedField.acroField.getWidgets()).toHaveLength(1)
+    expect(savedField.acroField.getWidgets()[0]!.getAppearances()?.normal).toBeInstanceOf(PDFStream)
+    const diff = await regionDiffPixels(original, bytes, TEXT_BAND)
+    expect(diff.darkA).toBeGreaterThan(500)
+    expect(diff.diffPx).toBe(0)
+  })
+
+  it('inserts a scan patch above its picture and below the existing stroked text', async () => {
+    const doc = await PDFDocument.load(await makePdfWithStream(SCALED_FORM_HEADER))
+    const page = doc.getPage(0)
+    const scan = await doc.embedPng(PNG_2X2)
+    const name = page.node.newXObject('Scan', scan.ref)
+    const background = doc.context.register(
+      doc.context.stream(`q 80 0 0 20 100 200 cm ${name.asString()} Do Q\n`),
+    )
+    const contents = page.node.Contents() as PDFArray
+    contents.insert(0, background)
+    const original = await doc.save({ useObjectStreams: false })
+
+    const { bytes, skippedImageEdits } = await applySaveRequest(original, {
+      path: '/tmp/scan.pdf',
+      markups: [],
+      drawings: [],
+      formValues: [],
+      stamps: [],
+      imageEdits: [
+        {
+          kind: 'insertImage',
+          pageIndex: 0,
+          rect: [100, 200, 180, 220],
+          image: PNG_2X2,
+          overPicture: true,
+        },
+      ],
+    })
+
+    expect(skippedImageEdits).toEqual([])
+    const m = await loadPdfium()
+    await withDocument(m, bytes, async (saved) => {
+      const page = m._FPDF_LoadPage(saved, 0)
+      try {
+        const objectTypes = Array.from({ length: m._FPDFPage_CountObjects(page) }, (_, i) =>
+          m._FPDFPageObj_GetType(m._FPDFPage_GetObject(page, i)),
+        )
+        expect(objectTypes).toEqual([3, 3, 1])
+      } finally {
+        m._FPDF_ClosePage(page)
+      }
+    })
+    expect((await regionDiffPixels(original, bytes, TEXT_BAND)).diffPx).toBe(0)
   })
 
   it('preserves stroked text across applyTextInserts for 600 DPI, default 1 w, HWP 0.01 cm, Y-flip, rotated, upscaled, and multi-stream PDFs', async () => {

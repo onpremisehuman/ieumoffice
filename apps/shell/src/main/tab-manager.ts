@@ -49,6 +49,12 @@ import {
   requestDiagramClose,
 } from '../../../diagram/src/main/diagram-main'
 import {
+  createWhiteboardView,
+  requestWhiteboardClose,
+  whiteboardIsDirty,
+  whiteboardTabIdentity,
+} from '../../../whiteboard/src/main/whiteboard-main'
+import {
   createPdfView,
   clearPdfDirty,
   markPdfUntitledCopy,
@@ -66,6 +72,7 @@ import {
 } from '../../../sheets/src/main/sheets-main'
 import {
   createSlidesView,
+  shareSlidesSession,
   requestSlidesClose,
   setActiveSlidesWebContents,
   slidesIsDirty,
@@ -73,12 +80,19 @@ import {
 import { rendererUrl, safeExternalUrl } from '@genoffice/electron-utils'
 import type { DocumentTabKind, OpenDocumentTab, TabKind, TabSummary } from '../shared/tabs-api'
 import { isSettledRect, tabStripHeight } from '../shared/tab-drag-geometry'
-import type {
-  SplitDropIntent,
-  SplitOrientation,
-  SplitPaneRole,
-  SplitViewState,
+import {
+  DEFAULT_FILE_PANEL_CHOICE,
+  filePanelInset,
+  type FilePanelChoice,
+} from '../shared/file-panel-api'
+import {
+  splitsInEditor,
+  type SplitDropIntent,
+  type SplitOrientation,
+  type SplitPaneRole,
+  type SplitViewState,
 } from '../shared/split-view-api'
+import { SPLIT_PANE_CHANNELS } from '@genoffice/electron-utils/split-pane-bridge'
 import {
   activationMode,
   clampSplitRatio,
@@ -196,6 +210,90 @@ interface TabRecord {
   lazy?: LazyLoadState
 }
 
+/** Hooks for recovering dead/crashed or missing-file orphan tabs on activation. */
+export interface OrphanTabRecoveryHooks {
+  /** Check whether a backing file still exists on disk (defaults to realpathSync probe). */
+  fileExists?: (filePath: string) => boolean
+  /** Called after recreating a dead sheets view for an existing file so shell can nudge it. */
+  onSheetsRecreated?: (contents: WebContents) => void
+  /** Called when an orphan sheets tab has no backing file on disk so shell can reopen blank or report. */
+  onMissingSheetsFile?: (tab: { id: string; title: string; filePath?: string }) => void
+}
+
+export interface TargetedWorkbookNudgerDeps {
+  getActiveWebContents: () => WebContents | null
+  hasQueuedWorkbook: (contents: WebContents) => boolean
+  nudge: (contents: WebContents) => unknown
+  hasSheetsTab: () => boolean
+  intervalMs?: number
+  timeoutMs?: number
+}
+
+export interface TargetedWorkbookNudger {
+  start(targetContents?: WebContents): void
+  stop(webContentsId: number): void
+  stopAll(): void
+}
+
+function isDeadWebContents(wc: WebContents | null | undefined): boolean {
+  if (!wc) return true
+  if (wc.isDestroyed()) return true
+  if (typeof wc.isCrashed === 'function' && wc.isCrashed()) return true
+  return false
+}
+
+/**
+ * Re-send the queued-workbook 'open' nudge to a specific sheets WebContents
+ * until that tab consumes its queue entry, dies, or hits the timeout. Using a
+ * per-webContents timer prevents a new tab's open nudge from leaking into
+ * another active or unresponsive sheets tab and avoids canceling sibling tabs.
+ */
+export function createTargetedWorkbookNudger(
+  deps: TargetedWorkbookNudgerDeps,
+): TargetedWorkbookNudger {
+  const timers = new Map<number, ReturnType<typeof setInterval>>()
+  const intervalMs = deps.intervalMs ?? 700
+  const timeoutMs = deps.timeoutMs ?? 30_000
+
+  const stop = (wcId: number): void => {
+    const existing = timers.get(wcId)
+    if (existing) {
+      clearInterval(existing)
+      timers.delete(wcId)
+    }
+  }
+
+  const start = (targetContents?: WebContents): void => {
+    const target = targetContents ?? deps.getActiveWebContents()
+    if (!target || isDeadWebContents(target)) return
+    const wcId = target.id
+    stop(wcId)
+    if (!deps.hasQueuedWorkbook(target)) return
+    const startedAt = Date.now()
+    target.once('destroyed', () => stop(wcId))
+    deps.nudge(target)
+    const timer = setInterval(() => {
+      if (
+        isDeadWebContents(target) ||
+        !deps.hasQueuedWorkbook(target) ||
+        Date.now() - startedAt > timeoutMs ||
+        !deps.hasSheetsTab()
+      ) {
+        stop(wcId)
+        return
+      }
+      deps.nudge(target)
+    }, intervalMs)
+    timers.set(wcId, timer)
+  }
+
+  const stopAll = (): void => {
+    for (const id of [...timers.keys()]) stop(id)
+  }
+
+  return { start, stop, stopAll }
+}
+
 const HOME_ID = 'home'
 
 /**
@@ -220,6 +318,7 @@ export class TabManager {
   /** tabs mid unsaved-changes prompt, so a second close click doesn't stack dialogs */
   private readonly closingIds = new Set<string>()
   private closedListener: ((tab: { kind: TabKind; filePath: string }) => void) | null = null
+  private orphanRecoveryHooks: OrphanTabRecoveryHooks | null = null
   /** views whose HTML-fullscreen listeners are installed: a view that leaves
    *  for a detached window and docks back must not get a second pair */
   private readonly fullScreenTracked = new WeakSet<WebContentsView>()
@@ -244,6 +343,8 @@ export class TabManager {
   private promptActiveIdSnapshot: string | null = null
   /** unloaded tabs whose opener is running (an opener that activates its own tab must not recurse) */
   private readonly loadingIds = new Set<string>()
+  /** the file panel beside editor views; closed until the shell applies the stored choice */
+  private filePanel: FilePanelChoice = { ...DEFAULT_FILE_PANEL_CHOICE }
 
   constructor(
     private readonly shellWindow: BrowserWindow,
@@ -334,6 +435,17 @@ export class TabManager {
     return { x: 0, y: 0, width, height }
   }
 
+  /**
+   * Open or close the file panel, or change its width. The panel is shell DOM
+   * painted left of the views, so the views make room for it here.
+   */
+  setFilePanel(choice: FilePanelChoice): void {
+    const prev = this.filePanel
+    if (prev.open === choice.open && prev.width === choice.width) return
+    this.filePanel = { ...choice }
+    this.layout()
+  }
+
   /** the layout space normal tab views live in: the window below the strip */
   private contentBounds(): Rectangle {
     const { width, height } = this.shellWindow.getContentBounds()
@@ -341,7 +453,15 @@ export class TabManager {
     // grows with it — positioning the view at the unscaled constant would
     // paint the document underneath a taller tab strip.
     const strip = tabStripHeight(this.uiScale())
-    return { x: 0, y: strip, width, height: Math.max(0, height - strip) }
+    // Home paints itself and has no view, so the inset only ever moves editor
+    // views; the shell hides the panel while Home is on screen.
+    const inset = filePanelInset({ ...this.filePanel, scale: this.uiScale() }, width)
+    return {
+      x: inset,
+      y: strip,
+      width: Math.max(0, width - inset),
+      height: Math.max(0, height - strip),
+    }
   }
 
   /** the tab whose view covers the whole window right now (HTML fullscreen / slides show) */
@@ -524,6 +644,8 @@ export class TabManager {
         return epubIsDirty(wc.id)
       case 'diagram':
         return diagramIsDirty(wc.id)
+      case 'whiteboard':
+        return whiteboardIsDirty(wc.id)
       default:
         return false
     }
@@ -582,11 +704,15 @@ export class TabManager {
     return id
   }
 
-  openSheetsTab(openPath?: string, options?: { newBlank?: boolean }): string {
-    if (options?.newBlank) setSheetsNewBlank()
-    const spare = this.takeSpareSheetsView()
+  openSheetsTab(openPath?: string, options?: { newBlank?: boolean; loadError?: string }): string {
+    if (options?.newBlank && !options?.loadError) setSheetsNewBlank()
+    const spare = options?.loadError ? null : this.takeSpareSheetsView()
     const view =
-      spare ?? createSheetsView({ includeAiHandlers: false, openingWorkbook: Boolean(openPath) })
+      spare ??
+      createSheetsView({
+        includeAiHandlers: false,
+        openingWorkbook: Boolean(openPath || options?.loadError),
+      })
     // bind the path to this tab's webContents: a multi-select Open creates
     // several sheets tabs in one loop, so a single global path would be
     // overwritten before the earlier tabs consume it
@@ -605,7 +731,7 @@ export class TabManager {
       id,
       kind: 'sheets',
       view,
-      title: openPath ? basename(openPath) : this.untitled('sheets', 'AI Sheets'),
+      title: openPath ? basename(openPath) : this.untitled('sheets', 'Sheets'),
       filePath: openPath,
     })
     this.activateTab(id)
@@ -623,7 +749,7 @@ export class TabManager {
       id,
       kind: 'slides',
       view,
-      title: openPath ? basename(openPath) : this.untitled('slides', 'AI Slides'),
+      title: openPath ? basename(openPath) : this.untitled('slides', 'Slides'),
       filePath: openPath,
     })
     this.activateTab(id)
@@ -662,7 +788,7 @@ export class TabManager {
       id,
       kind: 'markdown',
       view,
-      title: openPath ? basename(openPath) : this.untitled('markdown', 'AI Markdown'),
+      title: openPath ? basename(openPath) : this.untitled('markdown', 'Markdown'),
       filePath: openPath,
     })
     this.activateTab(id)
@@ -680,7 +806,7 @@ export class TabManager {
       id,
       kind: 'html',
       view,
-      title: openPath ? basename(openPath) : this.untitled('html', 'AI HTML'),
+      title: openPath ? basename(openPath) : this.untitled('html', 'HTML'),
       filePath: openPath,
     })
     this.activateTab(id)
@@ -756,6 +882,45 @@ export class TabManager {
   }
 
   /**
+   * Opens a whiteboard (`.whiteboard`) or imports an Excalidraw scene
+   * (`.excalidraw`, `.excalidraw.png`, `.excalidraw.svg`) as an untitled board.
+   */
+  openWhiteboardTab(
+    openPath?: string,
+    options?: {
+      restoredCopy?: { bytes: Uint8Array; originalPath?: string | null }
+      title?: string
+    },
+  ): string {
+    const view = createWhiteboardView({
+      filePath: openPath,
+      restoredCopy: options?.restoredCopy,
+    })
+    const id = `t${this.nextId++}`
+    this.shellWindow.contentView.addChildView(view)
+    view.setVisible(false)
+    this.trackHtmlFullScreen(view)
+    this.trackPaneFocus(view)
+    const identity = openPath ? whiteboardTabIdentity(view.webContents.id) : null
+    const imported = identity?.imported !== undefined
+    this.tabs.push({
+      id,
+      kind: 'whiteboard',
+      view,
+      title: options?.title
+        ? options.title
+        : imported
+          ? identity!.title
+          : openPath
+            ? basename(openPath)
+            : this.untitled('whiteboard', 'Whiteboard'),
+      filePath: imported ? undefined : openPath,
+    })
+    this.activateTab(id)
+    return id
+  }
+
+  /**
    * The generate window's "make": a new untitled tab of the target kind, with
    * the request queued for that tab's webContents to take once. The view is
    * created and the request queued in the same tick, before its renderer can
@@ -767,7 +932,9 @@ export class TabManager {
         ? this.openSlidesTab()
         : handoff.target === 'html'
           ? this.openHtmlTab()
-          : this.openMindmapTab()
+          : handoff.target === 'whiteboard'
+            ? this.openWhiteboardTab()
+            : this.openMindmapTab()
     const contents = this.webContentsForTab(id)
     if (!contents) throw new Error('the new tab could not be opened')
     queueGenerateHandoffFor(contents, handoff)
@@ -829,7 +996,17 @@ export class TabManager {
    * has no untitled document, so an EPUB copy is not opened either.
    */
   openTemplateCopy(copy: {
-    editor: 'docs' | 'sheets' | 'slides' | 'pdf' | 'markdown' | 'html' | 'mindmap' | 'hwp' | 'epub'
+    editor:
+      | 'docs'
+      | 'sheets'
+      | 'slides'
+      | 'pdf'
+      | 'markdown'
+      | 'html'
+      | 'mindmap'
+      | 'hwp'
+      | 'epub'
+      | 'whiteboard'
     path: string
     bytes: Uint8Array
     fileName: string
@@ -862,6 +1039,12 @@ export class TabManager {
       case 'pdf':
         markPdfUntitledCopy(copy.path)
         id = this.openPdfTab(copy.path)
+        break
+      case 'whiteboard':
+        id = this.openWhiteboardTab(undefined, {
+          restoredCopy: { bytes: copy.bytes, originalPath: copy.saveAsDefaultPath ?? null },
+          title: copy.title,
+        })
         break
       default:
         return null
@@ -904,7 +1087,7 @@ export class TabManager {
       id,
       kind: 'html',
       view,
-      title: title || this.untitled('html', 'AI HTML'),
+      title: title || this.untitled('html', 'HTML'),
       present: true,
     })
     this.activateTab(id)
@@ -1072,11 +1255,126 @@ export class TabManager {
     return true
   }
 
+  /** Register hooks for recovering dead/crashed or missing-file orphan tabs on activation. */
+  setOrphanRecoveryHooks(hooks: OrphanTabRecoveryHooks | null): void {
+    this.orphanRecoveryHooks = hooks
+  }
+
+  private backingFileExists(filePath: string): boolean {
+    if (this.orphanRecoveryHooks?.fileExists) {
+      return this.orphanRecoveryHooks.fileExists(filePath)
+    }
+    try {
+      realpathSync.native(filePath)
+      return true
+    } catch {
+      return false
+    }
+  }
+
+  private disposeDeadView(tab: TabRecord): void {
+    const oldView = tab.view
+    if (!oldView) return
+    if (this.htmlFullScreenId === tab.id) this.htmlFullScreenId = null
+    try {
+      oldView.setVisible(false)
+    } catch {
+      /* dead view */
+    }
+    try {
+      this.shellWindow.contentView.removeChildView(oldView)
+    } catch {
+      /* already detached */
+    }
+    if (!oldView.webContents.isDestroyed()) {
+      dropGenerateHandoff(oldView.webContents.id)
+      this.bleedWcIds.delete(oldView.webContents.id)
+      try {
+        oldView.webContents.close()
+      } catch {
+        /* dead webContents */
+      }
+    }
+    tab.view = null
+  }
+
+  /**
+   * Ensure a tab has a live editor view before activating it. Handles three
+   * orphan states after low-memory crashes or session restore:
+   * 1. Unloaded sheets tab whose backing file vanished (once launch list is clear).
+   * 2. Loaded tab whose webContents was destroyed or crashed, with file on disk ->
+   *    recreate a fresh WebContentsView in-place and re-queue/nudge it.
+   * 3. Loaded tab whose webContents died and whose file vanished (or is untitled) ->
+   *    remove the unrecoverable orphan tab and notify the shell to reopen/report.
+   */
+  private ensureActivatableTab(target: TabRecord): boolean {
+    if (target.id === HOME_ID) return true
+    if (target.opener) {
+      if (target.kind === 'sheets' && target.filePath && !this.backingFileExists(target.filePath)) {
+        const blocked = target.opener.needsUser?.(this.openContext(target))
+        if (blocked !== true) {
+          const missing = { id: target.id, title: target.title, filePath: target.filePath }
+          this.removeTab(target.id)
+          this.orphanRecoveryHooks?.onMissingSheetsFile?.(missing)
+          return false
+        }
+      }
+      return this.loadTab(target)
+    }
+    if (target.view && !isDeadWebContents(target.view.webContents)) return true
+
+    // Dead, crashed, or viewless document tab: detach the dead view first.
+    this.disposeDeadView(target)
+    if (target.present || target.kind === 'help') {
+      this.removeTab(target.id)
+      return false
+    }
+    if (target.kind === 'sheets') {
+      if (target.filePath && this.backingFileExists(target.filePath)) {
+        const fresh = createSheetsView({ includeAiHandlers: false, openingWorkbook: true })
+        queueWorkbookForView(fresh.webContents, target.filePath)
+        this.shellWindow.contentView.addChildView(fresh)
+        fresh.setVisible(false)
+        this.trackHtmlFullScreen(fresh)
+        this.trackPaneFocus(fresh)
+        target.view = fresh
+        this.orphanRecoveryHooks?.onSheetsRecreated?.(fresh.webContents)
+        return true
+      }
+      const missing = {
+        id: target.id,
+        title: target.title,
+        ...(target.filePath ? { filePath: target.filePath } : {}),
+      }
+      this.removeTab(target.id)
+      this.orphanRecoveryHooks?.onMissingSheetsFile?.(missing)
+      return false
+    }
+    if (target.filePath && !this.backingFileExists(target.filePath)) {
+      this.removeTab(target.id)
+      return false
+    }
+    try {
+      const fresh = createPlainEditorView(target.kind as DocumentTabKind, target.filePath)
+      this.shellWindow.contentView.addChildView(fresh)
+      fresh.setVisible(false)
+      this.trackHtmlFullScreen(fresh)
+      this.trackPaneFocus(fresh)
+      target.view = fresh
+      return true
+    } catch (error) {
+      console.warn('[tabs] could not recreate dead tab view:', error)
+      this.removeTab(target.id)
+      return false
+    }
+  }
+
   activateTab(id: string): void {
     const target = this.tabs.find((t) => t.id === id)
     if (!target) return
-    // an unloaded tab makes its editor first; a failed opener leaves the window as it was
-    if (!this.loadTab(target)) return
+    // an unloaded tab makes its editor first, and a crashed/destroyed orphan
+    // tab is either recreated in-place or cleaned up; abort if not activatable
+    if (!this.ensureActivatableTab(target)) return
     const previous = this.activeId
     if (this.split) {
       const mode = activationMode(this.split, {
@@ -1128,7 +1426,7 @@ export class TabManager {
     if (this.shellWindow.isDestroyed() || !this.shellWindow.isFocused()) return
     const target = this.tabs.find((t) => t.id === this.activeId)
     if (!target) return
-    if (target.view) target.view.webContents.focus()
+    if (target.view && !isDeadWebContents(target.view.webContents)) target.view.webContents.focus()
     else this.shellWindow.webContents.focus()
   }
 
@@ -1139,13 +1437,14 @@ export class TabManager {
   refreshActiveTargets(): void {
     const target = this.tabs.find((t) => t.id === this.activeId)
     if (!target) return
+    const liveView = target.view && !isDeadWebContents(target.view.webContents) ? target.view : null
     setActiveDocsResolver(
-      target.kind === 'docs' && target.view ? () => target.view!.webContents : () => null,
+      target.kind === 'docs' && liveView ? () => liveView.webContents : () => null,
     )
-    if (target.kind === 'sheets' && target.view) setActiveSheetsWebContents(target.view.webContents)
-    if (target.kind === 'slides' && target.view) setActiveSlidesWebContents(target.view.webContents)
-    // an unloaded tab has no editor to take menu actions yet
-    this.applyMenuFor(target.present || target.opener ? 'home' : target.kind)
+    if (target.kind === 'sheets' && liveView) setActiveSheetsWebContents(liveView.webContents)
+    if (target.kind === 'slides' && liveView) setActiveSlidesWebContents(liveView.webContents)
+    // an unloaded or dead tab has no live editor to take menu actions yet
+    this.applyMenuFor(target.present || target.opener || !liveView ? 'home' : target.kind)
   }
 
   // ---- two-pane split (decision 0037) ----
@@ -1298,6 +1597,7 @@ export class TabManager {
         return
       case 'create': {
         let aTabId = this.previousDocumentTab(tabId)
+        if (aTabId === null && this.splitInEditor(tabId, intent.orientation)) return
         if (aTabId === null) {
           aTabId = this.openDuplicatePaneTab(tabId)
           if (aTabId === null) return
@@ -1418,6 +1718,20 @@ export class TabManager {
   }
 
   /**
+   * The same-document split of a kind that splits one document in its own editor (창 나누기,
+   * LIVE_SPLIT_KINDS): the tab stays whole, comes to the front and its editor is asked to
+   * split itself, so both panes edit the one document. False for any other kind, which keeps
+   * the second copy below.
+   */
+  splitInEditor(tabId: string, orientation: SplitOrientation): boolean {
+    const tab = this.tabById(tabId)
+    if (!tab || !tab.view || tab.present || !splitsInEditor(tab.kind, tab.filePath)) return false
+    this.activateTab(tabId)
+    tab.view.webContents.send(SPLIT_PANE_CHANNELS.documentSplit, orientation)
+    return true
+  }
+
+  /**
    * Open a second view of the same document for the same-document split: a
    * fresh tab for the same path, or a blank tab of the same kind when the
    * document has no file yet. Bypasses the single-instance open rule on
@@ -1433,8 +1747,13 @@ export class TabManager {
         return this.openDocsTab(path, path ? undefined : { newBlank: true })
       case 'sheets':
         return this.openSheetsTab(path, path ? undefined : { newBlank: true })
-      case 'slides':
-        return this.openSlidesTab(path)
+      case 'slides': {
+        const id = this.openSlidesTab(path)
+        // an untitled deck has no path to find it by: hand the new view the deck itself
+        const view = this.tabById(id)?.view
+        if (!path && view) shareSlidesSession(tab.view.webContents.id, view.webContents.id)
+        return id
+      }
       case 'pdf':
         return path ? this.openPdfTab(path) : null
       case 'markdown':
@@ -1449,6 +1768,8 @@ export class TabManager {
         return path ? this.openEpubTab(path) : null
       case 'diagram':
         return this.openDiagramTab(path)
+      case 'whiteboard':
+        return this.openWhiteboardTab(path)
       default:
         return null
     }
@@ -1635,6 +1956,13 @@ export class TabManager {
       .map((t) => ({ id: t.id, webContents: t.view!.webContents }))
   }
 
+  /** whiteboard tabs whose renderer reports unsaved edits (shell-close guard) */
+  dirtyWhiteboardTabs(): Array<{ id: string; webContents: WebContents }> {
+    return this.tabs
+      .filter((t) => t.kind === 'whiteboard' && t.view && whiteboardIsDirty(t.view.webContents.id))
+      .map((t) => ({ id: t.id, webContents: t.view!.webContents }))
+  }
+
   /** slides tabs whose main-process session has unsaved edits (shell-close guard) */
   dirtySlidesTabs(): Array<{ id: string; webContents: WebContents }> {
     return this.tabs
@@ -1696,6 +2024,9 @@ export class TabManager {
     }
     if (!closeGuard && tab.kind === 'diagram' && tab.view) {
       if (diagramIsDirty(tab.view.webContents.id)) closeGuard = requestDiagramClose
+    }
+    if (!closeGuard && tab.kind === 'whiteboard' && tab.view) {
+      if (whiteboardIsDirty(tab.view.webContents.id)) closeGuard = requestWhiteboardClose
     }
     // docs dirty state lives in the renderer and needs an async query; skip the guard when clean (avoids a flash activation)
     if (!closeGuard && tab.kind === 'docs' && tab.view) {
@@ -1993,6 +2324,27 @@ export class TabManager {
       : undefined
   }
 
+  findWhiteboardTabByPath(path?: string): string | undefined {
+    const own = this.findTabOfKindByPath('whiteboard', path)
+    if (own) return own
+    const wanted = canonicalPath(path)
+    if (wanted === undefined) return undefined
+    return this.tabs.find((t) => {
+      if (t.kind !== 'whiteboard' || !t.view || t.present) return false
+      const contents = t.view.webContents
+      if (contents.isDestroyed()) return false
+      const source = whiteboardTabIdentity(contents.id)?.sourcePath
+      return !!source && canonicalPath(source) === wanted
+    })?.id
+  }
+
+  activeWhiteboardTab(): { id: string; webContents: WebContents; filePath?: string } | undefined {
+    const tab = this.tabs.find((t) => t.id === this.activeId)
+    return tab?.kind === 'whiteboard' && tab.view
+      ? { id: tab.id, webContents: tab.view.webContents, filePath: tab.filePath }
+      : undefined
+  }
+
   findHwpTabByPath(path?: string): string | undefined {
     return this.findTabOfKindByPath('hwp', path)
   }
@@ -2075,6 +2427,8 @@ export function createPlainEditorView(kind: DocumentTabKind, filePath?: string):
       return createEpubView(filePath)
     case 'diagram':
       return createDiagramView(filePath)
+    case 'whiteboard':
+      return createWhiteboardView({ filePath })
   }
 }
 

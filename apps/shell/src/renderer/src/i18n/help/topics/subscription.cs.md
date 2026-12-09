@@ -46,13 +46,13 @@ Připojení se kontroluje při spuštění aplikace, při otevření Nastavení 
 
 Pokud karta Claude nebo Codex hlásí, že přihlášení nebylo dokončeno, zvolte **Otevřít přihlašovací okno**. Kód zobrazený prohlížečem je nutné vložit do tohoto okna; dříve zobrazený kód už neplatí.
 
-## Bez předplatného: AI zdarma
+## Připojit pomocí klíče API
 
-Nemáte předplatné Claude ani ChatGPT? V Nastavení ▸ AI můžete v části **Používat zdarma** připojit místo toho bezplatnou AI. Když v kroku připojení AI na uvítacích obrazovkách zvolíte **Zatím žádnou**, zobrazí se stejné karty, a pokud tuto možnost zvolíte v panelu AI ve chvíli, kdy není nic připojeno, panel nabídne **Připojit bezplatnou AI**.
+Otevřete model AI v Nastavení ▸ AI ▸ Pokročilé. Odkaz **Připojit pomocí klíče API** na uvítací obrazovce a panelu AI otevře stejnou kartu.
 
-- **OpenRouter**: stiskněte **Připojit v prohlížeči**. V prohlížeči se otevře OpenRouter; zaregistrujte se nebo se přihlaste a povolte přístup. Až prohlížeč ohlásí, že je připojeno, zavřete kartu prohlížeče a vraťte se. Žádný klíč není třeba kopírovat a karta v GenOffice ukazuje, kolik bezplatných požadavků dnes zbývá.
-- **Google Gemini**: stiskněte **Získat klíč**, vytvořte klíč v Google AI Studio, vložte ho do karty a stiskněte **Připojit**. Jen pro osoby od 18 let. Klíč vytvořený v projektu Google se zapnutou fakturací může být zpoplatněn.
-- Po připojení se tato AI nastaví jako **Používaná AI**. Když jsou připojené obě, přepínáte mezi nimi tlačítkem **Použít tuto AI** na kartě. **Odpojit** odstraní klíč z GenOffice.
+- **OpenRouter**: Vložte klíč nebo povolte připojení v prohlížeči. Připojení v prohlížeči uloží bezplatný model. Modely s příponou :free jsou zdarma. Zbývající limit uvidíte, pokud ho OpenRouter poskytne.
+- **Google Gemini**: Vytvořte v Google AI Studio klíč, vložte ho a vyberte model. Pro uživatele od 18 let. Projekty se zapnutou fakturací mohou být zpoplatněny.
+- Uložte klíč a model a pak zvolte tuto AI.
 - Bezplatné modely jsou slabší než modely v předplatném a počet požadavků za den je omezený. Jedna úprava dokumentu jich může spotřebovat několik. Když je dnešní limit vyčerpán, panel AI to oznámí a uvede, kdy ji půjde znovu použít.
 - Dokud ji používáte zdarma, může být to, co odešlete, použito ke zlepšování AI dané společnosti. Buďte opatrní u dokumentů s osobními údaji.
 

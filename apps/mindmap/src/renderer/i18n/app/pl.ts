@@ -102,6 +102,8 @@ export const pl = {
   noticePreserved:
     'Ten plik zawiera elementy, które nie są tu wyświetlane: {count}. Zapisanie ich nie usuwa. Usuwane są tylko te, które należą do tematu usuwanego przez Ciebie.',
   noticeTheme: 'Ta mapa jest tu wyświetlana w domyślnym wyglądzie. Motyw pliku nie jest zmieniany.',
+  noticeThinkWiseImport:
+    'Tytuły tematów i ich hierarchia zostały zaimportowane z pliku ThinkWise (.twd). Mapa jest zapisywana w formacie {ext}.',
   noticeImported:
     'To nowa mapa zaimportowana z pliku FreeMind lub Freeplane (.mm). Zapisanie tworzy nowy plik, a plik .mm pozostaje bez zmian. Obrazy, ikony, kolory i czcionki nie są importowane.',
   importedPicture: '(obraz)',
@@ -110,6 +112,8 @@ export const pl = {
   openUnreadable: 'Nie można odczytać tego pliku',
   openRejected: 'Tego pliku nie można otworzyć ze względu na jego rozmiar lub strukturę',
   labelHint: 'Oddziel kilka etykiet przecinkami',
+  hiddenLinkChangeBody:
+    'Jeśli przejdziesz dalej, ukryte łącze do innego tematu lub załącznika zostanie utracone. Czy chcesz kontynuować?',
   linkHint: 'Wpisz adres internetowy (http, https) lub adres e-mail (mailto)',
   linkPreviewOption: 'Pobierz obraz podglądu i tytuł',
   linkPreviewNote: 'Kliknięcie OK raz odwiedza tę witrynę. Obraz jest zapisywany w pliku mapy',

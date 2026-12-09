@@ -46,13 +46,13 @@ Połączenie jest sprawdzane przy uruchomieniu aplikacji, po otwarciu Ustawień 
 
 Jeśli karta Claude lub Codex informuje, że logowanie nie zostało ukończone, wybierz **Otwórz okno logowania**. Kod pokazany w przeglądarce trzeba wkleić w tym oknie; wcześniej pokazany kod nie jest już ważny.
 
-## Bez subskrypcji: darmowe AI
+## Połącz za pomocą klucza API
 
-Nie masz subskrypcji Claude ani ChatGPT? W Ustawienia ▸ AI opcja **Korzystaj za darmo** pozwala zamiast tego połączyć darmowe AI. Wybranie **Jeszcze z żadnego** w kroku łączenia AI na ekranach powitalnych pokazuje te same karty, a wybranie tej odpowiedzi w panelu AI, gdy nic nie jest połączone, daje opcję **Połącz darmowe AI**.
+Otwórz model AI w Ustawienia ▸ AI ▸ Zaawansowane. Odsyłacz **Połącz za pomocą klucza API** na ekranie powitalnym i w panelu AI otwiera tę samą kartę.
 
-- **OpenRouter**: naciśnij **Połącz w przeglądarce**. Przeglądarka otworzy OpenRouter; zarejestruj się lub zaloguj i zezwól na dostęp. Gdy przeglądarka pokaże, że połączono, zamknij tę kartę przeglądarki i wróć. Nie trzeba kopiować żadnego klucza, a karta w GenOffice pokazuje, ile darmowych żądań zostało na dziś.
-- **Google Gemini**: naciśnij **Uzyskaj klucz**, utwórz klucz w Google AI Studio, wklej go na karcie i naciśnij **Połącz**. Tylko dla osób, które mają co najmniej 18 lat. Klucz utworzony w projekcie Google z włączonymi płatnościami może generować opłaty.
-- Po połączeniu to AI zostaje wybrane w polu **Używane AI**. Gdy połączone są oba, przycisk **Użyj tego AI** na karcie przełącza między nimi. **Rozłącz** usuwa klucz z GenOffice.
+- **OpenRouter**: Wklej klucz lub zezwól na połączenie w przeglądarce. Połączenie w przeglądarce zapisuje bezpłatny model. Modele z końcówką :free są bezpłatne. Pozostały limit jest widoczny, jeśli OpenRouter go poda.
+- **Google Gemini**: Utwórz klucz w Google AI Studio, wklej go i wybierz model. Usługa jest dla osób od 18 lat. Projekty z włączonym rozliczaniem mogą generować opłaty.
+- Zapisz klucz i model, a następnie wybierz tę AI.
 - Darmowe modele są słabsze niż modele z subskrypcji, a liczba żądań na dzień jest ograniczona. Jedna edycja dokumentu może zużyć kilka z nich. Gdy dzisiejszy limit się wyczerpie, panel AI o tym poinformuje i poda, kiedy znów będzie można z niego korzystać.
 - Podczas darmowego korzystania to, co wysyłasz, może posłużyć do ulepszania AI tej firmy. Uważaj na dokumenty zawierające dane osobowe.
 

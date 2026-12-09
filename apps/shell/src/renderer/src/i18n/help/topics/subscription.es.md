@@ -46,13 +46,13 @@ La conexión se comprueba al arrancar la aplicación, al abrir Configuración y 
 
 Si la tarjeta de Claude o de Codex indica que un inicio de sesión no terminó, elige **Abrir la ventana de inicio de sesión**. Si el navegador muestra un código, hay que pegarlo en esa ventana; un código mostrado antes ya no sirve.
 
-## Sin suscripción: IA gratuita
+## Conectar con una clave de API
 
-¿No tiene suscripción a Claude ni a ChatGPT? En Configuración ▸ IA, **Usar gratis** conecta en su lugar una IA gratuita. Si elige **Ninguna todavía** en el paso de conexión de IA de las pantallas de bienvenida, aparecen las mismas tarjetas, y si la elige en el panel de IA cuando no hay nada conectado, se ofrece **Conectar una IA gratuita**.
+Abre Modelo de IA en Ajustes ▸ IA ▸ Avanzado. El enlace **Conectar con una clave de API** de la bienvenida y el panel de IA abre la misma pestaña.
 
-- **OpenRouter**: pulse **Conectar en el navegador**. El navegador abre OpenRouter; regístrese o inicie sesión, y permita el acceso. Cuando el navegador indique que ya está conectado, cierre la pestaña y vuelva. No hay que copiar ninguna clave, y la tarjeta muestra cuántas solicitudes gratuitas quedan hoy.
-- **Google Gemini**: pulse **Obtener una clave**, cree una clave en Google AI Studio, péguela en la tarjeta y pulse **Conectar**. Solo para mayores de 18 años. Una clave creada en un proyecto de Google con la facturación activada puede generar cargos.
-- Una vez conectada, esa IA pasa a ser la **IA que se usa**. Si están conectadas las dos, **Usar esta IA** en una tarjeta cambia de una a otra. **Desconectar** quita la clave de GenOffice.
+- **OpenRouter**: Pega una clave o autoriza la conexión en el navegador. Al conectar en el navegador se guarda un modelo gratuito. Los modelos con :free son gratuitos y se muestra el cupo restante si OpenRouter lo comunica.
+- **Google Gemini**: Crea una clave en Google AI Studio, pégala y elige un modelo. Solo para mayores de 18 años. Los proyectos con facturación activa pueden generar cargos.
+- Guarda la clave y el modelo y elige usar esta IA.
 - Los modelos gratuitos son más débiles que los de suscripción, y cada día admite un número limitado de solicitudes. Una sola edición de un documento puede consumir varias. Cuando se agota el cupo de hoy, el panel de IA lo indica, junto con el momento en que se podrá volver a usar.
 - Mientras la use gratis, lo que envíe puede utilizarse para mejorar la IA de esa empresa. Tenga cuidado con los documentos que contengan datos personales.
 

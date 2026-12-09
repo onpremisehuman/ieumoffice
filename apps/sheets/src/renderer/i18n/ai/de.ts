@@ -67,7 +67,7 @@ export const de = {
   aiToolSheetFeatures: 'Funktionsstatus des Blatts lesen',
   aiToolReadCells: 'Zellen lesen',
   aiToolReadCellsCount: '{count} Zellen lesen',
-  aiToolPropose: 'Änderungsvorschau erstellen',
+  aiToolPropose: 'Blattänderungen anwenden',
   aiToolCreateDocument: 'Neue Datei erstellen',
   aiToolCreatedDocument: '{name} erstellt',
   aiToolReadAttachment: 'Anlage lesen',
@@ -97,4 +97,13 @@ export const de = {
   aiScopeRangeTip:
     'Die KI versteht „diese Spalte / diese Zeilen / die Auswahl“ als diesen Bereich; beim Senden wird er für den Lauf fixiert',
   aiScopeClearTitle: 'Bereichsvorgabe aufheben und das ganze Blatt verwenden',
+  aiDeleteSheetConfirmTitle: 'Löschen des Blatts bestätigen',
+  aiDeleteSheetConfirmBody:
+    'Die KI möchte nicht leere Blätter ({names}) mit {cells} Zelle(n) und {visuals} visuellen Objekt(en) löschen. Löschen zulassen?',
+  aiDeleteSheetConfirmApprove: 'Löschen zulassen',
+  aiDeleteSheetConfirmCancel: 'Abbrechen',
+  aiToolBindChartFilter: 'Diagramm-Klickfilter verknüpfen',
+  aiToolUnbindChartFilter: 'Diagramm-Klickfilter trennen',
+  aiToolAddSlicer: 'Datenschnitt hinzufügen',
+  aiToolRemoveSlicer: 'Datenschnitt entfernen',
 } satisfies Record<keyof typeof zh, string>

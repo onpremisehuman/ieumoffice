@@ -4,6 +4,7 @@ import { platformShortcuts } from '@genoffice/i18n'
 import {
   AiMark,
   Dropdown,
+  QuickPrintButton,
   SHAPE_GALLERY_GROUPS,
   ShapePreview,
   useDismissablePopover,
@@ -18,8 +19,11 @@ import {
   type AiTokenUsageView,
   type DriveAttachPicked,
   type OnTemplateSkill,
+  type PrintPrinterInfo,
+  type QuickPrintPrefStore,
   type SkillUse,
   type AiComposerDocs,
+  type AiInlineQuestions,
 } from '@genoffice/ui'
 
 import {
@@ -61,6 +65,7 @@ import {
 } from './paste-special'
 import { COLOR_SCHEMES, FONT_SCHEMES, THEME_PRESETS } from './themes'
 import { getLang, useI18n, type StringKey } from './i18n/locale'
+import { documentPasswordText } from '@genoffice/ui'
 import { NameManagerDialog, type DefinedNameAction, type DefinedNameRow } from './NameManagerDialog'
 import {
   NUMBER_FORMAT_LABEL,
@@ -84,6 +89,7 @@ import {
   ribbonDatePattern,
 } from './excel-format-shortcuts'
 import { isModalOpen, resolveGlobalShortcut } from './global-shortcuts'
+import { installRibbonFit } from './ribbon-fit'
 import { scrollRibbonOnWheel } from './ribbon-wheel'
 
 import type { ChartSeriesVisualState } from '@genoffice/xlsx-gateway/domain/chart-visual'
@@ -95,6 +101,8 @@ import {
   type AiPanelProject,
   type AiPanelSubscription,
 } from './ai/AiChatPanel'
+import type { DeleteSheetConfirmRequest } from './ai/sheet-delete-guard'
+import { WorkbookLoadErrorBanner } from './WorkbookLoadErrorBanner'
 import {
   PivotDialog,
   type PivotCreateRequest,
@@ -293,6 +301,8 @@ interface ExcelShellProps {
   readonly historicChat?: readonly AiChatMessage[]
   /** the project folder parts of the AI panel (chip, chat menu, notices) */
   readonly aiProject?: AiPanelProject | undefined
+  /** the run's question card (its skill is in App.tsx's loop) */
+  readonly aiQuestions?: AiInlineQuestions | undefined
   /** the skill card for a key a chat message carries */
   readonly renderSkillCard?: ((key: string) => ReactNode) | undefined
   /** the template flow's lines and its preview card, after the chat's messages */
@@ -396,6 +406,7 @@ interface ExcelShellProps {
   readonly onGetSortColumns: () => { label: string; colIndex: number }[]
   /// Effective protection of the active sheet (null = unknown / demo).
   readonly onGetSheetProtection: () => { protected: boolean; hasPassword: boolean } | null
+  readonly onOpenPassword?: () => void
   /// Protect Sheet dialog result; resolve to an error message or null.
   readonly onProtectSheet: (request: {
     password: string | null
@@ -472,6 +483,13 @@ interface ExcelShellProps {
   readonly onApplyHeaderFooter: (result: HeaderFooterResult) => string | null
   /// Print with Preview, open while non-null.
   readonly printHost: PrintPreviewHost | null
+  readonly printInitialDestination?: string | undefined
+  readonly onOpenPrint?: ((initialDestination?: string) => void) | undefined
+  readonly onQuickPrint?: ((printerLabel: string) => void | Promise<void>) | undefined
+  readonly getPrintPageCount?: (() => number | null | Promise<number | null>) | undefined
+  readonly listPrinters?: (() => Promise<readonly PrintPrinterInfo[]>) | undefined
+  readonly quickPrintPrefStore?: QuickPrintPrefStore | undefined
+  readonly onQuickPrintNotice?: ((message: string) => void) | undefined
   readonly onClosePrint: () => void
   /// Session page-layout settings of the active sheet, echoed by the Page
   /// Layout tab's controls (untouched fields show the app default).
@@ -491,6 +509,13 @@ interface ExcelShellProps {
   readonly onFillSeries: (options: FillSeriesOptions) => string | null
   /// Series dialog defaults (selection shape, workbook date system).
   readonly onGetFillSeriesContext: () => FillSeriesContext
+  /// Initial file-backed workbook load failure banner state.
+  readonly workbookLoadError?: string | null | undefined
+  readonly retryingWorkbookLoad?: boolean | undefined
+  readonly onRetryWorkbookLoad?: (() => void) | undefined
+  /// Dedicated inline confirmation card before AI deletes non-empty sheet(s).
+  readonly pendingDeleteConfirm?: DeleteSheetConfirmRequest | null | undefined
+  readonly onResolveDeleteConfirm?: ((approved: boolean) => void) | undefined
 }
 
 export interface PageLayoutEcho {
@@ -548,6 +573,12 @@ export function ExcelShell({
   chat,
   historicChat,
   aiProject,
+  aiQuestions,
+  pendingDeleteConfirm,
+  onResolveDeleteConfirm,
+  workbookLoadError,
+  retryingWorkbookLoad,
+  onRetryWorkbookLoad,
   renderSkillCard,
   skillNotes,
   onTemplateSkill,
@@ -563,6 +594,7 @@ export function ExcelShell({
   onGetSortColumns,
   onGetSheetProtection,
   onProtectSheet,
+  onOpenPassword,
   onUnprotectSheet,
   sheetTabActions,
   onGetWorkbookProtection,
@@ -597,6 +629,13 @@ export function ExcelShell({
   onGetConsolidateDefault,
   onApplyHeaderFooter,
   printHost,
+  printInitialDestination,
+  onOpenPrint,
+  onQuickPrint,
+  getPrintPageCount,
+  listPrinters,
+  quickPrintPrefStore,
+  onQuickPrintNotice,
   onClosePrint,
   onPromptChange,
   onSend,
@@ -672,6 +711,12 @@ export function ExcelShell({
     window.addEventListener('wheel', scrollRibbonOnWheel, { passive: false })
     return () => window.removeEventListener('wheel', scrollRibbonOnWheel)
   }, [])
+  // Tight metrics, then icon-only groups from the right, only when the band would scroll
+  const ribbonRoot = collapse.rootRef
+  useEffect(() => {
+    const header = ribbonRoot.current
+    return header ? installRibbonFit(header) : undefined
+  }, [ribbonRoot])
   useEffect(() => {
     rememberAiPanelOpen('ai-sheets-show-ai', isCopilotOpen)
   }, [isCopilotOpen])
@@ -1063,6 +1108,18 @@ export function ExcelShell({
           >
             <CaretIcon />
           </button>
+          {onOpenPrint && onQuickPrint && (
+            <QuickPrintButton
+              lang={getLang()}
+              disabled={openingWorkbook}
+              listPrinters={listPrinters}
+              prefStore={quickPrintPrefStore}
+              getPageCount={getPrintPageCount}
+              onOpenDialog={onOpenPrint}
+              onQuickPrint={onQuickPrint}
+              onNoPrinter={onQuickPrintNotice}
+            />
+          )}
           <label
             className={`autosave-toggle ${autoSave ? 'on' : ''}`}
             data-tip={t('appAutoSaveTip')}
@@ -1102,6 +1159,7 @@ export function ExcelShell({
           sheetHasContent={sheetHasContent}
           sheetProtected={onGetSheetProtection()?.protected ?? null}
           workbookProtected={onGetWorkbookProtection()}
+          onOpenPassword={onOpenPassword}
           spellcheckOn={spellcheckOn}
           formulaBarVisible={formulaBarVisible}
           crossHighlightVisible={crossHighlightVisible}
@@ -1184,9 +1242,19 @@ export function ExcelShell({
             onExpand={aiDock.onExpand}
             onCollapse={() => setIsCopilotOpen(false)}
             project={aiProject}
+            inlineQuestions={aiQuestions}
+            pendingDeleteConfirm={pendingDeleteConfirm}
+            onResolveDeleteConfirm={onResolveDeleteConfirm}
           />
         )}
         <div className="sheet-main">
+          {workbookLoadError && onRetryWorkbookLoad && (
+            <WorkbookLoadErrorBanner
+              reason={workbookLoadError}
+              retrying={retryingWorkbookLoad === true}
+              onRetry={onRetryWorkbookLoad}
+            />
+          )}
           <section className="workbook-area">
             <div id="univer-container" className="spreadsheet" />
             {emptyCsvNotice && (
@@ -1559,6 +1627,7 @@ export function ExcelShell({
       {printHost && (
         <PrintDialog
           host={printHost}
+          initialDestination={printInitialDestination}
           onClose={onClosePrint}
           onPageSetup={() => setShowHeaderFooter(true)}
           revision={printRevision}
@@ -2122,6 +2191,7 @@ export function Ribbon({
   sheetHasContent,
   sheetProtected,
   workbookProtected,
+  onOpenPassword,
   spellcheckOn,
   formulaBarVisible,
   crossHighlightVisible,
@@ -2147,6 +2217,7 @@ export function Ribbon({
   readonly sheetHasContent: boolean
   readonly sheetProtected: boolean | null
   readonly workbookProtected: boolean | null
+  readonly onOpenPassword?: (() => void) | undefined
   /// Spelling preference echo for the Review ▸ Proofing toggle.
   readonly spellcheckOn: boolean
   /// View > Show echo for the formula bar toggle (app-level, not per sheet).
@@ -2768,7 +2839,7 @@ export function Ribbon({
           <div className="row-stack">
             <button
               className="styles-row as-button"
-              data-tip={onIsSelectionInPivot() ? t('appSlicerHintIn') : t('appSlicerHintOut')}
+              data-tip={onIsSelectionInPivot() ? t('appSlicerHintIn') : t('dlgSlicerInsertTitle')}
               onClick={() => onCommand('slicer-open')}
             >
               <ToolSymbol symbol="▥" />
@@ -3606,6 +3677,15 @@ export function Ribbon({
           ])}
         </RibbonGroup>
         <RibbonGroup label={t('appGroupProtection')}>
+          {onOpenPassword && (
+            <RibbonButton
+              large
+              label={documentPasswordText(lang).title}
+              detail={documentPasswordText(lang).hint}
+              symbol="🔒"
+              onClick={onOpenPassword}
+            />
+          )}
           <RibbonButton
             large
             label={t(sheetProtected ? 'appUnprotectSheet' : 'appProtectSheet')}
@@ -3847,7 +3927,9 @@ export function Ribbon({
             </button>
             <button
               data-tip={t('appUnderline')}
-              className={selectionFormat?.underline ? 'is-active' : ''}
+              className={
+                selectionFormat?.underline && !selectionFormat.doubleUnderline ? 'is-active' : ''
+              }
               onMouseDown={keepCellEditorFocus}
               onClick={() => onCommand('underline')}
             >
@@ -3855,6 +3937,7 @@ export function Ribbon({
             </button>
             <button
               data-tip={t('appDoubleUnderline')}
+              className={selectionFormat?.doubleUnderline ? 'is-active' : ''}
               onClick={() => onCommand('underline:double')}
             >
               <u style={{ textDecorationStyle: 'double' }}>D</u>

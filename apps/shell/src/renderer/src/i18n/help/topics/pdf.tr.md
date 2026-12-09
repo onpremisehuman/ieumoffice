@@ -7,7 +7,7 @@ PDF düzenleyicisinin beş şerit sekmesi vardır: **Giriş / Açıklama / Düze
 - Sol kenar çubuğu: **küçük resimler** (atlamak için tıklayın, görünen aralık vurgulanır) ya da **anahat** (varsa yer imleri).
 - Yakınlaştırma: sağ alttaki oran denetimi; ctrl+tekerlek yakınlaştırmayı kademelendirir.
 - Açılış yakınlaştırması: Görünüm sekmesindeki **Açılışta**, yeni açılan bir PDF’nin hangi görünümle başlayacağını belirler: genişliğe sığdır, sayfaya sığdır veya %50 ile %200 arası bir yakınlaştırma. Yakınlaştırmasını kendiniz değiştirdiğiniz bir PDF o yakınlaştırmayla yeniden açılır.
-- Görünümü taşıma: **El aracını** (Giriş ve Görünüm sekmeleri) açın ve sayfayı yukarı, aşağı ve yanlara taşımak için sürükleyin. Açıkken sürüklemek metin seçmez ve düz bir tıklama yine bağlantıyı izler. Orta düğme (tekerlek) basılıyken sürüklemek, araç olmadan görünümü taşır. Esc veya başka bir araç seçmek onu kapatır. Metin seçili değilken H tuşu onu açar ve kapatır.
+- Görünümü taşıma: **El aracını** (Giriş ve Görünüm sekmeleri) açın ve sayfayı yukarı, aşağı ve yanlara taşımak için sürükleyin. Açıkken sürüklemek metin seçmez ve düz bir tıklama yine bağlantıyı izler. Orta düğme (tekerlek) basılıyken sürüklemek, araç olmadan görünümü taşır. Esc veya başka bir araç seçmek onu kapatır. Metin seçili değilken H tuşu onu açar ve kapatır. Orta düğmeye bir kez tıklamak otomatik kaydırmayı başlatır.
 - Döndürme: Sayfa menüsünden sayfa başına ya da tüm sayfalar; döndürmeler kaydetmede geri yazılır.
 - Arama: ctrl+F ile tam metin, tüm eşleşmeler vurgulanır.
 - Şifreli PDF'ler: bir parola istemi (kendi küçük penceresi) onları açar; parola yalnızca bu oturum için kullanılır. Böyle bir belgeyi düzenleyip kaydedebilirsiniz; kaydetme parolasını korur. **Açıklama → Koru** parolayı ve okuyucuların neler yapabileceğini ayarlar, değiştirir veya kaldırır.
@@ -32,10 +32,10 @@ Başvuru:
 
 ## Çizim araçları (Açıklama)
 
-Altı araç: **mürekkep, dikdörtgen, elips, ok, not**, ayrıca Açıklama sekmesindeki **karartma kutusu**.
+Çizim araçları: **mürekkep, dikdörtgen, elips, çizgi, ok, not**, ayrıca Açıklama sekmesindeki **karartma kutusu**.
 
 - Her araç bir aç-kapadır: hazırlamak için tıklayın; **bir şekil yerleşince kendini bırakır** (sürdürmek için araca tekrar tıklayın); hazır durumdaki araca tıklamak da onu bırakır.
-- Mürekkep çizgi kalınlığını izler; dikdörtgen/elips/ok sürüklenerek çizilir; renkler çizim paletinden gelir.
+- Mürekkep çizgi kalınlığını izler; dikdörtgen/elips/çizgi/ok sürüklenerek çizilir; renkler çizim paletinden gelir.
 - Yerleştirilmiş şekiller seçilebilir, silinebilir, sürüklenebilir ve (dikdörtgen/elips) yeniden boyutlandırılabilir.
 - **Karartma, iş akışının tamamı** (bir metin satırını gizlemek):
 
@@ -72,6 +72,8 @@ Altı araç: **mürekkep, dikdörtgen, elips, ok, not**, ayrıca Açıklama sekm
 
 - **Döndür / sil / yeniden sırala**: sıralamak için küçük resimleri sürükleyin; silme onay ister.
 - **Birkaç sayfa birden**: birkaç sayfa seçmek için küçük resimlere Ctrl ile veya Shift ile tıklayın. Delete onları kaldırır; Ctrl+C, Ctrl+X ve Ctrl+V onları kopyalar, keser ve yapıştırır. Kopyalanan sayfalar başka bir PDF sekmesine de yapıştırılabilir ve bir yapıştırma hemen dosyaya kaydedilir. Küçük resimler kapalıysa sayfa alanının sol kenarındaki düğme onları geri getirir.
+- **Resimleri sayfa olarak ekleme**: dosya yöneticisinden resim dosyalarını (JPG, PNG, WebP, GIF, BMP) sürükleyin. Küçük resimlerin arasına bırakılırsa o yere girer; ana görünümdeki bir sayfaya bırakılırsa üst yarıdan önüne, alt yarıdan arkasına girer. Her resim, yanındaki sayfa boyutunda bir sayfa olur; geniş bir resimse yatay olur. Sonuç hemen dosyaya kaydedilir.
+- **PDF’leri sayfa olarak ekleme**: dosya yöneticisinden PDF dosyalarını sürükleyip küçük resimlerin arasına bırakın; her PDF’nin tüm sayfaları özgün boyutlarıyla o yere girer. Aynı anda birkaç dosya, PDF ve resimler karışık olsa bile, bırakıldıkları sırayla girer (PDF tüm sayfalarıyla, resim tek sayfa olarak). Parolalı bir PDF parolasını sorar; İptal yalnızca o dosyayı atlar, diğerleri yine girer. Eklenemeyen dosya olursa bir bildirim kaç tane olduğunu söyler. Ana görünüme bırakılan PDF eskisi gibi yeni bir sekmede açılır; resimlerle birlikte bırakılırsa resimler sayfa olur, PDF’ler yeni sekmelerde açılır. Açık belge salt okunursa ya da parolalıysa hiçbir şey eklenmez ve bir bildirim nedenini açıklar. Sonuç hemen dosyaya kaydedilir ve tek bir Geri al (Ctrl+Z) o bırakmanın eklediği her şeyi kaldırır.
 - **Sayfa içe aktar**: başka bir PDF'ten sayfalar alın. **Boş sayfa ekle** boş bir sayfa ekler.
 - **Sayfaları değiştir** bir aralığı başka yerden gelen sayfalarla değiştirir; **Sayfaları kırp** kırpar, tümüne uygulama seçeneğiyle.
 - **Sayfa boyutu** her sayfayı tek bir kâğıt boyutuna ölçekler; **Sırayı ters çevir** belgeyi baştan sona tersine çevirir.

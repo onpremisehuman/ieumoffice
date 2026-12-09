@@ -110,7 +110,7 @@ describe('sheets Print dialog with the layout panel', () => {
     expect($('[data-pl="mode"]')).not.toBeNull()
     expect($('[data-pl="grayscale"]')).not.toBeNull()
     expect($('[data-pl="paper"]')).toBeNull()
-    expect($('[data-pl="fit"]')).toBeNull()
+    expect($('[data-pl="scaling"]')).toBeNull()
   })
 
   it('at the defaults Print takes the plain route with the dialog values', async () => {
@@ -127,8 +127,30 @@ describe('sheets Print dialog with the layout panel', () => {
       deviceName: '',
       copies: 1,
       collate: false,
+      duplex: 'simplex',
       pages: null,
     })
+  })
+
+  it('passes chosen duplex mode and couples duplex with booklet and odd/even', async () => {
+    const { host, print } = spiedHost()
+    await open(host)
+    const duplex = $<HTMLSelectElement>('select[data-print="duplex"]')!
+    expect(duplex).not.toBeNull()
+    act(() => {
+      Object.getOwnPropertyDescriptor(HTMLSelectElement.prototype, 'value')!.set!.call(
+        duplex,
+        'longEdge',
+      )
+      duplex.dispatchEvent(new Event('change', { bubbles: true }))
+    })
+    chooseMode('booklet')
+    expect(duplex.value).toBe('shortEdge')
+    chooseMode('single')
+    expect(duplex.value).toBe('longEdge')
+    clickPrint()
+    await settle(0)
+    expect(print.mock.calls[0]![1]).toMatchObject({ duplex: 'longEdge' })
   })
 
   it('a rearranging option locks collate on, swaps in the diagram and prints arranged', async () => {
@@ -160,11 +182,11 @@ describe('sheets Print dialog with the layout panel', () => {
     expect(collateBox().checked).toBe(false)
   })
 
-  it('grayscale alone keeps the page preview but still prints arranged', async () => {
+  it('grayscale switches to live preview and still prints arranged', async () => {
     const { host, print, printArranged } = spiedHost()
     await open(host)
     act(() => $<HTMLInputElement>('[data-pl="grayscale"]')!.click())
-    expect($('[data-print-preview="schematic"]')).toBeNull()
+    expect($('[data-pl="live-preview"]')).not.toBeNull()
     expect(collateBox().disabled).toBe(true)
     clickPrint()
     await settle(0)

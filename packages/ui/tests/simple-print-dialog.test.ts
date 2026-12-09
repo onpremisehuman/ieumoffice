@@ -3,7 +3,13 @@ import { act, createElement } from 'react'
 import { createRoot } from 'react-dom/client'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { createDefaultOptions, type PageSize } from '@genoffice/print-layout/plan'
-import { SimplePrintDialog, type SimplePrintDialogProps } from '../src/print-layout'
+import {
+  SAVE_IMAGES_DEST,
+  SAVE_PDF_DEST,
+  SimplePrintDialog,
+  SYSTEM_DIALOG,
+  type SimplePrintDialogProps,
+} from '../src/print-layout'
 
 const A4: PageSize = { widthPt: 595.28, heightPt: 841.89 }
 const pages = (n: number): PageSize[] => Array.from({ length: n }, () => ({ ...A4 }))
@@ -36,6 +42,15 @@ function type(el: HTMLInputElement, value: string) {
   })
 }
 
+function selectValue(el: HTMLSelectElement, value: string) {
+  act(() => {
+    Object.getOwnPropertyDescriptor(HTMLSelectElement.prototype, 'value')!.set!.call(el, value)
+    el.dispatchEvent(new Event('change', { bubbles: true }))
+  })
+}
+
+const DEFAULT_JOB = { deviceName: '', copies: 1, collate: true, duplex: 'simplex' }
+
 function mount(overrides: Partial<SimplePrintDialogProps> = {}) {
   const props: SimplePrintDialogProps = {
     lang: 'en',
@@ -53,31 +68,65 @@ function mount(overrides: Partial<SimplePrintDialogProps> = {}) {
 }
 
 describe('SimplePrintDialog', () => {
-  it('prints down the current path when nothing changed', () => {
+  it('prints down the current path when system dialog is chosen and nothing changed', () => {
     const props = mount()
     expect($('[role="dialog"]')).not.toBeNull()
     expect($('button[data-pl="save-pdf"]')).toBeNull()
+    selectValue($<HTMLSelectElement>('select[data-print="printer"]')!, SYSTEM_DIALOG)
     click($('button[data-pl="print"]'))
     expect(props.onPlainPrint).toHaveBeenCalledWith({ kind: 'all' })
     expect(props.onPrint).not.toHaveBeenCalled()
   })
 
-  it('takes the new route and shows save once an option is on', () => {
+  it('sends the in-app printer and duplex choice through onPrint even at default layout', () => {
     const props = mount()
-    click($('input[data-pl="reverse"]'))
-    expect($('button[data-pl="save-pdf"]')).not.toBeNull()
+    selectValue($<HTMLSelectElement>('select[data-print="duplex"]')!, 'longEdge')
     click($('button[data-pl="print"]'))
     expect(props.onPlainPrint).not.toHaveBeenCalled()
+    expect(props.onPrint).toHaveBeenCalledWith({ kind: 'all' }, createDefaultOptions(), {
+      ...DEFAULT_JOB,
+      duplex: 'longEdge',
+    })
+  })
+
+  it('integrates Save as PDF and Save as images into the destination dropdown and updates primary button text', () => {
+    const onSaveImages = vi.fn()
+    const props = mount({ onSaveImages })
+    const dest = $<HTMLSelectElement>('select[data-print="printer"]')!
+    const primary = $<HTMLButtonElement>('button[data-pl="print"]')!
+    expect(primary.textContent).toBe('Print')
+    click($('input[data-pl="reverse"]'))
     const expected = createDefaultOptions()
     expected.reverse = true
-    expect(props.onPrint).toHaveBeenCalledWith({ kind: 'all' }, expected)
-    click($('button[data-pl="save-pdf"]'))
+    click(primary)
+    expect(props.onPlainPrint).not.toHaveBeenCalled()
+    expect(props.onPrint).toHaveBeenCalledWith({ kind: 'all' }, expected, DEFAULT_JOB)
+
+    // Switch destination to Save as PDF
+    selectValue(dest, SAVE_PDF_DEST)
+    expect(primary.textContent).toBe('Save')
+    expect($('input[data-print="copies"]')).toBeNull()
+    click(primary)
     expect(props.onSavePdf).toHaveBeenCalledWith({ kind: 'all' }, expected)
+
+    // Switch destination to Save as images (JPG 80% + ZIP)
+    selectValue(dest, SAVE_IMAGES_DEST)
+    expect(primary.textContent).toBe('Save')
+    selectValue($<HTMLSelectElement>('select[data-print="image-format"]')!, 'jpg')
+    selectValue($<HTMLSelectElement>('select[data-print="image-quality"]')!, '80')
+    selectValue($<HTMLSelectElement>('select[data-print="image-bundle"]')!, 'zip')
+    click(primary)
+    expect(onSaveImages).toHaveBeenCalledWith({ kind: 'all' }, expected, {
+      format: 'jpg',
+      quality: 80,
+      bundle: 'zip',
+    })
   })
 
   it('reads a custom range and refuses a malformed one', () => {
     const onRangeChange = vi.fn()
     const props = mount({ onRangeChange })
+    selectValue($<HTMLSelectElement>('select[data-print="printer"]')!, SYSTEM_DIALOG)
     click($$<HTMLInputElement>('input[data-pl="range"]').find((r) => r.value === 'custom')!)
     const text = $<HTMLInputElement>('input[data-pl="range-text"]')!
     type(text, '3-1')
@@ -106,6 +155,7 @@ describe('SimplePrintDialog', () => {
 
   it('offers all pages and the current page for page-based editors', () => {
     const props = mount({ rangeChoice: 'all-current' })
+    selectValue($<HTMLSelectElement>('select[data-print="printer"]')!, SYSTEM_DIALOG)
     expect($$<HTMLInputElement>('input[data-pl="range"]').map((r) => r.value)).toEqual([
       'all',
       'current',
@@ -133,19 +183,36 @@ describe('SimplePrintDialog', () => {
     expect(onCancelJob).toHaveBeenCalled()
   })
 
-  it('asks the editor for a preview of the chosen range', () => {
-    const onPreviewRequest = vi.fn(() => new Promise<Uint8Array[]>(() => {}))
-    mount({ rangeChoice: 'all-current', onPreviewRequest })
-    click($$<HTMLInputElement>('input[data-pl="range"]')[1]!)
-    click($('input[data-pl="grayscale"]'))
-    click($('button[data-pl="preview"]'))
-    const expected = createDefaultOptions()
-    expected.grayscale = true
-    expect(onPreviewRequest).toHaveBeenCalledWith(
-      { kind: 'current' },
-      expected,
-      expect.objectContaining({ signal: expect.any(AbortSignal) }),
+  it('renders live split-pane preview on demand and releases session on unmount', async () => {
+    vi.useFakeTimers()
+    vi.stubGlobal(
+      'URL',
+      Object.assign(URL, { createObjectURL: () => 'blob:live-0', revokeObjectURL: vi.fn() }),
     )
+    const onPreviewFaces = vi.fn(async (_range, _opts, indices: number[]) => ({
+      totalFaces: 4,
+      faceSizes: pages(4),
+      faces: indices.map((index) => ({
+        index,
+        png: new Uint8Array([1, 2, 3]),
+        widthPt: A4.widthPt,
+        heightPt: A4.heightPt,
+      })),
+    }))
+    const onClosePreview = vi.fn()
+    mount({ rangeChoice: 'all-current', onPreviewFaces, onClosePreview })
+    expect($('[data-pl="live-preview"]')).not.toBeNull()
+    await act(async () => {
+      vi.advanceTimersByTime(300)
+      await Promise.resolve()
+      await Promise.resolve()
+    })
+    expect(onPreviewFaces).toHaveBeenCalled()
+    expect($('img[data-pl="live-img"]')).not.toBeNull()
+    act(() => root.unmount())
+    expect(onClosePreview).toHaveBeenCalledTimes(1)
+    root = createRoot(host)
+    vi.useRealTimers()
   })
 
   it('closes with Cancel and with Escape', () => {

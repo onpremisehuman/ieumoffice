@@ -1,6 +1,7 @@
 import { existsSync, readFileSync, readdirSync } from 'node:fs'
 import { createRequire } from 'node:module'
 import { dirname, join } from 'node:path'
+import { runInNewContext } from 'node:vm'
 import ts from 'typescript'
 import { describe, expect, it } from 'vitest'
 import { RENDERER_SCHEME } from '../../../packages/electron-utils/src/renderer-scheme'
@@ -8,6 +9,7 @@ import {
   AGENT_PLUGIN_MODULE,
   APP_SCHEME,
   HANCOM_KEYS_MODULE,
+  MOBILE_SCHEME,
   PASSWORD_FLAG,
   PC_FONTS_MODULE,
   STUDIO_PATCHES,
@@ -19,8 +21,16 @@ import {
   noteTextHooks,
   patchTargets,
   pluginHooks,
+  textboxEditHooks,
 } from '../scripts/rhwp-patches.mjs'
 import { AGENT_PLUGIN_ID, EASY_WORDS_COMMAND } from '../studio-plugin/agent-plugin.mjs'
+import {
+  INDEX_MARK_COMMAND,
+  INDEX_REFRESH_COMMAND,
+  INDEX_REFRESH_CONTEXT_COMMAND,
+  TOC_REFRESH_COMMAND,
+  TOC_REFRESH_CONTEXT_COMMAND,
+} from '../studio-plugin/toc-dialogs.mjs'
 
 const require = createRequire(import.meta.url)
 
@@ -33,6 +43,7 @@ describe('rhwp scheme patches', () => {
     const transport = join(dirname(require.resolve('@rhwp/editor')), 'transport.js')
     const patched = applyPatch('sdk-scheme', readFileSync(transport, 'utf8'))
     expect(patched).toContain(`targetUrl.protocol !== '${APP_SCHEME}:'`)
+    expect(patched).toContain(`targetUrl.protocol !== '${MOBILE_SCHEME}:'`)
     // http and https stay accepted: the dev server origin depends on them
     expect(patched).toContain("targetUrl.protocol !== 'http:' && targetUrl.protocol !== 'https:'")
   })
@@ -40,7 +51,7 @@ describe('rhwp scheme patches', () => {
   it('patch the studio origin check', () => {
     const source = "    return protocol === 'http:' || protocol === 'https:';\n"
     expect(applyPatch('studio-scheme', source)).toBe(
-      `    return protocol === 'http:' || protocol === 'https:' || protocol === '${APP_SCHEME}:';\n`,
+      `    return protocol === 'http:' || protocol === 'https:' || protocol === '${APP_SCHEME}:' || protocol === '${MOBILE_SCHEME}:';\n`,
     )
   })
 })
@@ -64,6 +75,83 @@ describe('rhwp password-flag patch', () => {
         '',
       ].join('\n'),
     )
+  })
+})
+
+describe('rhwp mobile unload guard patch', () => {
+  it.each([
+    ['?host=ieum-mobile', true, 0],
+    ['?chrome=embed', true, 1],
+    ['?host=other', true, 1],
+    ['?host=ieum-mobile', false, 1],
+  ])(
+    'preserves the guard unless the mobile shell embeds Studio (%s, %s)',
+    (search, embedded, count) => {
+      const patch = 'studio-mobile-unload-guard'
+      const code = applyPatch(patch, 'documentState.installBeforeUnload(window);')
+      const window = { location: { search }, parent: {} }
+      if (!embedded) window.parent = window
+      let installed = 0
+      runInNewContext(code, {
+        window,
+        URLSearchParams,
+        documentState: {
+          installBeforeUnload: () => {
+            installed += 1
+          },
+        },
+      })
+      expect(installed).toBe(count)
+      expect(STUDIO_PATCHES).toContain(patch)
+    },
+  )
+})
+
+describe('rhwp mobile section selection patch', () => {
+  it.each([
+    [
+      'edit',
+      [
+        [0, 2, 3, 5, 80],
+        [1, 0, 0, 2, 80],
+        [2, 0, 0, 4, 7],
+      ],
+    ],
+    [
+      'view',
+      [
+        [0, 2, 3, 5, 80],
+        [1, 0, 0, 2, 80],
+        [2, 0, 0, 4, 7],
+      ],
+    ],
+    [undefined, [[0, 2, 3, 4, 7]]],
+  ])('paints each section for the mobile host (%s)', (mode, expected) => {
+    const patch = 'studio-mobile-section-selection'
+    const code = applyPatch(
+      patch,
+      [
+        '        rects = this.wasm.getSelectionRects(',
+        '          start.sectionIndex,',
+        '          start.paragraphIndex, start.charOffset,',
+        '          end.paragraphIndex, end.charOffset,',
+        '        );',
+      ].join('\n'),
+    )
+    const selection = runInNewContext(`let rects;\n${code}\nrects`, {
+      start: { sectionIndex: 0, paragraphIndex: 2, charOffset: 3 },
+      end: { sectionIndex: 2, paragraphIndex: 4, charOffset: 7 },
+      container: {
+        ownerDocument: { documentElement: { dataset: { ieumMobileTextSelection: mode } } },
+      },
+      wasm: {
+        getParagraphCount: (section: number) => (section === 0 ? 6 : 3),
+        getParagraphLength: () => 80,
+        getSelectionRects: (...args: number[]) => [args],
+      },
+    })
+    expect(selection).toEqual(expected)
+    expect(STUDIO_PATCHES).toContain(patch)
   })
 })
 
@@ -105,7 +193,7 @@ describe('a patch whose text is gone', () => {
 
 describe('what the plugin reaches into the studio for', () => {
   const complete = (file: string) => {
-    const needles = [...pluginHooks, ...hancomHooks, ...noteTextHooks]
+    const needles = [...pluginHooks, ...hancomHooks, ...noteTextHooks, ...textboxEditHooks]
       .filter((hook) => hook.file === file)
       .flatMap((hook) => hook.needles)
     return needles.length > 0 ? needles.join('\n') : null
@@ -447,6 +535,61 @@ describe('rhwp easy-words menu patch', () => {
         menus.replace('/** 특수 키 처리', '/** 키 처리'),
       ),
     ).toThrow(/rhwp patch/)
+  })
+})
+
+describe('rhwp TOC and Index context menu patch', () => {
+  const menus = [
+    '  private getTableContextMenuItems(): ContextMenuItem[] {',
+    '    return [',
+    "      { type: 'command', commandId: 'table:formula', label: '계산식(F)...' },",
+    "      { type: 'separator' },",
+    "      { type: 'command', commandId: 'table:split', label: '표 나누기' },",
+    "      { type: 'command', commandId: 'table:delete' },",
+    '    ];',
+    '  }',
+    '',
+    '  /** 일반 컨텍스트 메뉴 항목 */',
+    '  private getDefaultContextMenuItems(): ContextMenuItem[] {',
+    '    return [',
+    "      { type: 'command', commandId: 'format:para-num-shape', label: '문단 번호 모양(N)...' },",
+    '    ];',
+    '  }',
+    '',
+    '  /** 특수 키 처리 (Backspace, Enter, 화살표, Ctrl+Z/Y) */',
+    '  private onKeyDown(e: KeyboardEvent): void {',
+  ].join('\n')
+
+  it('adds conditional TOC/Index refresh and body Mark Index items cleanly', () => {
+    const patched = applyPatch('studio-toc-index-context-menu', menus)
+    const at = patched.indexOf('getDefaultContextMenuItems')
+    const table = patched.slice(0, at)
+    const body = patched.slice(at)
+    expect(body).toContain(`'${TOC_REFRESH_CONTEXT_COMMAND}'`)
+    expect(body).toContain(`commandId: '${TOC_REFRESH_COMMAND}'`)
+    expect(body).toContain(`{ type: 'command', commandId: '${INDEX_MARK_COMMAND}' }`)
+    expect(body).toContain(`'${INDEX_REFRESH_CONTEXT_COMMAND}'`)
+    expect(body).toContain(`commandId: '${INDEX_REFRESH_COMMAND}'`)
+    expect(table).toContain(`commandId: '${TOC_REFRESH_COMMAND}'`)
+    expect(table).toContain(`commandId: '${INDEX_REFRESH_COMMAND}'`)
+    expect(table).not.toContain(INDEX_MARK_COMMAND)
+  })
+
+  it('chains cleanly after memo and easy-words patches and preserves CRLF', () => {
+    expect(STUDIO_PATCHES.indexOf('studio-toc-index-context-menu')).toBe(
+      STUDIO_PATCHES.indexOf('studio-easy-words-context-menu') + 1,
+    )
+    const chained = applyPatch(
+      'studio-toc-index-context-menu',
+      applyPatch('studio-easy-words-context-menu', applyPatch('studio-memo-context-menu', menus)),
+    )
+    expect(chained).toContain(EASY_WORDS_COMMAND)
+    expect(chained).toContain(TOC_REFRESH_COMMAND)
+    expect(chained).toContain(INDEX_MARK_COMMAND)
+    expect(chained).toContain(INDEX_REFRESH_COMMAND)
+
+    const crlf = applyPatch('studio-toc-index-context-menu', menus.replaceAll('\n', '\r\n'))
+    expect(crlf).not.toMatch(/[^\r]\n/)
   })
 })
 
@@ -798,23 +941,27 @@ describe('the studio source the build fetched', () => {
   const files = [
     'src/main.ts',
     'src/embed/protocol.ts',
+    'src/core/font-substitution.ts',
     'src/core/wasm-bridge.ts',
     'src/core/local-fonts.ts',
     'src/engine/cursor.ts',
     'src/engine/input-handler.ts',
+    'src/engine/input-handler-hyperlink.ts',
     'src/engine/input-handler-keyboard.ts',
     'src/engine/input-handler-mouse.ts',
     'src/engine/input-handler-picture.ts',
     'src/engine/input-handler-text.ts',
     'src/engine/input-handler-table.ts',
-    'src/engine/input-handler-mouse.ts',
     'src/command/dispatcher.ts',
     'src/command/commands/edit.ts',
     'src/command/commands/format.ts',
     'src/command/commands/insert.ts',
     'src/command/commands/table.ts',
     'src/command/shortcut-map.ts',
+    'src/ui/hyperlink-dialog.ts',
     'src/ui/table-cell-props-dialog.ts',
+    'src/ui/style-dialog.ts',
+    'src/ui/para-shape-dialog.ts',
     'src/ui/symbols-dialog.ts',
     'src/ui/toolbar.ts',
     'src/command/registry.ts',
@@ -822,6 +969,9 @@ describe('the studio source the build fetched', () => {
     'src/i18n/locales/en.ts',
     'src/view/canvas-view.ts',
     'src/view/viewport-manager.ts',
+    'src/view/ruler.ts',
+    'src/view/ruler-pin-geometry.ts',
+    'src/plugin/host.ts',
   ].map((file) => join(studio, file))
 
   // only where a build has fetched it; a fresh checkout has nothing to look at
@@ -941,7 +1091,7 @@ describe('rhwp Hangul-key patches', () => {
     const patched = applyPatch('studio-hancom-commands', source)
     expect(patched).toContain("import { getLocale } from '@/i18n/core.ts';")
     expect(patched).toContain(
-      `import { hancomCommands, installHancomMainKeys, installHancomMenuItems, installHanjaKey } from '${HANCOM_KEYS_MODULE}';`,
+      `import { hancomCommands, installHancomMainKeys, installHancomMenuItems, installHanjaKey, installStyleKeyHints } from '${HANCOM_KEYS_MODULE}';`,
     )
     // the studio parts the new commands build on are handed over; the module imports none
     expect(patched).toContain(
@@ -1171,10 +1321,14 @@ describe('the table/cell properties dialog on a cell block', () => {
       '',
     ].join('\n')
     const patched = applyPatch('studio-hancom-cell-props-block', source)
-    expect(patched).toContain(`import { hancomBlockCellProps } from '${HANCOM_KEYS_MODULE}';`)
     expect(patched).toContain(
-      '      this.wasm.setCellProperties(sec, ppi, ci, this.cellIdx, newCellProps as Partial<CellProperties>);\n' +
-        '      hancomBlockCellProps(this, newCellProps);\n' +
+      `import { hancomBlockCellProps, keepUntouchedLengths } from '${HANCOM_KEYS_MODULE}';`,
+    )
+    expect(patched).toContain(
+      '      hancomBlockCellProps(this, newCellProps);\n' +
+        '      keepUntouchedLengths(newCellProps, this.cellProps);\n' +
+        '      keepUntouchedLengths(newTableProps, this.tableProps);\n' +
+        '      this.wasm.setCellProperties(sec, ppi, ci, this.cellIdx, newCellProps as Partial<CellProperties>);\n' +
         '      this.wasm.setTableProperties(',
     )
     // after the border/fill patch, which rewrites the lines just above
@@ -1189,6 +1343,70 @@ describe('the table/cell properties dialog on a cell block', () => {
         "import { t as i18nText } from '../i18n/index.ts';\n",
       ),
     ).toThrow(/exactly one occurrence/)
+  })
+
+  it('keeps patternType 0 (horizontal hatch) distinct from -1 (none) in table border/bg patch', () => {
+    const source = [
+      "import { t as i18nText } from '../i18n/index.ts';",
+      '      // 표 선택 시에만 테두리·배경 탭 표시 (셀 선택 시 별도 "셀 테두리/배경" 대화상자 사용)',
+      "      ...(this.mode === 'table' ? [",
+      "    if (this.mode === 'table' && this.borderTarget === 'table' && this.borderEdits) {",
+      "    if (this.mode === 'table' && this.bgTarget === 'table' && this.bgColorRadio) {",
+      '    const applyProps = () => {',
+      '      this.wasm.setCellProperties(sec, ppi, ci, this.cellIdx, newCellProps as Partial<CellProperties>);',
+    ].join('\n')
+    const patched = applyPatch('studio-table-props-border-bg', source)
+    const start = patched.indexOf('function ieumKeepUnchangedTableLook(')
+    const end = patched.indexOf('\n      // ieum: from a cell too')
+    const js = ts.transpileModule(patched.slice(start, end), {
+      compilerOptions: { target: ts.ScriptTarget.ES2022 },
+    }).outputText
+    const keep = new Function(`${js}\nreturn ieumKeepUnchangedTableLook;`)() as (
+      next: Record<string, unknown>,
+      now: Record<string, unknown>,
+    ) => void
+
+    // solid fill with no pattern (-1) changed to horizontal hatch (0) must be sent as 0, not stripped or reset to -1
+    const toHatch: Record<string, unknown> = {
+      fillType: 'solid',
+      fillColor: '#ffffff',
+      patternColor: '#000000',
+      patternType: 0,
+    }
+    keep(toHatch, {
+      fillType: 'solid',
+      fillColor: '#ffffff',
+      patternColor: '#000000',
+      patternType: -1,
+    })
+    expect(toHatch.fillType).toBe('solid')
+    expect(toHatch.patternType).toBe(0)
+
+    // unchanged horizontal hatch (0) is stripped
+    const sameHatch: Record<string, unknown> = {
+      fillType: 'solid',
+      fillColor: '#ffffff',
+      patternColor: '#000000',
+      patternType: 0,
+    }
+    keep(sameHatch, {
+      fillType: 'solid',
+      fillColor: '#ffffff',
+      patternColor: '#000000',
+      patternType: 0,
+    })
+    expect(sameHatch).toEqual({})
+
+    // changed solid fill with no pattern keeps -1
+    const toSolid: Record<string, unknown> = {
+      fillType: 'solid',
+      fillColor: '#ffff00',
+      patternColor: '#000000',
+      patternType: -1,
+    }
+    keep(toSolid, { fillType: 'none' })
+    expect(toSolid.fillType).toBe('solid')
+    expect(toSolid.patternType).toBe(-1)
   })
 })
 
@@ -1464,4 +1682,617 @@ describe("Hangul's mouse rules for a selected object (help: 개체 크기 조절
       expect(mixed.width / mixed.height).toBeCloseTo(2)
     },
   )
+})
+
+describe('rhwp hyperlink open patches', () => {
+  const clickSource = [
+    '      web: uri => {',
+    '        const url = new URL(uri);',
+    "        if (!['http:', 'https:'].includes(url.protocol) || url.username || url.password) return false;",
+    "        const opened = window.open('about:blank', '_blank');",
+    "        if (!opened) { showToast({ message: '팝업이 차단되었습니다. 이 사이트의 팝업을 허용해 주세요.' }); return false; }",
+    '        opened.opener = null; opened.location.replace(url.href); return true;',
+    '      },',
+    '      mail: uri => { window.location.assign(uri); return true; },',
+  ].join('\n')
+
+  const dialogSource = [
+    '        const url = webHyperlinkUrl(this.uriInput.value);',
+    "        if (!url) throw new Error('http:// 또는 https://로 시작하는 웹 주소를 입력해 주세요.');",
+    "        const opened = window.open('about:blank', '_blank');",
+    "        if (!opened) throw new Error('팝업이 차단되었습니다. 이 사이트의 팝업을 허용해 주세요.');",
+    '        opened.opener = null;',
+    '        opened.location.replace(url);',
+    "        this.error.textContent = '';",
+  ].join('\n')
+
+  it('opens web and mailto hyperlinks directly through window.open without about:blank popup checks', () => {
+    const patched = applyPatch('studio-hyperlink-open', clickSource)
+    expect(patched).not.toContain('about:blank')
+    expect(patched).not.toContain('window.location.assign')
+    expect(patched).toContain("window.open(url.href, '_blank', 'noopener,noreferrer');")
+    expect(patched).toContain(
+      "mail: uri => { window.open(uri, '_blank', 'noopener,noreferrer'); return true; },",
+    )
+    expect(patched).toContain(
+      "if (!['http:', 'https:'].includes(url.protocol) || url.username || url.password) return false;",
+    )
+  })
+
+  it('opens hyperlink dialog previews directly through window.open without about:blank popup checks', () => {
+    const patched = applyPatch('studio-hyperlink-preview', dialogSource)
+    expect(patched).not.toContain('about:blank')
+    expect(patched).toContain("window.open(url, '_blank', 'noopener,noreferrer');")
+    expect(patched).toContain("this.error.textContent = '';")
+  })
+
+  it('keeps CRLF sources working, fails when the text is gone, and is in the studio build', () => {
+    const crlfClick = applyPatch('studio-hyperlink-open', clickSource.replaceAll('\n', '\r\n'))
+    expect(crlfClick).toContain("window.open(url.href, '_blank', 'noopener,noreferrer');\r\n")
+    expect(crlfClick).not.toMatch(/[^\r]\n/)
+    const crlfDialog = applyPatch('studio-hyperlink-preview', dialogSource.replaceAll('\n', '\r\n'))
+    expect(crlfDialog).toContain("window.open(url, '_blank', 'noopener,noreferrer');\r\n")
+    expect(crlfDialog).not.toMatch(/[^\r]\n/)
+
+    expect(() => applyPatch('studio-hyperlink-open', 'web: () => false')).toThrow(
+      /studio-hyperlink-open/,
+    )
+    expect(() => applyPatch('studio-hyperlink-preview', 'window.open()')).toThrow(
+      /studio-hyperlink-preview/,
+    )
+    expect(STUDIO_PATCHES).toContain('studio-hyperlink-open')
+    expect(STUDIO_PATCHES).toContain('studio-hyperlink-bookmark')
+    expect(STUDIO_PATCHES).toContain('studio-hyperlink-preview')
+  })
+})
+
+describe('rhwp hyperlink bookmark navigation patch', () => {
+  const snippet = [
+    '    for (const link of context.links as HyperlinkInfo[]) {',
+    '      if (!self.wasm.classifyHyperlinkDestination(link.uri)) continue;',
+    '    }',
+    '    const destination = self.wasm.classifyHyperlinkDestination(current.link.uri);',
+    '    if (!destination) return;',
+    '    const generation = self.wasm.documentGeneration;',
+  ].join('\n')
+
+  it('recognizes ?bookmark links, resolves exact raw names before decode fallback, scrolls caret, and skips visited purple color', () => {
+    const patched = applyPatch('studio-hyperlink-bookmark', snippet)
+    expect(patched).toContain(
+      "const isBookmarkLink = Boolean(link.bookmark) || link.uri.startsWith('?');",
+    )
+    expect(patched).toContain(
+      'if (!isBookmarkLink && !self.wasm.classifyHyperlinkDestination(link.uri)) continue;',
+    )
+    expect(patched).toContain("if (destination.kind === 'documentAnchor') {")
+    expect(patched).toContain('bookmarks.find((item: any) => item.name === rawName)')
+    expect(patched).toContain('bookmarks.find((item: any) => item.name === decodedName)')
+    expect(patched).toContain(
+      'self.moveCursorTo({ sectionIndex: bookmark.sec, paragraphIndex: bookmark.para, charOffset: bookmark.charPos })',
+    )
+    expect(patched).toContain('self.updateCaret?.();')
+    // Returns before navigateLink / visitHyperlink so internal bookmark links do not turn purple.
+    expect(patched.indexOf('return;\n    }')).toBeLessThan(
+      patched.indexOf('const generation = self.wasm.documentGeneration;'),
+    )
+  })
+
+  it('keeps CRLF sources working, fails when the text is gone, and composes cleanly on cached studio source', () => {
+    const crlf = applyPatch('studio-hyperlink-bookmark', snippet.replaceAll('\n', '\r\n'))
+    expect(crlf).toContain("if (destination.kind === 'documentAnchor') {\r\n")
+    expect(crlf).not.toMatch(/[^\r]\n/)
+    expect(() => applyPatch('studio-hyperlink-bookmark', 'if (!destination) return;')).toThrow(
+      /studio-hyperlink-bookmark/,
+    )
+
+    const core = JSON.parse(
+      readFileSync(
+        join(__dirname, '..', '..', '..', 'vendor', 'rhwp-core', 'package.json'),
+        'utf8',
+      ),
+    )
+    const hyperlinkFile = join(
+      __dirname,
+      '..',
+      'node_modules',
+      '.cache',
+      'rhwp-studio',
+      core.rhwp.tag,
+      'rhwp-studio',
+      'src',
+      'engine',
+      'input-handler-hyperlink.ts',
+    )
+    if (existsSync(hyperlinkFile)) {
+      const raw = readFileSync(hyperlinkFile, 'utf8')
+      const combined = applyPatch(
+        'studio-hyperlink-bookmark',
+        applyPatch('studio-hyperlink-open', raw),
+      )
+      const out = ts.transpileModule(combined, {
+        compilerOptions: { target: ts.ScriptTarget.ES2022 },
+        reportDiagnostics: true,
+      })
+      expect(out.diagnostics ?? []).toEqual([])
+    }
+  })
+})
+
+describe('rhwp macro error toast and plugin tx no-op patches', () => {
+  const mainSnippet = [
+    '      publish: (payload: CommandErrorV1) => {',
+    "        window.dispatchEvent(new CustomEvent('rhwp-command-error', { detail: payload }));",
+    '        if (payload.documentSessionId !== inputHandler?.getCommandErrorState()?.documentSessionId) return;',
+    "        showToast({ message: payload.recovery === 'succeeded'",
+    "          ? '명령을 완료하지 못했습니다. 편집 상태를 복구했습니다.'",
+    "          : '편집 상태를 확인할 수 없습니다. 문서를 다시 열어 주세요.' });",
+    '      },',
+  ].join('\n')
+
+  const hostSnippet = [
+    '    let deferred = false;',
+    '    let ran = false;',
+    '    let result!: T;',
+    '',
+    '    const tx: Tx = {',
+    '      doc: () => this.requireDocument(),',
+    '      deferPagination: () => {',
+    '        if (deferred) return;',
+    '        deferred = true;',
+    '        this.deps.wasm.beginDeferredPagination();',
+    '      },',
+    '    };',
+    '',
+    '    this.ledger.activeTx += 1;',
+    '    try {',
+    '      ih.executeOperation({',
+    "        kind: 'snapshot',",
+    '        operationType: `plugin:${this.pluginId}:${label}`,',
+    '        operation: () => {',
+    '          result = fn(tx);',
+    '          ran = true;',
+    '          // 조판은 커밋 직전에 한 번만 turn — 호출당 재조판을 없애는 자리다.',
+    '          if (deferred) this.deps.wasm.flushDeferredPagination();',
+    '          return ih.getCursorPosition();',
+    '        },',
+    '      });',
+  ].join('\n')
+
+  it('suppresses duplicate studio Korean toast only when macro recovery succeeded', () => {
+    const patched = applyPatch('studio-macro-error-toast', mainSnippet)
+    expect(patched).toContain(`payload.operation === 'plugin:${AGENT_PLUGIN_ID}:macro'`)
+    expect(patched).toContain("payload.recovery === 'succeeded') return;")
+    // Non-succeeded recovery still falls through to showToast.
+    expect(patched).toContain("showToast({ message: payload.recovery === 'succeeded'")
+    expect(STUDIO_PATCHES).toContain('studio-macro-error-toast')
+
+    const crlf = applyPatch('studio-macro-error-toast', mainSnippet.replaceAll('\n', '\r\n'))
+    expect(crlf).not.toMatch(/[^\r]\n/)
+  })
+
+  it('adds markNoOp to PluginHostFacade.transaction and returns null for no-op snapshots', () => {
+    const patched = applyPatch('studio-plugin-tx-noop', hostSnippet)
+    expect(patched).toContain('let noOp = false;')
+    expect(patched).toContain('markNoOp: () => {')
+    expect(patched).toContain('if (noOp) this.deps.wasm.cancelDeferredPagination();')
+    expect(patched).toContain('return noOp ? null : ih.getCursorPosition();')
+    expect(STUDIO_PATCHES).toContain('studio-plugin-tx-noop')
+
+    const crlf = applyPatch('studio-plugin-tx-noop', hostSnippet.replaceAll('\n', '\r\n'))
+    expect(crlf).not.toMatch(/[^\r]\n/)
+  })
+})
+
+describe('rhwp level and style key patches', () => {
+  it('hands 한 수준 증가/감소 to the level reader instead of the style name', () => {
+    expect(STUDIO_PATCHES).toContain('studio-head-level')
+    const source = [
+      "import { StyleDialog } from '@/ui/style-dialog';",
+      "    id: 'format:level-increase',",
+      '      services.getInputHandler()?.changeOutlineLevel(-1);',
+      "    id: 'format:level-decrease',",
+      '      services.getInputHandler()?.changeOutlineLevel(1);',
+      '',
+    ].join('\n')
+    const patched = applyPatch('studio-head-level', source)
+    expect(patched).toContain(`import { changeHeadLevel } from '${HANCOM_KEYS_MODULE}';`)
+    expect(patched).toContain('      changeHeadLevel(services, -1);')
+    expect(patched).toContain('      changeHeadLevel(services, 1);')
+    expect(patched).not.toContain('changeOutlineLevel(')
+    expect(() => applyPatch('studio-head-level', 'export const x = 1')).toThrow(/rhwp patch/)
+  })
+
+  it("shows a style's key beside its name in the style dialog", () => {
+    expect(STUDIO_PATCHES).toContain('studio-style-keys')
+    const source = [
+      "import { ModalDialog } from './dialog';",
+      '      item.appendChild(typeIcon);',
+      '      item.appendChild(name);',
+      '',
+    ].join('\n')
+    const patched = applyPatch('studio-style-keys', source)
+    expect(patched).toContain(`import { styleKeyLabel } from '${HANCOM_KEYS_MODULE}';`)
+    expect(patched).toContain('const styleKey = styleKeyLabel(this.styles.indexOf(s));')
+    expect(patched.indexOf("key.className = 'sd-style-key';")).toBeGreaterThan(
+      patched.indexOf('item.appendChild(name);'),
+    )
+  })
+
+  it('keeps a paragraph level past the seven the level box lists', () => {
+    expect(STUDIO_PATCHES).toContain('studio-para-level-kept')
+    const source = '    this.paraLevelSelect.value = String(p.paraLevel ?? 0);\n'
+    const patched = applyPatch('studio-para-level-kept', source)
+    expect(patched).toContain('this.paraLevelSelect.appendChild(opt);')
+    expect(patched).toContain('    this.paraLevelSelect.value = ieumLevel;')
+    expect(patched).not.toContain('this.paraLevelSelect.value = String(p.paraLevel ?? 0);')
+  })
+})
+
+describe('rhwp style move patches', () => {
+  it('adds the two move buttons after delete, and their handler', () => {
+    expect(STUDIO_PATCHES).toContain('studio-style-move')
+    const source = [
+      "import { t } from '../i18n/index.ts';",
+      '    iconBar.appendChild(btnDelete);',
+      '  private handleDelete(): void {',
+      '',
+    ].join('\n')
+    const patched = applyPatch('studio-style-move', source)
+    expect(patched).toContain(
+      `import { moveStyleInList, styleMoveLabels } from '${HANCOM_KEYS_MODULE}';`,
+    )
+    expect(patched.indexOf('iconBar.appendChild(btnMoveUp);')).toBeGreaterThan(
+      patched.indexOf('iconBar.appendChild(btnDelete);'),
+    )
+    expect(patched.indexOf('iconBar.appendChild(btnMoveDown);')).toBeGreaterThan(
+      patched.indexOf('iconBar.appendChild(btnMoveUp);'),
+    )
+    expect(patched).toContain('  private ieumMoveStyle(step: number): void {')
+    // the moved style stays the selected one
+    expect(patched).toContain('    this.selectedId = moved;')
+    expect(patched.match(/private handleDelete\(\): void \{/g)).toHaveLength(1)
+  })
+
+  it('gives the bridge the engine call of patch 0063', () => {
+    expect(STUDIO_PATCHES).toContain('studio-style-move-bridge')
+    const source = '  deleteStyle(styleId: number): boolean {\n'
+    const patched = applyPatch('studio-style-move-bridge', source)
+    expect(patched).toContain('  moveStyle(from: number, to: number): boolean {')
+    expect(patched).toContain('return (this.doc as any).moveStyle(from, to);')
+    expect(patched).toContain('  deleteStyle(styleId: number): boolean {')
+  })
+})
+
+describe('rhwp mobile typing perf patches', () => {
+  it('memoizes isFontPresenceProbeSupported only on host=ieum-mobile', () => {
+    expect(STUDIO_PATCHES).toContain('studio-mobile-font-probe-cache')
+    const source = [
+      'export function isFontPresenceProbeSupported(): boolean {',
+      '  try {',
+      '    const documentLike = (globalThis as LocalFontGlobal).document;',
+      "    const canvas = documentLike?.createElement?.('canvas') as {",
+      "      getContext?: (contextId: '2d') => unknown;",
+      '    } | null | undefined;',
+      "    const context = canvas?.getContext?.('2d') as { measureText?: unknown } | null | undefined;",
+      "    return typeof context?.measureText === 'function';",
+      '  } catch {',
+      '    return false;',
+      '  }',
+      '}',
+    ].join('\n')
+    const patched = applyPatch('studio-mobile-font-probe-cache', source)
+    const transpiled = ts.transpileModule(patched, {
+      compilerOptions: { module: ts.ModuleKind.CommonJS, target: ts.ScriptTarget.ES2022 },
+    }).outputText
+
+    const runCase = (search: string) => {
+      let created = 0
+      const doc = {
+        createElement: () => {
+          created += 1
+          return { getContext: () => ({ measureText: () => ({ width: 10 }) }) }
+        },
+      }
+      const exportsObj: Record<string, unknown> = {}
+      const sandbox = {
+        exports: exportsObj,
+        URLSearchParams,
+        globalThis: { location: { search }, document: doc },
+      }
+      runInNewContext(transpiled, sandbox)
+      const probe = exportsObj.isFontPresenceProbeSupported as () => boolean
+      expect(probe()).toBe(true)
+      expect(probe()).toBe(true)
+      expect(probe()).toBe(true)
+      return created
+    }
+
+    expect(runCase('?chrome=embed&host=ieum-mobile')).toBe(1)
+    expect(runCase('?chrome=embed')).toBe(3)
+    expect(runCase('')).toBe(3)
+  })
+
+  it('extends deferred pagination idle flush delay only on host=ieum-mobile', () => {
+    expect(STUDIO_PATCHES).toContain('studio-mobile-typing-idle-flush')
+    const source = [
+      '    this.deferredPaginationFlushTimer = setTimeout(() => {',
+      "      this.flushDeferredPaginationIfNeeded('idle-auto');",
+      '    }, DOCUMENT_PAGINATION_IDLE_FLUSH_DELAY_MS);',
+    ].join('\n')
+    const patched = applyPatch('studio-mobile-typing-idle-flush', source)
+
+    const measureDelay = (search: string) => {
+      let delay = -1
+      runInNewContext(patched, {
+        DOCUMENT_PAGINATION_IDLE_FLUSH_DELAY_MS: 120,
+        URLSearchParams,
+        globalThis: { location: { search } },
+        setTimeout: (_fn: () => void, ms: number) => {
+          delay = ms
+          return 1
+        },
+        deferredPaginationFlushTimer: null,
+        flushDeferredPaginationIfNeeded: () => {},
+      })
+      return delay
+    }
+
+    expect(measureDelay('?chrome=embed&renderer=canvas2d&host=ieum-mobile')).toBe(1200)
+    expect(measureDelay('?chrome=embed')).toBe(120)
+    expect(measureDelay('')).toBe(120)
+  })
+
+  it('caches substituted canvas fonts and short-circuits loaded fontsReady only on host=ieum-mobile', async () => {
+    expect(STUDIO_PATCHES).toContain('studio-mobile-canvas-font-subst-gen')
+    expect(STUDIO_PATCHES).toContain('studio-mobile-canvas-font-cache')
+    const substSource = [
+      'let documentFontSubstitutions = new Map<string, string[]>();',
+      'export function setDocumentFontSubstitutions(next: Map<string, string[]>) {',
+      '  documentFontSubstitutions = next;',
+      '}',
+    ].join('\n')
+    const substPatched = applyPatch('studio-mobile-canvas-font-subst-gen', substSource)
+    const substTranspiled = ts.transpileModule(substPatched, {
+      compilerOptions: { module: ts.ModuleKind.CommonJS, target: ts.ScriptTarget.ES2022 },
+    }).outputText
+    const substExports: Record<string, unknown> = {}
+    runInNewContext(substTranspiled, { exports: substExports })
+    const setSubst = substExports.setDocumentFontSubstitutions as (m: Map<string, string[]>) => void
+    const getSubstGen = substExports.getDocumentFontSubstitutionsGeneration as () => number
+    expect(getSubstGen()).toBe(0)
+    setSubst(new Map())
+    expect(getSubstGen()).toBe(1)
+
+    const source = [
+      "import { substituteCssFontFamily } from './font-substitution';",
+      'const canvasFontResolution = new CanvasFontResolutionScope(',
+      '  font => scopedHostCanvasFont(font) ?? substituteCssFontFamily(font),',
+      ');',
+      'class Bridge {',
+      '  pageHostFontRequests: unknown = {};',
+      '  canvasMetrics = { invalidate: () => {}, prepare: async (_d: unknown, _g: unknown, _b: unknown, _c: unknown, fontsReady: () => Promise<unknown>) => { await fontsReady(); return false; } };',
+      '  canvasMetricDocument() { return { selectCanvasMetrics: () => false }; }',
+      '  _documentGeneration = 1;',
+      '  canvasFontGeneration = 0;',
+      '  invalidateCanvasMetrics(): void {',
+      '    this.pageHostFontRequests = undefined;',
+      '    this.canvasMetrics.invalidate();',
+      '    this.canvasMetricDocument()?.selectCanvasMetrics(false);',
+      '  }',
+      '  async prepare(metricDoc: unknown, backend: string, current: () => boolean) {',
+      '    const changed = await this.canvasMetrics.prepare(metricDoc,',
+      '      { document: this._documentGeneration, fonts: this.canvasFontGeneration }, backend,',
+      '      current, () => document.fonts.ready, () => {',
+      '        return null;',
+      '      });',
+      '    return changed;',
+      '  }',
+      '}',
+      'export { canvasFontResolution, Bridge };',
+    ].join('\n')
+    const patched = applyPatch('studio-mobile-canvas-font-cache', source)
+    const transpiled = ts.transpileModule(patched, {
+      compilerOptions: { module: ts.ModuleKind.CommonJS, target: ts.ScriptTarget.ES2022 },
+    }).outputText
+
+    const runCase = async (search: string) => {
+      let substCalls = 0
+      let readyReads = 0
+      let substGen = 0
+      let localStored = false
+      const exportsObj: Record<string, unknown> = {}
+      class FakeScope {
+        resolve: (font: string) => string
+        constructor(fn: (font: string) => string) {
+          this.resolve = fn
+        }
+      }
+      const doc = {
+        fonts: {
+          status: 'loaded',
+          get ready() {
+            readyReads += 1
+            return Promise.resolve()
+          },
+        },
+      }
+      runInNewContext(transpiled, {
+        exports: exportsObj,
+        require: (id: string) => {
+          if (id === './font-substitution') {
+            return {
+              getDocumentFontSubstitutionsGeneration: () => substGen,
+              substituteCssFontFamily: (font: string) => {
+                substCalls += 1
+                return `sub:${substGen}:${localStored ? 1 : 0}:${font}`
+              },
+            }
+          }
+          throw new Error(`unexpected require ${id}`)
+        },
+        URLSearchParams,
+        CanvasFontResolutionScope: FakeScope,
+        scopedHostCanvasFont: () => null,
+        getLocalFontState: () => ({ stored: localStored }),
+        document: doc,
+        globalThis: { location: { search } },
+      })
+      const scope = exportsObj.canvasFontResolution as { resolve: (font: string) => string }
+      const BridgeCtor = exportsObj.Bridge as new () => {
+        invalidateCanvasMetrics(): void
+        prepare(m: unknown, b: string, c: () => boolean): Promise<boolean>
+      }
+      const bridge = new BridgeCtor()
+      expect(scope.resolve('10px Batang')).toBe('sub:0:0:10px Batang')
+      expect(scope.resolve('10px Batang')).toBe('sub:0:0:10px Batang')
+      // Changing document substitutions invalidates the cache.
+      substGen = 1
+      expect(scope.resolve('10px Batang')).toBe('sub:1:0:10px Batang')
+      expect(scope.resolve('10px Batang')).toBe('sub:1:0:10px Batang')
+      // Changing local-font stored state invalidates the cache.
+      localStored = true
+      expect(scope.resolve('10px Batang')).toBe('sub:1:1:10px Batang')
+      // invalidateCanvasMetrics also clears the cache.
+      bridge.invalidateCanvasMetrics()
+      expect(scope.resolve('10px Batang')).toBe('sub:1:1:10px Batang')
+      await bridge.prepare({}, 'canvas2d', () => true)
+      return { substCalls, readyReads }
+    }
+
+    expect(await runCase('?host=ieum-mobile')).toEqual({ substCalls: 4, readyReads: 0 })
+    expect(await runCase('?chrome=embed')).toEqual({ substCalls: 6, readyReads: 1 })
+  })
+
+  it('flushes deferred pagination before mobile embed export/read calls and throws if unfinished', async () => {
+    expect(STUDIO_PATCHES).toContain('studio-mobile-embed-flush')
+    const source = [
+      'export function makeHandlers(deps: any) {',
+      '  const { initPromise, wasm, inputHandler, documentAgent, plugins } = deps;',
+      '  return {',
+      '    async pageCount() {',
+      '      await initPromise;',
+      '      return wasm.pageCount;',
+      '    },',
+      '    async getPageSvg(page, profile) {',
+      '      await initPromise;',
+      "      // 인자 없는 기존 호출은 종전 경로 그대로(화면 렌더). 인쇄·PDF 호스트는 'print' 를 넘겨",
+      '      // editor_only 노드(#3375/#4379)를 뺀 SVG 를 받는다.',
+      '      return profile === undefined ? wasm.renderPageSvg(page) : wasm.renderPageSvgWithProfile(page, profile);',
+      '    },',
+      '    async exportHwp() {',
+      '      await initPromise;',
+      '      return wasm.exportHwp();',
+      '    },',
+      '    async exportHwpx() {',
+      '      await initPromise;',
+      '      return wasm.exportHwpx();',
+      '    },',
+      '    async exportHml() {',
+      '      await initPromise;',
+      '      return wasm.exportHml();',
+      '    },',
+      '    async getHmlSaveState() {',
+      '      await initPromise;',
+      '      return wasm.getHmlSaveState();',
+      '    },',
+      '    async exportHwpVerify() {',
+      '      await initPromise;',
+      '      return JSON.parse(wasm.exportHwpVerify());',
+      '    },',
+      '    async getDocumentState() {',
+      '      await initPromise;',
+      "      if (!documentAgent) throw new Error('Document agent is not initialized');",
+      '      return documentAgent.getDocumentState();',
+      '    },',
+      '    async getSelectionContext() {',
+      '      await initPromise;',
+      "      if (!documentAgent) throw new Error('Document agent is not initialized');",
+      '      return documentAgent.getSelectionContext();',
+      '    },',
+      '    async pluginInvoke(id, method, args) { await initPromise; return plugins.invoke(id, method, args); },',
+      '  };',
+      '}',
+    ].join('\n')
+    const patched = applyPatch('studio-mobile-embed-flush', source)
+    const transpiled = ts.transpileModule(patched, {
+      compilerOptions: { module: ts.ModuleKind.CommonJS, target: ts.ScriptTarget.ES2022 },
+    }).outputText
+
+    const runWithSearch = async (search: string, stuckPending = false) => {
+      const flushes: string[] = []
+      const exportsObj: Record<string, unknown> = {}
+      runInNewContext(transpiled, {
+        exports: exportsObj,
+        URLSearchParams,
+        window: { location: { search } },
+      })
+      const makeHandlers = exportsObj.makeHandlers as (
+        d: unknown,
+      ) => Record<string, (...a: unknown[]) => Promise<unknown>>
+      let pending = true
+      const handlers = makeHandlers({
+        initPromise: Promise.resolve(),
+        inputHandler: {
+          flushDeferredPaginationIfNeeded: (reason: string) => {
+            flushes.push(reason)
+            if (!stuckPending) pending = false
+          },
+          hasDeferredPaginationPending: () => pending,
+        },
+        wasm: {
+          pageCount: 3,
+          renderPageSvg: () => '<svg/>',
+          renderPageSvgWithProfile: () => '<svg/>',
+          exportHwp: () => new Uint8Array([1]),
+          exportHwpx: () => new Uint8Array([2]),
+          exportHml: () => new Uint8Array([3]),
+          getHmlSaveState: () => ({ ok: true }),
+          exportHwpVerify: () => '{"ok":true}',
+        },
+        documentAgent: {
+          getDocumentState: () => ({ ok: true }),
+          getSelectionContext: () => ({ ok: true }),
+        },
+        plugins: {
+          invoke: (_id: string, method: string) => method,
+        },
+      })
+      if (stuckPending) {
+        await expect(handlers.exportHwpx()).rejects.toThrow(/Deferred pagination did not finish/)
+        return flushes
+      }
+      await handlers.exportHwp()
+      await handlers.exportHwpx()
+      await handlers.exportHml()
+      await handlers.exportHwpVerify()
+      await handlers.getPageSvg(0)
+      await handlers.pageCount()
+      await handlers.getDocumentState()
+      await handlers.getSelectionContext()
+      await handlers.pluginInvoke('ieum-agent', 'readText', [])
+      await handlers.pluginInvoke('ieum-agent', 'previewPage', [0])
+      // Interactive mobile calls must not trigger a flush.
+      await handlers.pluginInvoke('ieum-agent', 'readMobileTableState', [])
+      await handlers.pluginInvoke('ieum-agent', 'mobileTextSelection', [])
+      return flushes
+    }
+
+    expect(await runWithSearch('?chrome=embed&host=ieum-mobile')).toEqual([
+      'embed-export-hwp',
+      'embed-export-hwpx',
+      'embed-export-hml',
+      'embed-export-hwp-verify',
+      'embed-page-svg',
+      'embed-page-count',
+      'embed-document-state',
+      'embed-selection-context',
+      'embed-plugin:readText',
+      'embed-plugin:previewPage',
+    ])
+    expect(await runWithSearch('?chrome=embed&host=ieum-mobile', true)).toEqual([
+      'embed-export-hwpx',
+    ])
+    // Desktop embed calls stay untouched.
+    expect(await runWithSearch('?chrome=embed')).toEqual([])
+  })
 })

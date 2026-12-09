@@ -223,6 +223,18 @@ vi.mock('../../diagram/src/main/diagram-main', () => ({
   diagramTabIdentity: (id: number) => diagramTabIdentity(id),
 }))
 
+const createWhiteboardView = vi.fn(() => makeFakeView())
+const whiteboardIsDirty = vi.fn(() => false)
+const requestWhiteboardClose = vi.fn(() => Promise.resolve(true))
+const whiteboardTabIdentity = vi.fn((_id: number): Record<string, unknown> | null => null)
+
+vi.mock('../../whiteboard/src/main/whiteboard-main', () => ({
+  createWhiteboardView: (...args: unknown[]) => createWhiteboardView(...(args as [])),
+  whiteboardIsDirty: (...args: unknown[]) => whiteboardIsDirty(...(args as [])),
+  requestWhiteboardClose: (...args: unknown[]) => requestWhiteboardClose(...(args as [])),
+  whiteboardTabIdentity: (id: number) => whiteboardTabIdentity(id),
+}))
+
 import { helpTopicParam, helpViewUrl, TabManager } from '../src/main/tab-manager'
 import type { TabKind } from '../src/shared/tabs-api'
 
@@ -388,7 +400,7 @@ describe('opening tabs', () => {
   it('uses module default titles for pathless tabs', () => {
     manager.openSheetsTab()
     manager.openSlidesTab()
-    expect(manager.list().map((t) => t.title)).toEqual(['IeumOffice', 'AI Sheets', 'AI Slides'])
+    expect(manager.list().map((t) => t.title)).toEqual(['IeumOffice', 'Sheets', 'Slides'])
   })
 
   it('opens a mind map tab for a file and for a new, untitled map', () => {
@@ -713,6 +725,49 @@ describe('activation', () => {
       width: WINDOW_WIDTH,
       height: WINDOW_HEIGHT - TAB_STRIP_HEIGHT,
     })
+  })
+})
+
+describe('files panel inset', () => {
+  it('moves the document view right of the open panel and back when it closes', () => {
+    manager.openDocsTab()
+    const view = lastCreatedView(createDocsView)
+    manager.setFilePanel({ open: true, width: 250 })
+    expect(view.setBounds).toHaveBeenLastCalledWith({
+      x: 250,
+      y: TAB_STRIP_HEIGHT,
+      width: WINDOW_WIDTH - 250,
+      height: WINDOW_HEIGHT - TAB_STRIP_HEIGHT,
+    })
+    manager.setFilePanel({ open: false, width: 250 })
+    expect(view.setBounds).toHaveBeenLastCalledWith({
+      x: 0,
+      y: TAB_STRIP_HEIGHT,
+      width: WINDOW_WIDTH,
+      height: WINDOW_HEIGHT - TAB_STRIP_HEIGHT,
+    })
+  })
+
+  it('leaves a covering view (slideshow) over the whole window', () => {
+    manager.openSlidesTab()
+    const view = lastCreatedView(createSlidesView)
+    manager.setFilePanel({ open: true, width: 250 })
+    view.webContents.listeners.get('enter-html-full-screen')!()
+    expect(view.setBounds).toHaveBeenLastCalledWith({
+      x: 0,
+      y: 0,
+      width: WINDOW_WIDTH,
+      height: WINDOW_HEIGHT,
+    })
+  })
+
+  it('keeps room for the document in a narrow window', () => {
+    manager.openDocsTab()
+    const view = lastCreatedView(createDocsView)
+    manager.setFilePanel({ open: true, width: 560 })
+    const bounds = view.setBounds.mock.calls.at(-1)![0] as { x: number; width: number }
+    expect(bounds.x).toBe(WINDOW_WIDTH - 360)
+    expect(bounds.width).toBe(360)
   })
 })
 
@@ -1063,6 +1118,15 @@ describe('file path bookkeeping', () => {
       open: () => {
         manager.openDiagramTab('/tmp/one.drawio')
         return lastCreatedView(createDiagramView)
+      },
+    },
+    {
+      kind: 'whiteboard',
+      file: '/tmp/one.whiteboard',
+      renamed: '/tmp/two.whiteboard',
+      open: () => {
+        manager.openWhiteboardTab('/tmp/one.whiteboard')
+        return lastCreatedView(createWhiteboardView)
       },
     },
   ]

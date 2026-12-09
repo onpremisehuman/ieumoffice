@@ -103,6 +103,8 @@ export const es = {
     'Este archivo contiene {count} elementos que no se muestran aquí. Al guardar no se eliminan. Solo se eliminan los que dependen de un tema que usted mismo elimine.',
   noticeTheme:
     'Este mapa se muestra aquí con el aspecto predeterminado. El tema del archivo no se modifica.',
+  noticeThinkWiseImport:
+    'Se importaron los títulos de los temas y su jerarquía del archivo de ThinkWise (.twd). El mapa se guarda como {ext}.',
   noticeImported:
     'Este es un mapa nuevo importado de un archivo de FreeMind o Freeplane (.mm). Al guardar se crea un archivo nuevo y el archivo .mm no cambia. No se importan imágenes, iconos, colores ni fuentes.',
   importedPicture: '(imagen)',
@@ -111,6 +113,8 @@ export const es = {
   openUnreadable: 'No se puede leer este archivo',
   openRejected: 'Este archivo no se puede abrir debido a su tamaño o estructura',
   labelHint: 'Separe varias etiquetas con comas',
+  hiddenLinkChangeBody:
+    'Si continúas, se perderá el enlace oculto a otro tema o archivo adjunto. ¿Quieres continuar?',
   linkHint: 'Escriba una dirección web (http, https) o una dirección de correo (mailto)',
   linkPreviewOption: 'Obtener la imagen y el título de vista previa',
   linkPreviewNote:

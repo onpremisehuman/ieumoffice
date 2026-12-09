@@ -75,3 +75,21 @@ Selection principle: one chart answers one question; for multiple comparison dim
 ## Sparklines (add_sparkline)
 
 `{op:"add_sparkline", sheetId, type:"line"|"column"|"stacked", dataRange:"B2:F9", targetCell?, color?}` — each row of data generates one in-cell sparkline, placed one column to the right of dataRange (or downward starting from targetCell). stacked means win/loss. Only works for imported xlsx files; saved as Excel-native x14 sparklineGroups.
+
+## Interactive dashboard standard pattern
+
+- Build interactive dashboards with a **calculation/summary sheet (live formulas)** + a **filter dropdown cell** (`set_data_validation` with `kind:"list"` or `"listRef"`) + **native `add_chart`** + **`bind_chart_filter`** + **`add_slicer` (`kind:"cell"`)**.
+- Do **not** draw fake text-art bars with `REPT("█", ...)` for dashboard charts — use native `add_chart` visuals backed by summary formulas (`SUMIFS` / `COUNTIFS` / `AVERAGEIFS` referencing the filter cell).
+- **Two-batch ordering (mandatory)**: apply the aggregation formula batch first and confirm the computed read-back values have finished calculating before calling `add_chart`, because `add_chart` reads current values from the grid.
+- Wire chart-to-filter and slicer interactivity with the dedicated tools once the chart and filter dropdown cell are in place:
+  - `bind_chart_filter({ chartPath, targetCell, targetSheetId?, allValue? })` — binds clicks on chart bars/slices/points to write the clicked category into `targetCell` (clicking the active category again resets it to `allValue`, e.g. `"All"` or `"전체"`).
+  - `unbind_chart_filter({ chartPath })` — removes the click-filter binding from a chart.
+  - `add_slicer({ kind:"cell", targetCell, targetSheetId?, title?, optionsRange?, allValue? })` — inserts a floating slicer widget bound to a dropdown-validated filter cell (`kind:"pivot"` takes `{ kind:"pivot", pivotPath, fieldName, title? }`).
+  - `remove_slicer({ slicerId })` — removes an existing slicer.
+
+## Dynamic Gantt chart standard pattern
+
+- Build Gantt charts with a **date-axis grid** + **formula-based conditional formatting** (`add_conditional_format` with `kind:"formula"`, e.g. `=AND(E$4>=$B5,E$4<=$C5)`) applying background fill colors for the schedule bars — avoid text-repeated bars (`REPT("█", ...)`).
+- Because the bars are formula-driven conditional formats referencing the start and end date cells, editing any start or end date updates the Gantt bars automatically.
+- **Mandatory date formatting**: apply `format_range` with `numberFormat: "yyyy-mm-dd"` (or an explicit locale date format) to all start/end date columns and date-axis header cells so raw Excel serial numbers (such as `46053`) are never exposed.
+- **Column width sizing**: adjust task name, owner, and date column widths with `set_col_width` so text is not clipped and date cells never overflow into `###`.

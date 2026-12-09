@@ -2,6 +2,8 @@
 
 Slides sunum düzenleyicisidir: .pptx dosyalarını açar ve kaydeder.
 
+**Gözden Geçir → Açma parolası** (`.pptx`). Değişiklikler kaydedince uygulanır. Önceden kaydedilen kopyaların parolası değişmez.
+
 ## Arayüz
 
 - **Şerit**: Giriş sekmesi ekleme ve biçimlendirmeyi (metin kutusu/şekil/resim/tablo/grafik), yazı tipi ve paragrafı, hizalama ve düzenlemeyi (z sırası, hizalama, eşit dağıtma) taşır.
@@ -51,10 +53,12 @@ Menü sağ tıkladığınız yeri izler:
 
 ## AI ile üretim
 
-- Giriş'teki AI Slides kartı: bir konu ya da anahat verin, AI sunuyu kurar.
+- Giriş'teki **Sunumlar** kutucuğu: bir konu ya da anahat verin, AI sunuyu kurar.
 - Görsel üretmenin bir yolu yoksa (ne Codex programı üzerinden ChatGPT planınız ne de bir görsel sağlayıcı anahtarı), AI resim üretemez ve sunu bunun yerine görsel aramayla bulunan resimleri kullanır; bkz. [AI modelleri ve ayarları](help://ai-models).
 - Sonrasında AI paneliyle ayarlamaya devam edin.
 - Bir metin seçimine ya da bir resim/video/ses öğesine sağ tıklayın ▸ **Seçimi AI'dan gizle** ile onu modelin gözünden uzak tutun (ayrıntılar AI paneli bölümünde); gizli içeriği olan bir slayt otomatik ekran görüntüsü denetimini atlar.
+
+- Yapay zekâ asistanında **Şablon** bölümünü açın, ada göre arayın veya amaca göre filtreleyin. Kapak, içerik ve tablo ya da diyagramı önizleyin, ardından yapay zekânın oluşturacağı sonraki slaytlar için **Bu stili kullan** seçeneğini seçin.
 
 ## Sunma ve dışa aktarma
 

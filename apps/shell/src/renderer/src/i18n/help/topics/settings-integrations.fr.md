@@ -33,7 +33,7 @@ GenOffice ne collecte ni n’envoie de statistiques d’utilisation : il n’y a
 Vous choisissez ici les éditeurs que vous utilisez et si vous utilisez l’IA. La même liste apparaît aussi une fois à deux autres endroits : l’étape **Choisissez vos éditeurs** des écrans de bienvenue au premier lancement, et une fenêtre affichée une seule fois sur l’accueil pour les personnes qui utilisaient GenOffice avant l’arrivée de ce réglage. Tout est activé au départ : si vous ne touchez à rien, rien ne change. Une modification s’applique tout de suite dans toutes les fenêtres ouvertes.
 
 - **Éditeurs** : Word, Excel, PowerPoint, PDF, Outils PDF, Markdown et texte, HTML, Carte mentale, Diagramme, HWP (Hangul) et Livre numérique (EPUB). Les outils PDF s’activent séparément de l’éditeur PDF. Au moins un éditeur doit rester activé.
-- **Un éditeur désactivé** disparaît des listes de nouveaux documents : les cartes de l’accueil, le menu **+** de la barre d’onglets, Fichier ▸ Nouveau et la liste des applications par défaut. Les documents déjà ouverts restent ouverts, et les copies de récupération sont conservées.
+- **Un éditeur désactivé** disparaît des listes de nouveaux documents : les vignettes de l’accueil, le menu **+** de la barre d’onglets, Fichier ▸ Nouveau et la liste des applications par défaut. Les documents déjà ouverts restent ouverts, et les copies de récupération sont conservées.
 - **Ouvrir un fichier d’un éditeur désactivé** (double-clic, glisser-déposer, Fichier ▸ Ouvrir, fichiers récents) vous demande de choisir **Activer et ouvrir** ou **Annuler**. Si vous ouvrez plusieurs de ses fichiers à la fois, la question n’est posée qu’une fois.
 - **Les autres fonctions qui ouvriraient leur résultat dans un éditeur désactivé**, comme la conversion d’un PDF dans ce format, demandent avant de commencer : **Activer et ouvrir**, **Créer seulement le fichier** (le fichier est créé et affiché dans son dossier, l’éditeur reste désactivé) ou **Annuler**.
 - **Quand les fonctions d’IA sont désactivées**, les panneaux IA, les boutons et menus IA, le panneau de questions de l’accueil, la fenêtre de l’agent et les invitations à connecter une IA disparaissent, et les onglets Compte, IA et Compétences quittent les paramètres. GenOffice ne lance aucun programme d’IA depuis ses écrans. Connexions, clés, compétences et réglages sont conservés et reviennent quand vous réactivez l’IA. Si un travail d’IA est encore en cours, on vous demande d’abord si vous voulez **Arrêter et désactiver**.
@@ -68,6 +68,8 @@ Les paramètres peuvent enregistrer GenOffice comme gestionnaire de .docx / .xls
 **Intégrations** est le panneau qui relie GenOffice à un agent de codage, et il a son propre article : Connecter un agent de codage. La version courte — choisissez une voie (la ligne de commande, ou MCP), suivez la section correspondante, puis ouvrez une nouvelle conversation et posez votre question.
 
 Sous **Serveur HTTP local**, l’application peut aussi lancer le serveur elle-même — un interrupteur d’activation et un port —, et **Avancé** ajoute l’URL du test de santé et le fichier journal, au lieu de le laisser à l’assistant. Elle n’écoute que sur localhost.
+
+En haut de **Paramètres ▸ Intégrations**, la section **Services connectés** regroupe Google Drive, Notion, Canva, Coffre Obsidian, Korean Law MCP, kordoc MCP et vos serveurs MCP personnalisés au-dessus de la connexion aux agents de code.
 
 ## Aide-mémoire de la ligne de commande
 

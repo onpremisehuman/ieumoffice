@@ -7,7 +7,7 @@ O editor de PDF tem cinco separadores no friso: **Página Inicial / Anotar / Edi
 - Barra lateral esquerda: **Miniaturas** (clique para saltar, o intervalo visível fica destacado) ou **Estrutura** (os marcadores, quando existem).
 - Zoom: o controlo de proporção no canto inferior direito; ctrl+roda ajusta o zoom por degraus.
 - Zoom ao abrir: **Ao abrir**, na guia Exibir, escolhe a visualização inicial de um PDF recém-aberto: ajustar à largura, ajustar à página ou um zoom de 50% a 200%. Um PDF cujo zoom você mesmo alterou volta a abrir com esse zoom.
-- Mover a visualização: ative a **Ferramenta Mão** (guias Página Inicial e Exibir) e arraste para mover a página em qualquer direção. Enquanto está ativa, arrastar não seleciona texto e um clique simples continua abrindo links. Arrastar com o botão do meio (roda) pressionado move a visualização sem a ferramenta. Esc ou outra ferramenta a desativa. Sem texto selecionado, H a ativa ou desativa.
+- Mover a visualização: ative a **Ferramenta Mão** (guias Página Inicial e Exibir) e arraste para mover a página em qualquer direção. Enquanto está ativa, arrastar não seleciona texto e um clique simples continua abrindo links. Arrastar com o botão do meio (roda) pressionado move a visualização sem a ferramenta. Esc ou outra ferramenta a desativa. Sem texto selecionado, H a ativa ou desativa. Um único clique com o botão do meio inicia a rolagem automática.
 - Rotação: por página ou em todas as páginas a partir do menu Páginas; as rotações são gravadas ao salvar.
 - Pesquisar: ctrl+F para procurar em todo o texto com todas as ocorrências realçadas.
 - PDFs encriptados: aparece um pedido de palavra-passe (uma pequena janela própria) para os abrir; a palavra-passe só é usada nesta sessão. Pode editar e guardar um documento assim; ao guardar, a palavra-passe mantém-se. **Anotar → Proteger** define, altera ou remove a palavra-passe e o que os leitores podem fazer.
@@ -32,10 +32,10 @@ A ter em conta:
 
 ## Ferramentas de desenho (Anotar)
 
-Seis ferramentas: **Desenho livre, Retângulo, Elipse, Seta, Nota**, mais a **Censurar área** no separador Anotar.
+Ferramentas de desenho: **Desenho livre, Retângulo, Elipse, Linha, Seta, Nota**, mais a **Censurar área** no separador Anotar.
 
 - Cada ferramenta é um interruptor: clique para a armar; **ela desarma-se assim que uma forma é colocada** (clique outra vez na ferramenta para continuar); clicar na ferramenta armada também a desarma.
-- O traço segue a espessura do pincel; o retângulo, a elipse e a seta desenham-se arrastando; as cores vêm da paleta de desenho.
+- O traço segue a espessura do pincel; o retângulo, a elipse, a linha e a seta desenham-se arrastando; as cores vêm da paleta de desenho.
 - As formas colocadas podem ser selecionadas, eliminadas, arrastadas e (retângulo/elipse) redimensionadas.
 - **Ocultar conteúdo, o fluxo completo** (esconder uma linha de texto):
 
@@ -72,6 +72,8 @@ Seis ferramentas: **Desenho livre, Retângulo, Elipse, Seta, Nota**, mais a **Ce
 
 - **Girar / Excluir página / Reordenar**: arraste as miniaturas para reordenar; a exclusão pede confirmação.
 - **Várias páginas de uma vez**: clique nas miniaturas com Ctrl ou Shift pressionado para selecionar várias páginas. Delete as exclui; Ctrl+C, Ctrl+X e Ctrl+V copiam, recortam e colam. As páginas copiadas também podem ser coladas em outra guia de PDF, e a colagem é salva no arquivo na hora. Se as miniaturas estiverem fechadas, o botão na borda esquerda da área de páginas as reabre.
+- **Imagens como páginas**: arraste arquivos de imagem (JPG, PNG, WebP, GIF, BMP) do gerenciador de arquivos. Soltos entre as miniaturas, entram nesse ponto; soltos sobre uma página da vista principal, entram antes dela pela metade superior ou depois dela pela metade inferior. Cada imagem vira uma página do tamanho da página vizinha, em paisagem se a imagem for larga. O resultado é salvo no arquivo na hora.
+- **PDFs como páginas**: arraste arquivos PDF do gerenciador de arquivos e solte-os entre as miniaturas; todas as páginas de cada PDF entram nesse ponto, no tamanho original. Vários arquivos de uma vez, mesmo misturando PDFs e imagens, entram na ordem em que foram soltos (um PDF com todas as páginas, uma imagem como uma página). Um PDF protegido por senha pede a senha; Cancelar pula só esse arquivo e os demais entram mesmo assim. Se algum arquivo não puder ser adicionado, um aviso diz quantos. Um PDF solto na vista principal abre numa nova aba, como antes; solto junto com imagens, as imagens viram páginas e os PDFs abrem em novas abas. Se o documento aberto for somente leitura ou protegido por senha, nada é adicionado e um aviso explica o motivo. O resultado é salvo no arquivo na hora, e um único Desfazer (Ctrl+Z) remove tudo o que aquela soltura adicionou.
 - **Importar páginas**: traga páginas de outro PDF para o documento. **Inserir página em branco** adiciona uma página vazia.
 - **Substituir páginas** troca um intervalo por páginas oriundas de outro documento; **Recortar páginas** apara as margens, com a opção de aplicar a todas as páginas.
 - **Tamanho da página** redimensiona todas as páginas para um único tamanho de papel; **Inverter ordem** inverte o documento de trás para a frente.

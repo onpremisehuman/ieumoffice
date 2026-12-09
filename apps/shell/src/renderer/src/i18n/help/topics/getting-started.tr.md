@@ -14,7 +14,7 @@ Pencerenin üç bölümü vardır:
 
 Şunlardan biriyle:
 
-- **Giriş** ekranındaki [Hızlı başlangıç](help://getting-started) bölümünde bir hızlı oluşturma kartına tıklayın (AI Docs, AI Sheets, AI Slides, ...).
+- [Giriş](help://home-screen) ekranında **Yeni oluştur** altındaki bir kutucuğa tıklayın (Belgeler, E-Tablolar, Sunumlar, ...).
 - **Dosya ▸ Yeni** menüsü: Docs (⌘N/ctrl+N), Sheets, Slides, Markdown, HTML veya PDF.
 - Bir dosyayı pencerenin üzerine sürükleyin ya da dosya yöneticisinde çift tıklayın (GenOffice varsayılan uygulamaysa).
 

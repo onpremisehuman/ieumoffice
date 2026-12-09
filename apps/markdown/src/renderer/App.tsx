@@ -13,16 +13,21 @@ import {
   onAiRailClick,
   presentationKeyOf,
   rememberAiPanelOpen,
+  shortcutLetterOf,
   useAutoSavePref,
   skillTemplateText,
   templateDocumentOf,
   useAiSidebarEnabled,
   useSplitPaneFocusPing,
   useSplitPaneRole,
+  LiveSplit,
   createZoomWheelClassifier,
   wheelZoomStepPercent,
+  printLayoutText,
   type TemplateDocument,
 } from '@genoffice/ui'
+import { createDefaultOptions } from '@genoffice/print-layout/plan'
+import { MARKDOWN_PRINT_OPTIONS } from '../shared/print-options'
 import {
   pollUntilReady,
   runHeadlessRendererExport,
@@ -681,8 +686,55 @@ export default function App() {
     // pane for the show: the chord must not leave an invisible view behind.
     if (sourceMode || presenting) return
     if (sourceViewOpenRef.current) closeSource()
-    else openSource()
+    else {
+      setSplitOrientation(null)
+      openSource()
+    }
   }, [closeSource, openSource, presenting, sourceMode])
+
+  // 창 나누기 (docs/plans/live-split.md, decision 0228): one document in two panes. The editor's
+  // own scroll box stays the edited one; the other pane is a copy of it, kept up to date, that
+  // trades places with it when pressed, the caret going where the press was. Only the block
+  // editor splits: a .txt/.json source and the side source view stay as they are.
+  const [splitOrientation, setSplitOrientation] = useState<'side' | 'stack' | null>(null)
+  const panesRef = useRef<HTMLDivElement>(null)
+  const liveSplitRef = useRef<LiveSplit | null>(null)
+  const splitAllowed = !sourceMode && !sourceViewOpen && !presenting && status === 'ready'
+  useEffect(() => {
+    const area = panesRef.current
+    const real = scrollRef.current
+    if (!splitOrientation || !splitAllowed || !editor || !area || !real) {
+      liveSplitRef.current?.close()
+      liveSplitRef.current = null
+      return
+    }
+    if (liveSplitRef.current?.isOpen) {
+      liveSplitRef.current.setOrientation(splitOrientation)
+      return
+    }
+    liveSplitRef.current = new LiveSplit({
+      area,
+      real,
+      orientation: splitOrientation,
+      placeCaret: (x, y) => {
+        const at = editor.view.posAtCoords({ left: x, top: y })
+        if (at) {
+          editor.chain().focus(undefined, { scrollIntoView: false }).setTextSelection(at.pos).run()
+        } else editor.commands.focus(undefined, { scrollIntoView: false })
+      },
+      onClosed: () => {
+        liveSplitRef.current = null
+        setSplitOrientation(null)
+      },
+    })
+  }, [splitOrientation, splitAllowed, editor])
+  useEffect(() => () => liveSplitRef.current?.close(), [])
+  useEffect(() => {
+    const off = window.aiOfficeSplit?.onDocumentSplit?.((orientation) => {
+      setSplitOrientation(orientation)
+    })
+    return () => off?.()
+  }, [])
 
   const restoreAfterPresent = useCallback(() => {
     setPresenting(false)
@@ -1075,16 +1127,18 @@ export default function App() {
     [sourceRev, sourceMode],
   )
 
-  const [printPreview, setPrintPreview] = useState<PrintPreviewContent | null>(null)
-  const printDoc = useCallback(() => {
+  const [quickPrintNotice, setQuickPrintNotice] = useState<string | null>(null)
+  const [printPreview, setPrintPreview] = useState<
+    (PrintPreviewContent & { initialDestination?: string }) | null
+  >(null)
+  const buildMarkdownPrintSnapshot = useCallback(() => {
     const current = editorRef.current
-    if (!current || statusRef.current !== 'ready' || printPreview !== null) return
+    if (!current || statusRef.current !== 'ready') return null
     const title =
       (filePathRef.current
         ? filePathRef.current.replace(/^.*[/\\]/, '').replace(/\.(md|markdown|txt|json)$/i, '')
         : deriveAutoFileName(current)) || 'Untitled'
     let printRoot: HTMLElement = current.view.dom
-    // the "Selection" range: only the selected part, as a document of its own
     let selectionRoot: HTMLElement | null
     if (sourceMode) {
       printRoot = sourcePrintRoot(sourceTextRef.current)
@@ -1093,12 +1147,67 @@ export default function App() {
     } else {
       selectionRoot = selectionPrintRoot(current.view)
     }
-    setPrintPreview({
+    return {
       html: buildPrintHtml(printRoot, title),
       selectionHtml: selectionRoot ? buildPrintHtml(selectionRoot, title) : null,
       title,
-    })
-  }, [printPreview, sourceMode])
+    }
+  }, [sourceMode])
+
+  const printDoc = useCallback(
+    (initialDestination?: string) => {
+      if (printPreview !== null) return
+      const snap = buildMarkdownPrintSnapshot()
+      if (!snap) return
+      setPrintPreview({ ...snap, initialDestination })
+    },
+    [printPreview, buildMarkdownPrintSnapshot],
+  )
+
+  const runQuickPrint = useCallback(
+    async (printerLabel: string) => {
+      const snap = buildMarkdownPrintSnapshot()
+      if (!snap) return
+      setQuickPrintNotice(printLayoutText(lang, 'quickPrintSending', { printer: printerLabel }))
+      const result = await window.markdownApi.printLayout.print({
+        options: createDefaultOptions(),
+        editor: {
+          html: snap.html,
+          pages: null,
+          options: { ...MARKDOWN_PRINT_OPTIONS, pageSize: 'A4', landscape: false },
+          name: snap.title,
+        },
+        job: { deviceName: '', copies: 1, collate: true, duplex: 'simplex' },
+      })
+      if (result.ok) {
+        setQuickPrintNotice(printLayoutText(lang, 'quickPrintSent', { printer: printerLabel }))
+      } else if (!('aborted' in result)) {
+        setQuickPrintNotice(result.error)
+      } else {
+        setQuickPrintNotice(null)
+      }
+    },
+    [buildMarkdownPrintSnapshot, lang],
+  )
+
+  const getPrintPageCount = useCallback(async () => {
+    const snap = buildMarkdownPrintSnapshot()
+    if (!snap) return null
+    try {
+      const res = await window.markdownApi.renderPrintPreview({
+        html: snap.html,
+        options: { ...MARKDOWN_PRINT_OPTIONS, pageSize: 'A4', landscape: false },
+      })
+      if (!res.ok) return null
+      const { getDocument } = await import('pdfjs-dist/legacy/build/pdf.mjs')
+      const pdf = await getDocument({ data: res.pdf }).promise
+      const count = pdf.numPages
+      void pdf.loadingTask.destroy()
+      return count
+    } catch {
+      return null
+    }
+  }, [buildMarkdownPrintSnapshot])
 
   useEffect(() => {
     const offExport = window.markdownApi.onExportRequest((format) => void runExport(format))
@@ -1193,7 +1302,7 @@ export default function App() {
     })
     const onKeyDown = (event: KeyboardEvent) => {
       if (!(event.metaKey || event.ctrlKey) || event.altKey) return
-      const key = event.key.toLowerCase()
+      const key = shortcutLetterOf(event) ?? event.key.toLowerCase()
       if (key === 's') {
         event.preventDefault()
         void doSave(event.shiftKey ? 'saveAs' : 'save')
@@ -1483,6 +1592,8 @@ export default function App() {
         onToggleFrontmatter={() => setFmOpen((v) => !v)}
         sourceViewOpen={sourceViewOpen}
         onToggleSource={toggleSource}
+        splitOpen={splitOrientation !== null && splitAllowed}
+        onToggleSplit={() => setSplitOrientation((on) => (on ? null : 'side'))}
         outlineOpen={outlineOpen}
         onToggleOutline={() => setOutlineOpen((v) => !v)}
         backlinksOpen={backlinksOpen}
@@ -1506,6 +1617,12 @@ export default function App() {
           setRedactEnabled(on)
           localStorage.setItem('mdapp.redact', on ? '1' : '0')
         }}
+        onOpenPrintDialog={(dest) => printDoc(dest)}
+        onQuickPrint={runQuickPrint}
+        listPrinters={window.markdownApi?.printLayout?.listPrinters}
+        quickPrintPrefStore={window.markdownApi?.printLayout}
+        getPrintPageCount={getPrintPageCount}
+        onQuickPrintNotice={setQuickPrintNotice}
       />
       {status === 'loading' && <div className="center-note">{t('loading')}</div>}
       <div className="app-main" style={status === 'ready' ? undefined : { display: 'none' }}>
@@ -1592,13 +1709,15 @@ export default function App() {
             </div>
           ) : (
             <>
-              <div
-                className={`editor-scroll${sourceViewOpen ? ' source-off' : ''}`}
-                ref={scrollRef}
-              >
-                <div className="doc-page" style={{ zoom: zoom / 100 }}>
-                  {fmOpen && <FrontmatterPanel value={fmText} onChange={onFrontmatterChange} />}
-                  <EditorContent editor={editor} />
+              <div className="editor-panes" ref={panesRef}>
+                <div
+                  className={`editor-scroll${sourceViewOpen ? ' source-off' : ''}`}
+                  ref={scrollRef}
+                >
+                  <div className="doc-page" style={{ zoom: zoom / 100 }}>
+                    {fmOpen && <FrontmatterPanel value={fmText} onChange={onFrontmatterChange} />}
+                    <EditorContent editor={editor} />
+                  </div>
                 </div>
               </div>
               {sourceViewOpen && (
@@ -1612,6 +1731,11 @@ export default function App() {
           )}
           <footer className="status-bar">
             <div className="status-left">
+              {quickPrintNotice && (
+                <span className="status-item status-export" role="status">
+                  {quickPrintNotice}
+                </span>
+              )}
               {imageExportStatus && (
                 <span className="status-item status-export" role="status">
                   {t(imageExportStatus.key, imageExportStatus.params)}
@@ -1725,6 +1849,7 @@ export default function App() {
           html={printPreview.html}
           selectionHtml={printPreview.selectionHtml}
           title={printPreview.title}
+          initialDestination={printPreview.initialDestination}
           onClose={() => setPrintPreview(null)}
         />
       )}

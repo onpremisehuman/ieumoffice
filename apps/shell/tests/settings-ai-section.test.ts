@@ -99,6 +99,7 @@ function installHome(settings: AiSettings): void {
     getAiMediaProviders: () => AI_MEDIA_PROVIDERS,
     getAiSearchProviders: () => AI_SEARCH_PROVIDERS,
     getAiSettings: async () => stored,
+    getFreeAiQuota: async () => null,
     setAiSettings,
     onAiSettingsChanged: (handler: () => void) => {
       settingsListeners.push(handler)
@@ -281,7 +282,7 @@ describe('the default view', () => {
     expect(labels).toEqual(['Account', 'AI', 'Skills', 'General', 'Integrations', 'About'])
   })
 
-  it('shows both subscription cards, the free cards, and no paid key input', async () => {
+  it('shows the account connections with API key inputs collapsed', async () => {
     installHome(defaultAiSettings())
     installSubscription(statusMap('ready', 'signed-out'))
     await openModal()
@@ -289,14 +290,13 @@ describe('the default view', () => {
 
     expect(card('claude-code').dataset.state).toBe('ready')
     expect(card('codex').dataset.state).toBe('signed-out')
-    expect(host.querySelectorAll('.ai-sub-card:not(.free-ai-card)')).toHaveLength(3)
-    // the free connections sit outside Advanced (decision 0009); Gemini's key field is theirs
-    expect(host.querySelectorAll('.free-ai-card')).toHaveLength(2)
+    expect(host.querySelectorAll('.ai-sub-card:not(.free-ai-card)')).toHaveLength(4)
+    expect(host.querySelector('.free-ai-card')).toBeNull()
 
     expect(host.querySelector('input[type="password"]:not(.free-ai-key)')).toBeNull()
     expect(host.querySelector('#set-ai-key')).toBeNull()
     expect(host.querySelector('.set-input:not(.free-ai-key)')).toBeNull()
-    expect(host.textContent).not.toContain('API Key')
+    expect(host.querySelector('.set-adv-toggle')?.textContent).toContain('API Key')
     expect(host.querySelector('.set-adv-toggle')?.getAttribute('aria-expanded')).toBe('false')
   })
 
@@ -319,7 +319,7 @@ describe('the default view', () => {
     expect(host.textContent).toContain('Image generation')
     expect(host.textContent).toContain('Video analysis')
 
-    // closing Advanced takes every key field out again (the free Gemini card's own field stays)
+    // Closing Advanced hides the key fields.
     await openAdvanced()
     expect(host.querySelector('input[type="password"]:not(.free-ai-key)')).toBeNull()
   })
@@ -381,6 +381,23 @@ describe('the default view', () => {
     expect(host.textContent).toContain('Codex CLI executable')
   })
 
+  it('opens the model tab directly and retains an existing OpenRouter key', async () => {
+    const settings = defaultAiSettings()
+    settings.provider = 'openrouter'
+    settings.providers.openrouter = {
+      apiKey: 'sk-or-v1-test',
+      model: 'nvidia/nemotron-3-ultra-550b-a55b:free',
+    }
+    installHome(settings)
+    installSubscription(statusMap('not-installed', 'not-installed'))
+    await openModal({ section: 'aiApiKey' })
+    expect(nav('AI')?.classList.contains('active')).toBe(true)
+    expect(host.querySelector('.set-adv-toggle')?.getAttribute('aria-expanded')).toBe('true')
+    expect(host.querySelector<HTMLInputElement>('#set-ai-key')?.value).toBe('sk-or-v1-test')
+    expect(host.textContent).toContain('nvidia/nemotron-3-ultra-550b-a55b:free')
+    expect(setAiSettings).not.toHaveBeenCalled()
+  })
+
   it('opens straight on the Advanced media area when an outside entry point asks for it', async () => {
     installHome(defaultAiSettings())
     installSubscription(statusMap('ready', 'ready'))
@@ -403,12 +420,13 @@ describe('the default view', () => {
       'ClaudeConnected · max',
       'ChatGPTNot signed in',
       'CodexNot installed',
+      'AntigravityNot signed in',
     ])
     expect(host.textContent).not.toMatch(/credits/i)
 
     await click(button('Manage connections'))
     expect(nav('AI')?.classList.contains('active')).toBe(true)
-    expect(host.querySelectorAll('.ai-sub-card:not(.free-ai-card)')).toHaveLength(3)
+    expect(host.querySelectorAll('.ai-sub-card:not(.free-ai-card)')).toHaveLength(4)
   })
 })
 
@@ -514,7 +532,7 @@ describe('"AI to use"', () => {
     expect(host.querySelector('.ai-sub-first')).toBeNull()
     await click(button('View again'))
     expect(host.querySelector('.ai-sub-first')?.textContent).toContain(
-      'sent to Anthropic or OpenAI under your own account',
+      'sent to Anthropic, OpenAI, or Google under your own account',
     )
     await click(button('Dismiss'))
     expect(host.querySelector('.ai-sub-first')).toBeNull()
@@ -1065,6 +1083,7 @@ describe('media providers', () => {
         'claude-code': status('claude-code', 'signed-out'),
         chatgpt: status('chatgpt', chatgpt),
         codex: status('codex', codex),
+        antigravity: status('antigravity', 'signed-out'),
       }
     }
 
@@ -1318,9 +1337,9 @@ describe('without the main-process handlers', () => {
     installHome(defaultAiSettings())
     delete window.aiOfficeSubscription
     await openModal()
-    expect(host.querySelectorAll('.set-field[data-provider]')).toHaveLength(3)
+    expect(host.querySelectorAll('.set-field[data-provider]')).toHaveLength(4)
     await openAiSection()
-    expect(host.querySelectorAll('.ai-sub-card[data-state="checking"]')).toHaveLength(3)
+    expect(host.querySelectorAll('.ai-sub-card[data-state="checking"]')).toHaveLength(4)
     await settle()
     expect(unhandled).toEqual([])
   })
@@ -1345,7 +1364,7 @@ describe('without the main-process handlers', () => {
     installSubscription(statusMap('ready', 'ready'))
     await openModal()
     await openAiSection()
-    expect(host.querySelectorAll('.ai-sub-card')).toHaveLength(3)
+    expect(host.querySelectorAll('.ai-sub-card')).toHaveLength(4)
     expect(dropdown('AI to use')).toBeNull()
     await settle()
     expect(unhandled).toEqual([])

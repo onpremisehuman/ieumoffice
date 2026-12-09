@@ -33,7 +33,7 @@ GenOffice no recopila ni envía estadísticas de uso, así que no hay ningún in
 Aquí elige qué editores usa y si usa la IA. La misma lista aparece además una vez en otros dos lugares: el paso **Elige tus editores** de las pantallas de bienvenida del primer arranque y una ventana que se muestra una sola vez en Inicio a quienes ya usaban GenOffice antes de que existiera este ajuste. Al principio todo está activado, así que si no toca nada no cambia nada. Los cambios se aplican al instante en todas las ventanas abiertas.
 
 - **Editores**: Word, Excel, PowerPoint, PDF, Herramientas PDF, Markdown y texto, HTML, Mapa mental, Diagrama, HWP (Hangul) y Libro electrónico (EPUB). Las herramientas PDF se activan por separado del editor de PDF. Al menos un editor tiene que seguir activado.
-- **Un editor desactivado** desaparece de las listas de documentos nuevos: las tarjetas de Inicio, el menú **+** de la barra de pestañas, Archivo ▸ Nuevo y la lista de aplicaciones predeterminadas. Los documentos ya abiertos siguen abiertos y las copias de recuperación se conservan.
+- **Un editor desactivado** desaparece de las listas de documentos nuevos: los mosaicos de Inicio, el menú **+** de la barra de pestañas, Archivo ▸ Nuevo y la lista de aplicaciones predeterminadas. Los documentos ya abiertos siguen abiertos y las copias de recuperación se conservan.
 - **Al abrir un archivo de un editor desactivado** (doble clic, arrastrar y soltar, Archivo ▸ Abrir, archivos recientes) se le pide elegir entre **Activar y abrir** y **Cancelar**. Si abre varios de sus archivos a la vez, se pregunta una sola vez.
 - **Otras funciones que abrirían su resultado en un editor desactivado**, como convertir un PDF a ese formato, preguntan antes de empezar: **Activar y abrir**, **Solo crear el archivo** (el archivo se crea y se muestra en su carpeta, y el editor sigue desactivado) o **Cancelar**.
 - **Con las funciones de IA desactivadas** desaparecen los paneles de IA, los botones y menús de IA, el panel de preguntas de Inicio, la ventana del agente y los avisos para conectar una IA, y las pestañas Cuenta, IA y Habilidades salen de la configuración. GenOffice no inicia ningún programa de IA desde sus pantallas. Los inicios de sesión, claves, habilidades y ajustes se conservan y vuelven al activar de nuevo la IA. Si todavía hay trabajo de IA en curso, primero se le pregunta si quiere **Detener y desactivar**.
@@ -68,6 +68,8 @@ La configuración puede registrar GenOffice como programa predeterminado para .d
 **Integraciones** es el panel que conecta GenOffice con un agente de programación, y tiene su propio artículo: Conectar un agente de programación. La versión corta: elija una vía (la línea de comandos o MCP), siga esa sección y después abra una conversación nueva y pregunte.
 
 En **Servidor HTTP local**, la aplicación también puede ejecutar el servidor por su cuenta —un interruptor de activación y un puerto— y **Avanzado** añade la URL de comprobación de estado y el archivo de registro, en lugar de dejarlo en manos del asistente. Solo escucha en localhost.
+
+En la parte superior de **Ajustes ▸ Integraciones**, **Servicios conectados** agrupa Google Drive, Notion, Canva, Bóveda de Obsidian, Korean Law MCP, kordoc MCP y tus servidores MCP personalizados encima de la conexión de agentes de código.
 
 ## Chuleta de la línea de comandos
 

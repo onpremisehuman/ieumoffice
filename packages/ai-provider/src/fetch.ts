@@ -12,10 +12,162 @@ import { freeLimitOf, isFreeTierModelRefusal } from './free-ai'
 
 type FetchLike = (url: string, init?: RequestInit) => Promise<Response>
 
+export type AiProxyRoute = 'direct' | 'proxy'
+export type AiProxyRouteResolver = (url: string) => AiProxyRoute
+
 let rescueFetch: FetchLike | null = null
+let proxyRouteResolver: AiProxyRouteResolver | null = null
 
 export function setRescueFetch(fn: FetchLike | null): void {
   rescueFetch = fn
+}
+
+/**
+ * Registers a route classifier (`'direct'` | `'proxy'`) used for failure
+ * diagnostics so `@genoffice/ai-provider` stays decoupled from `undici` and
+ * `@genoffice/electron-utils`.
+ */
+export function setAiProxyRouteResolver(resolver: AiProxyRouteResolver | null): void {
+  proxyRouteResolver = resolver
+}
+
+const TIMEOUT_ERROR_NAMES: ReadonlySet<string> = new Set([
+  'TimeoutError',
+  'AiTimeoutError',
+  'ConnectTimeoutError',
+  'HeadersTimeoutError',
+  'BodyTimeoutError',
+])
+
+const TIMEOUT_ERROR_CODES: ReadonlySet<string> = new Set([
+  'ETIMEDOUT',
+  'UND_ERR_CONNECT_TIMEOUT',
+  'UND_ERR_HEADERS_TIMEOUT',
+  'UND_ERR_BODY_TIMEOUT',
+  'ERR_TIMED_OUT',
+])
+
+const SAFE_ERROR_CODE_RE = /^[A-Za-z0-9_]{2,64}$/
+const MESSAGE_ERROR_CODE_RE = new RegExp(
+  '\\b(' +
+    [
+      'UND_ERR_[A-Z0-9_]{2,48}',
+      'ERR_[A-Z0-9_]{2,48}',
+      'ABORT_ERR',
+      'ECONNRESET',
+      'ECONNREFUSED',
+      'ECONNABORTED',
+      'ETIMEDOUT',
+      'ENOTFOUND',
+      'EAI_AGAIN',
+      'EAI_NONAME',
+      'EAI_FAIL',
+      'ENETUNREACH',
+      'ENETDOWN',
+      'EHOSTUNREACH',
+      'EHOSTDOWN',
+      'EPIPE',
+      'EPROTO',
+      'EPROXY',
+      'ECANCELED',
+      'ESOCKETTIMEDOUT',
+      'UNABLE_TO_VERIFY_LEAF_SIGNATURE',
+      'UNABLE_TO_GET_ISSUER_CERT(?:_LOCALLY)?',
+      'SELF_SIGNED_CERT_IN_CHAIN',
+      'DEPTH_ZERO_SELF_SIGNED_CERT',
+      'CERT_HAS_EXPIRED',
+      'CERT_NOT_YET_VALID',
+      'CERT_UNTRUSTED',
+      'CERT_REVOKED',
+    ].join('|') +
+    ')\\b',
+)
+const GENERIC_ERROR_NAMES: ReadonlySet<string> = new Set(['Error', 'TypeError', 'DOMException'])
+
+function safeHostOf(url: string): string {
+  try {
+    const parsed = new URL(url)
+    if (parsed.protocol !== 'http:' && parsed.protocol !== 'https:') return 'unknown'
+    return parsed.hostname || 'unknown'
+  } catch {
+    return 'unknown'
+  }
+}
+
+function resolveProxyRoute(url: string): AiProxyRoute {
+  if (!proxyRouteResolver) return 'direct'
+  try {
+    return proxyRouteResolver(url) === 'proxy' ? 'proxy' : 'direct'
+  } catch {
+    return 'direct'
+  }
+}
+
+function inspectErrorChain(root: unknown): {
+  code: string | undefined
+  name: string | undefined
+  messageCode: string | undefined
+  timeout: boolean
+} {
+  let code: string | undefined
+  let name: string | undefined
+  let messageCode: string | undefined
+  let timeout = false
+  const seen = new Set<unknown>()
+  let current: unknown = root
+  for (let depth = 0; current && depth < 5; depth++) {
+    if (typeof current === 'string') {
+      const m = MESSAGE_ERROR_CODE_RE.exec(current)
+      if (m && !messageCode) messageCode = m[1]
+      break
+    }
+    if (typeof current !== 'object' || seen.has(current)) break
+    seen.add(current)
+    const e = current as { code?: unknown; name?: unknown; message?: unknown; cause?: unknown }
+    if (typeof e.code === 'string' && SAFE_ERROR_CODE_RE.test(e.code)) {
+      if (!code) code = e.code
+      if (TIMEOUT_ERROR_CODES.has(e.code)) timeout = true
+    }
+    if (typeof e.name === 'string' && SAFE_ERROR_CODE_RE.test(e.name)) {
+      if (TIMEOUT_ERROR_NAMES.has(e.name)) timeout = true
+      if (!name && !GENERIC_ERROR_NAMES.has(e.name)) name = e.name
+    }
+    if (typeof e.message === 'string') {
+      const m = MESSAGE_ERROR_CODE_RE.exec(e.message)
+      if (m) {
+        if (!messageCode) messageCode = m[1]
+        if (TIMEOUT_ERROR_CODES.has(m[1]!)) timeout = true
+      }
+    }
+    current = e.cause
+  }
+  return { code, name, messageCode, timeout }
+}
+
+function logFetchFailure(
+  url: string,
+  error: unknown,
+  signal: AbortSignal | null | undefined,
+  retryingViaRescue: boolean,
+): void {
+  const host = safeHostOf(url)
+  const route = resolveProxyRoute(url)
+  const errInfo = inspectErrorChain(error)
+  const reasonInfo = signal?.aborted ? inspectErrorChain(signal.reason) : undefined
+  const kind: 'timeout' | 'network' =
+    signal?.aborted || errInfo.timeout || reasonInfo?.timeout ? 'timeout' : 'network'
+  const code =
+    errInfo.code ??
+    reasonInfo?.code ??
+    reasonInfo?.name ??
+    errInfo.name ??
+    errInfo.messageCode ??
+    reasonInfo?.messageCode ??
+    (signal?.aborted ? 'ABORTED' : 'UNKNOWN')
+  const suffix = retryingViaRescue ? ' retrying=rescue' : ''
+  console.warn(
+    `[ai-provider] fetch failed host=${host} route=${route} kind=${kind} code=${code}${suffix}`,
+  )
 }
 
 /**
@@ -153,8 +305,9 @@ async function fetchOnce(url: string, init: RequestInit, watch?: AiFetchWatch): 
   try {
     response = await fetch(url, init)
   } catch (primaryError) {
-    if (!rescueFetch || signal?.aborted) throw primaryError
-    console.warn('[ai-provider] fetch failed, retrying via rescue fetch:', String(primaryError))
+    const canRescue = Boolean(rescueFetch && !signal?.aborted)
+    logFetchFailure(url, primaryError, signal, canRescue)
+    if (!canRescue || !rescueFetch) throw primaryError
     watch?.onResend?.('failed')
     try {
       return await rescueFetch(url, init)

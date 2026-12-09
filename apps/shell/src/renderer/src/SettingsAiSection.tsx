@@ -15,7 +15,6 @@ import {
 import type { Lang } from '@genoffice/i18n'
 import { AI_SUBSCRIPTION_PROVIDERS, selectAiProvider } from '@genoffice/ai-provider/browser'
 import type { AiSettings, AiSubscriptionProviderId } from '@genoffice/ai-provider/browser'
-import { FreeAiCards } from './FreeAiCards'
 import { LocalAiSection } from './LocalAiSection'
 import type { TFunc } from './locale'
 import type { SubscriptionConnection } from './subscription-client'
@@ -356,11 +355,6 @@ export function AiSection({
           </Fragment>
         ))}
       </div>
-      <h4 className="set-pane-subtitle set-sub-title free-ai-title" id="set-free-ai">
-        {t('setFreeTitle')}
-      </h4>
-      <div className="set-field-desc set-ai-note">{t('setFreeDesc')}</div>
-      <FreeAiCards t={t} />
       {settings && <LocalAiSection t={t} settings={settings} onApply={change} />}
       {settings && (
         <>
@@ -433,7 +427,7 @@ export function AiSection({
             strokeLinejoin="round"
           />
         </svg>
-        {t('setAiAdvanced')}
+        {t('setAiAdvanced')} · {t('setAiApiKey')}
       </button>
       <div className="set-field-desc">{t('setAiAdvancedDesc')}</div>
       {advancedOpen && (

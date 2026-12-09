@@ -14,6 +14,7 @@ import {
   projectPanelText,
   templateDocumentOf,
   presentationKeyOf,
+  shortcutLetterOf,
   useAppChoice,
   useAutoSavePref,
   useSplitPaneFocusPing,
@@ -25,7 +26,7 @@ import { mapStrings } from './i18n/map-strings'
 import type { StringKey } from './i18n/locale'
 import { linkFromInput, linkInputKind } from './document/link-input'
 import { newMap, type OpenFailure, type OpenNotices, openMapBytes } from './document/open'
-import { importedMap, openCopiedMap, seededMap } from './document/open'
+import { openCopiedMap, openImportedMap, seededMap } from './document/open'
 import { useRecoveryCopies } from './document/recovery-copies'
 import type { DocumentSession, SheetTab } from './document/session'
 import { deleteSheetAfterConfirm } from './document/sheet-actions'
@@ -220,10 +221,10 @@ export default function App() {
           const file = await window.mindmapApi.openFile(pending)
           const started = performance.now()
           // a restored recovery copy opens with unsaved changes; without its file it is
-          // untitled, and so is a map imported from a .mm, which is never written
+          // untitled, as is a map imported from another format
           const result =
             file.status === 'import'
-              ? await importedMap(file.bytes, file.title, translate('importedPicture'))
+              ? await openImportedMap(file, translate('importedPicture'))
               : file.status !== 'ok'
                 ? file
                 : file.restored
@@ -724,7 +725,7 @@ export default function App() {
   useEffect(() => {
     const onKeyDown = (event: KeyboardEvent): void => {
       if (!(event.ctrlKey || event.metaKey) || event.altKey) return
-      const key = event.key.toLowerCase()
+      const key = shortcutLetterOf(event)
       if (key === 's') {
         event.preventDefault()
         void doSave(event.shiftKey ? 'saveAs' : 'save')
@@ -827,14 +828,25 @@ export default function App() {
     const { field, topicId } = fieldRequest
     if (field === 'label') return map.setLabels(topicId, value.split(LABEL_SEPARATORS))
     if (field === 'note') return map.setNote(topicId, value)
-    // Any address is kept; the controller turns down only a reference into the file.
     const address = linkFromInput(value)
-    const taken = map.setLink(topicId, address)
-    if (taken && options) {
-      localStorage.setItem(LINK_PREVIEW_PREF, options.preview ? '1' : '0')
-      if (options.preview && address) fetchLinkPreview(topicId, address, map.mind.newTopicName)
+    const apply = (confirmedHiddenLink: boolean): boolean => {
+      const taken = map.setLink(topicId, address, confirmedHiddenLink)
+      if (taken && options) {
+        localStorage.setItem(LINK_PREVIEW_PREF, options.preview ? '1' : '0')
+        if (options.preview && address) fetchLinkPreview(topicId, address, map.mind.newTopicName)
+      }
+      return taken
     }
-    return taken
+    if (linkInputKind(value) === 'internal' || !map.hasHiddenLink(topicId)) return apply(false)
+    void ask({
+      kind: 'change-hidden-link',
+      title: translate('tbLink'),
+      body: translate('hiddenLinkChangeBody'),
+      confirmLabel: translate(address === null ? 'btnRemove' : 'btnOk'),
+    }).then((confirmed) => {
+      if (confirmed && map.hasHiddenLink(topicId)) apply(true)
+    })
+    return true
   }
 
   /** The page behind a link, read once because the person asked for it in the dialog (decision 0099). */
@@ -952,6 +964,13 @@ export default function App() {
         }}
         onExport={exporter.exportAs}
         onMakeFromDocument={() => window.mindmapApi.makeFromDocument?.()}
+        onOpenPrintDialog={(dest) => exporter.print(dest)}
+        onQuickPrint={async () => {
+          const result = await exporter.quickPrint()
+          if (!result.ok) say('printFailed')
+        }}
+        listPrinters={window.mindmapApi?.printLayout?.listPrinters}
+        quickPrintPrefStore={window.mindmapApi?.printLayout}
       />
 
       {(notices.preserved > 0 || notices.unknownTheme || notices.imported || picking) && (
@@ -959,8 +978,12 @@ export default function App() {
           {notices.imported && (
             <Notice
               kind="imported"
-              text={t('noticeImported')}
-              onClose={() => setNotices((current) => ({ ...current, imported: false }))}
+              text={
+                notices.imported === 'thinkwise'
+                  ? t('noticeThinkWiseImport', { ext: '.xmind' })
+                  : t('noticeImported')
+              }
+              onClose={() => setNotices((current) => ({ ...current, imported: undefined }))}
             />
           )}
           {notices.preserved > 0 && (
@@ -1104,6 +1127,7 @@ export default function App() {
         <MapPrintDialog
           lang={lang}
           job={exporter.printing.job}
+          initialDestination={exporter.printing.initialDestination}
           printLayout={window.mindmapApi.printLayout}
           onPlainPrint={exporter.printing.printPlain}
           onSaved={() => say('exportDone')}
@@ -1117,6 +1141,9 @@ export default function App() {
           onSubmit={submitField}
           linkKind={linkInputKind}
           previewDefault={previewDefault(fieldRequest.topicId)}
+          hasHiddenLink={
+            fieldRequest.field === 'link' && controller?.hasHiddenLink(fieldRequest.topicId)
+          }
           onClose={() => setFieldRequest(null)}
         />
       )}

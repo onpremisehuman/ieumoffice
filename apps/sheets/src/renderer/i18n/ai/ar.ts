@@ -65,7 +65,7 @@ export const ar = {
   aiToolSheetFeatures: 'قراءة حالة ميزات الورقة',
   aiToolReadCells: 'قراءة الخلايا',
   aiToolReadCellsCount: 'قراءة {count} من الخلايا',
-  aiToolPropose: 'إنشاء معاينة التغييرات',
+  aiToolPropose: 'تطبيق تغييرات الورقة',
   aiToolCreateDocument: 'إنشاء ملف جديد',
   aiToolCreatedDocument: 'تم إنشاء {name}',
   aiToolReadAttachment: 'قراءة المرفق',
@@ -95,4 +95,13 @@ export const ar = {
   aiScopeRangeTip:
     'يفهم الذكاء الاصطناعي "هذا العمود / هذه الصفوف / الجزء المحدد" على أنه هذا النطاق، ويُثبَّت طوال التشغيل بعد الإرسال',
   aiScopeClearTitle: 'إلغاء نطاق التحديد واستهداف الورقة بأكملها',
+  aiDeleteSheetConfirmTitle: 'تأكيد حذف الورقة',
+  aiDeleteSheetConfirmBody:
+    'يريد الذكاء الاصطناعي حذف ورقة أو أوراق غير فارغة ({names}) تحتوي على {cells} خلية و{visuals} كائن مرئي. هل تسمح بالحذف؟',
+  aiDeleteSheetConfirmApprove: 'السماح بالحذف',
+  aiDeleteSheetConfirmCancel: 'إلغاء',
+  aiToolBindChartFilter: 'ربط عامل تصفية النقر على المخطط',
+  aiToolUnbindChartFilter: 'إلغاء ربط عامل تصفية النقر على المخطط',
+  aiToolAddSlicer: 'إضافة مقسم طريقة عرض',
+  aiToolRemoveSlicer: 'إزالة مقسم طريقة العرض',
 } satisfies Record<keyof typeof zh, string>

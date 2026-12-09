@@ -30,7 +30,13 @@ describe('which settings sections show', () => {
   })
 
   it('hides account, AI, AI media and skills while AI is off', () => {
-    expect([...AI_ONLY_SECTIONS].sort()).toEqual(['account', 'aiMedia', 'aiModel', 'skills'])
+    expect([...AI_ONLY_SECTIONS].sort()).toEqual([
+      'account',
+      'aiApiKey',
+      'aiMedia',
+      'aiModel',
+      'skills',
+    ])
     const shown = shownSettingsSections(false)
     for (const id of AI_ONLY_SECTIONS) {
       expect(shown).not.toContain(id)
@@ -46,6 +52,7 @@ describe('which settings sections show', () => {
 
   it('lights the AI entry for the AI media area', () => {
     expect(navSectionOf('aiMedia')).toBe('aiModel')
+    expect(navSectionOf('aiApiKey')).toBe('aiModel')
     expect(navSectionOf('general')).toBe('general')
   })
 })
@@ -61,7 +68,7 @@ describe('where opening settings lands', () => {
   })
 
   it('opens a hidden section as editors and AI while AI is off', () => {
-    for (const id of ['account', 'aiModel', 'aiMedia', 'skills'] as const) {
+    for (const id of ['account', 'aiModel', 'aiApiKey', 'aiMedia', 'skills'] as const) {
       expect(settingsSectionFor(id, false)).toBe('editorChoice')
       expect(settingsSectionFor(id, true)).toBe(id)
     }
@@ -146,7 +153,19 @@ describe('turning AI off', () => {
 
 describe('the home-kinds rows in Settings → General', () => {
   const custom: HomeKindsSettings = {
-    order: ['pdf', 'docx', 'xlsx', 'pptx', 'md', 'html', 'xmind', 'drawio', 'hwp', 'pdfTools'],
+    order: [
+      'pdf',
+      'docx',
+      'xlsx',
+      'pptx',
+      'md',
+      'html',
+      'xmind',
+      'drawio',
+      'whiteboard',
+      'hwp',
+      'pdfTools',
+    ],
     hidden: ['xlsx', 'pptx'],
   }
 
@@ -160,6 +179,7 @@ describe('the home-kinds rows in Settings → General', () => {
       'html',
       'xmind',
       'drawio',
+      'whiteboard',
       'hwp',
     ])
   })
@@ -177,6 +197,7 @@ describe('the home-kinds rows in Settings → General', () => {
       'html',
       'xmind',
       'drawio',
+      'whiteboard',
       'hwp',
       'pdfTools',
     ])

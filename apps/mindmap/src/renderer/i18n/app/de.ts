@@ -104,6 +104,8 @@ export const de = {
     'Diese Datei enthält {count} Elemente, die hier nicht angezeigt werden. Beim Speichern werden sie nicht gelöscht. Nur was an einem Thema hängt, das Sie selbst löschen, wird mitgelöscht.',
   noticeTheme:
     'Diese Mindmap wird hier im Standardaussehen angezeigt. Das Design der Datei wird nicht geändert.',
+  noticeThinkWiseImport:
+    'Thementitel und Zweigstruktur wurden aus der ThinkWise-Datei (.twd) importiert. Die Mindmap wird als {ext} gespeichert.',
   noticeImported:
     'Dies ist eine neue Map, importiert aus einer FreeMind- oder Freeplane-Datei (.mm). Beim Speichern entsteht eine neue Datei; die .mm-Datei bleibt unverändert. Bilder, Symbole, Farben und Schriften werden nicht übernommen.',
   importedPicture: '(Bild)',
@@ -112,6 +114,8 @@ export const de = {
   openUnreadable: 'Diese Datei kann nicht gelesen werden',
   openRejected: 'Diese Datei kann wegen ihrer Größe oder Struktur nicht geöffnet werden',
   labelHint: 'Mehrere Etiketten durch Kommas trennen',
+  hiddenLinkChangeBody:
+    'Wenn Sie fortfahren, geht der ausgeblendete Link dieses Themas zu einem anderen Thema oder Anhang verloren. Möchten Sie fortfahren?',
   linkHint: 'Webadresse (http, https) oder E-Mail-Adresse (mailto) eingeben',
   linkPreviewOption: 'Vorschaubild und Titel abrufen',
   linkPreviewNote:

@@ -66,7 +66,7 @@ export const tr = {
   aiToolSheetFeatures: 'Sayfa özellik durumunu oku',
   aiToolReadCells: 'Hücreleri oku',
   aiToolReadCellsCount: '{count} hücreyi oku',
-  aiToolPropose: 'Değişiklik planı oluştur',
+  aiToolPropose: 'Sayfa değişikliklerini uygula',
   aiToolCreateDocument: 'Yeni dosya oluştur',
   aiToolCreatedDocument: '{name} oluşturuldu',
   aiToolReadAttachment: 'Eki oku',
@@ -96,4 +96,13 @@ export const tr = {
   aiScopeRangeTip:
     'AI "bu sütun / bu satırlar / seçili bölüm" ifadelerini bu aralık olarak okur ve gönderdikten sonra çalışma boyunca bu aralık sabit kalır',
   aiScopeClearTitle: 'Aralık kapsamını bırak ve tüm sayfayı hedefle',
+  aiDeleteSheetConfirmTitle: 'Sayfa silmeyi onayla',
+  aiDeleteSheetConfirmBody:
+    'AI, {cells} hücre ve {visuals} görsel nesne içeren boş olmayan sayfaları ({names}) silmek istiyor. Silmeye izin verilsin mi?',
+  aiDeleteSheetConfirmApprove: 'Silmeye izin ver',
+  aiDeleteSheetConfirmCancel: 'İptal',
+  aiToolBindChartFilter: 'Grafik tıklama filtresini bağla',
+  aiToolUnbindChartFilter: 'Grafik tıklama filtresini kaldır',
+  aiToolAddSlicer: 'Dilimleyici ekle',
+  aiToolRemoveSlicer: 'Dilimleyiciyi kaldır',
 } satisfies Record<keyof typeof zh, string>

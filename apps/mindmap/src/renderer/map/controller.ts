@@ -274,6 +274,14 @@ export interface MapControllerOptions {
   sheetKey: string
   strings: MapStrings
   host: MapHost
+  /** Whether interactive canvas editing is enabled (defaults to true for desktop). */
+  editable?: boolean
+  /** Whether the library context menu is installed (defaults to true for desktop). */
+  contextMenu?: boolean
+  /** Whether hover width-resize handles are installed (defaults to true for desktop). */
+  topicResize?: boolean
+  /** Whether desktop marquee/modifier multi-select is installed (defaults to true for desktop). */
+  multiSelect?: boolean
 }
 
 /** `ask`: the user is asked before hidden elements go. `refuse`: the deletion is turned down instead (callers that cannot ask). */
@@ -320,6 +328,7 @@ export class MapController {
   readonly #removedRelationships = new Set<string>()
   /** topics whose picture the user took off since the last reconcile (the engine deletes only these) */
   readonly #removedPictures = new Set<string>()
+  readonly #removedHiddenLinks = new Set<string>()
   /** topics whose text format the user changed since the last reconcile (the engine writes it only for these) */
   readonly #restyled = new Set<string>()
   /** the same for the line format of topics, their fill, and the format of relationships, summaries and boundaries */
@@ -365,6 +374,8 @@ export class MapController {
   #relinkWhenShown = false
   /** the topics the last AI run added or changed: marked on screen only (`ai-marks.ts`) */
   #aiMarked: ReadonlySet<string> = new Set()
+  #editable: boolean
+  readonly #contextMenuEnabled: boolean
   #destroyed = false
   readonly #dispose: Array<() => void> = []
 
@@ -373,6 +384,8 @@ export class MapController {
     this.#key = options.sheetKey
     this.#host = options.host
     this.#strings = options.strings
+    this.#editable = options.editable ?? true
+    this.#contextMenuEnabled = options.contextMenu !== false
     this.#lastView = this.#session.view(this.#key)
     this.#look = lookOfSheet(this.#session.sheet(this.#key))
     // Pictures come out of the archive through the engine, and from nowhere else.
@@ -381,7 +394,7 @@ export class MapController {
     const mind = new MindElixir({
       el: options.el,
       direction: directionOfLayout(this.#lastView.layout),
-      editable: true,
+      editable: this.#editable,
       toolBar: false,
       allowUndo: true,
       newTopicName: this.#strings.newTopic,
@@ -390,13 +403,15 @@ export class MapController {
       scaleMax: ZOOM_MAX,
       // The one switch on the paths that put text into markup: see text-guard.ts.
       markdown: (text) => escapeMapText(text),
-      contextMenu: {
-        focus: false,
-        // the library's own link entries make lines in two directions and with an English title
-        link: false,
-        locale: this.#strings.menu,
-        extend: this.#menuEntries(),
-      },
+      contextMenu: this.#contextMenuEnabled
+        ? {
+            focus: false,
+            // the library's own link entries make lines in two directions and with an English title
+            link: false,
+            locale: this.#strings.menu,
+            extend: this.#menuEntries(),
+          }
+        : false,
       before: {
         removeNodes: (topics) => this.#beforeRemove(topics),
         // Pasted nodes come from the clipboard: cleaned before the library draws them.
@@ -442,6 +457,7 @@ export class MapController {
     mind.keypress = {
       // Space edits, like F2: a summary or a relationship when one is selected, else the topic
       ' ': () => {
+        if (!this.#editable) return
         if (this.#selectedBoundary !== null) this.editBoundaryTitle()
         else if (mind.currentSummary) mind.editSummary(mind.currentSummary)
         else if (mind.currentArrow) mind.editArrowLabel(mind.currentArrow)
@@ -514,6 +530,7 @@ export class MapController {
       event.stopPropagation()
     }
     const onDoubleClick = (event: MouseEvent): void => {
+      if (!this.#editable) return
       const id = boundaryOf(event.target instanceof Element ? event.target : null)
       if (id === null) return
       event.stopPropagation()
@@ -531,10 +548,14 @@ export class MapController {
     container.addEventListener('copy', onCopy, true)
     container.addEventListener('compositionstart', onComposition)
     container.addEventListener('compositionend', onComposition)
-    this.#dispose.push(
-      installMultiSelect({ mind, addChild: () => this.addChild() }),
-      installTopicResize({ mind, setWidth: (id, width) => this.setWidth(id, width) }),
-    )
+    if (options.multiSelect !== false) {
+      this.#dispose.push(installMultiSelect({ mind, addChild: () => this.addChild() }))
+    }
+    if (options.topicResize !== false) {
+      this.#dispose.push(
+        installTopicResize({ mind, setWidth: (id, width) => this.setWidth(id, width) }),
+      )
+    }
     this.#dispose.push(() => {
       container.removeEventListener('keydown', onKeyDownFirst, true)
       container.removeEventListener('click', onClick, true)
@@ -550,6 +571,36 @@ export class MapController {
   }
 
   // ---- reading ----
+
+  get editable(): boolean {
+    return this.#editable
+  }
+
+  /** Switches interactive canvas editing on or off without recreating the map. */
+  setEditable(on: boolean): void {
+    if (this.#destroyed || this.#editable === on) return
+    if (!on) {
+      this.commitEdit()
+      this.#sync({ step: false })
+      this.#editable = false
+      this.mind.editable = false
+      if (this.#quietTimer) {
+        clearTimeout(this.#quietTimer)
+        this.#quietTimer = null
+      }
+      this.cancelRelationshipPick()
+      this.endFormatPainter()
+      this.#hideMenu()
+    } else {
+      this.#editable = true
+      this.mind.editable = true
+      if (this.mind.getDataString() !== this.#syncedData) {
+        this.#draw(this.#session.view(this.#key))
+        if (this.mind.nodes.offsetWidth === 0) this.#relinkWhenShown = true
+      }
+    }
+    this.#host.onStateChange()
+  }
 
   get layout(): ViewLayout {
     return layoutOfDirection(this.mind.direction, this.#structure)
@@ -644,18 +695,20 @@ export class MapController {
     return this.#patchMeta(topicId, { note: note && note.trim() !== '' ? note : null })
   }
 
-  /**
-   * Sets or removes a topic's link. Any address is taken and shown as text,
-   * also one nothing will ever open: taking it is not opening it. False only
-   * for an address in the form of a reference into the file (a link to
-   * another topic or to an attachment), which would become a link the editor
-   * no longer shows.
-   */
-  setLink(topicId: string, link: string | null): boolean {
-    const address = link?.trim() ?? ''
-    if (address === '') return this.#patchMeta(topicId, { link: null })
-    if (!isShownLink(address)) return false
-    return this.#patchMeta(topicId, { link: address })
+  hasHiddenLink(topicId: string): boolean {
+    return !this.#destroyed && this.#session.hasHiddenLink(this.#key, topicId)
+  }
+
+  /** Internal links can only be replaced or removed after the user confirms. */
+  setLink(topicId: string, link: string | null, confirmedHiddenLink = false): boolean {
+    const address = link?.trim() || null
+    if (this.#destroyed || (address !== null && !isShownLink(address))) return false
+    const hidden = this.hasHiddenLink(topicId)
+    if (hidden && !confirmedHiddenLink) return false
+    if (hidden && address === null) this.#removedHiddenLinks.add(topicId)
+    if (this.#patchMeta(topicId, { link: address })) return true
+    this.#removedHiddenLinks.delete(topicId)
+    return false
   }
 
   // ---- text format ----
@@ -1015,7 +1068,7 @@ export class MapController {
     }
     visit(this.mind.nodeData, true)
     this.mind.refresh()
-    this.#sync({ step: false })
+    if (this.#editable) this.#sync({ step: false })
   }
 
   /**
@@ -1775,9 +1828,11 @@ export class MapController {
   /**
    * Brings the source tree in line with whatever the screen shows right now.
    * Called before the map is saved or read, so a change nobody reported is
-   * not lost.
+   * not lost. No-op while locked (view/present mode), so screen-only folds
+   * never write into the file.
    */
   flush(): void {
+    if (!this.#editable) return
     this.#sync({ step: false })
   }
 
@@ -1810,6 +1865,16 @@ export class MapController {
     if (next.size === 0 && this.#aiMarked.size === 0) return
     this.#aiMarked = next
     if (!this.#destroyed) drawAiMarks(this.mind.nodes, next)
+  }
+
+  /** Selects and scrolls a topic into view (used when clicking a line in AiChangesCard). */
+  focusTopic(topicId: string): boolean {
+    if (this.#destroyed) return false
+    const element = this.#element(topicId)
+    if (!element) return false
+    this.mind.selectNode(element)
+    element.scrollIntoView?.({ block: 'center', inline: 'center', behavior: 'smooth' })
+    return true
   }
 
   /** Draws the sheet again from the source tree. */
@@ -2076,6 +2141,7 @@ export class MapController {
    * The library does not see a press taken here, nor its release.
    */
   #onPointerDown(event: PointerEvent): void {
+    if (!this.#editable) return
     if (event.button !== 0) return
     const element = event.target instanceof Element ? event.target : null
     if (!element || element.closest(NOT_AN_ITEM)) return
@@ -2108,6 +2174,7 @@ export class MapController {
 
   /** The map's menu on a boundary: the boundary is selected and the host shows what can be done with it. */
   #onBoundaryMenu(event: MouseEvent): void {
+    if (!this.#editable || !this.#contextMenuEnabled) return
     const element = event.target instanceof Element ? event.target : null
     if (!element || element.closest(NOT_AN_ITEM)) return
     let id = boundaryOf(element)
@@ -2349,6 +2416,7 @@ export class MapController {
    * editor never showed.
    */
   #onCut(event: Event): void {
+    if (!this.#editable) return
     this.#forgetCut()
     const target = event.target instanceof Element ? event.target : null
     if (target?.closest('#input-box')) return
@@ -2431,6 +2499,7 @@ export class MapController {
   }
 
   #onQuietChange = (): void => {
+    if (!this.#editable) return
     this.#sync({ step: false })
   }
 
@@ -2453,11 +2522,11 @@ export class MapController {
 
   /** The library drew something. Most of the time that was reported; when it was not (fold levels), this finds it. */
   #scheduleQuietSync = (): void => {
-    if (this.#destroyed) return
+    if (this.#destroyed || !this.#editable) return
     if (this.#quietTimer) clearTimeout(this.#quietTimer)
     this.#quietTimer = setTimeout(() => {
       this.#quietTimer = null
-      if (!this.#destroyed && !this.editingText) this.#sync({ step: false })
+      if (!this.#destroyed && this.#editable && !this.editingText) this.#sync({ step: false })
     }, QUIET_SYNC_DELAY_MS)
   }
 
@@ -2480,6 +2549,7 @@ export class MapController {
     const result = this.#session.apply(this.#key, state, {
       step: options.step,
       removedPictures: [...this.#removedPictures],
+      removedHiddenLinks: [...this.#removedHiddenLinks],
       restyledTopics: [...this.#restyled],
       restyledTopicLines: [...this.#relined],
       refilledTopics: [...this.#refilled],
@@ -2538,6 +2608,7 @@ export class MapController {
       this.#removedSummaries,
       this.#removedRelationships,
       this.#removedPictures,
+      this.#removedHiddenLinks,
       this.#restyled,
       this.#relined,
       this.#refilled,
@@ -2570,6 +2641,13 @@ export class MapController {
 
   /** Runs before the library's own key handling. */
   #guardKeys(event: KeyboardEvent): void {
+    if (!this.#editable) {
+      if (this.#timelineArrow(event)) {
+        event.stopImmediatePropagation()
+        event.preventDefault()
+      }
+      return
+    }
     if (event.key === 'Escape' && this.#pickingFrom !== null) {
       this.cancelRelationshipPick()
       return

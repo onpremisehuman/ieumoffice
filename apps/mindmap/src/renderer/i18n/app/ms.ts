@@ -102,6 +102,8 @@ export const ms = {
   noticePreserved:
     'Fail ini mengandungi {count} elemen yang tidak dipaparkan di sini. Menyimpan tidak memadamnya. Hanya yang terlekat pada topik yang anda padam sendiri akan turut dipadam.',
   noticeTheme: 'Peta ini dipaparkan di sini dengan rupa lalai. Tema fail tidak diubah.',
+  noticeThinkWiseImport:
+    'Tajuk topik dan susunan cabangnya diimport daripada fail ThinkWise (.twd). Peta disimpan sebagai {ext}.',
   noticeImported:
     'Ini peta baharu yang diimport daripada fail FreeMind atau Freeplane (.mm). Menyimpan akan membuat fail baharu, dan fail .mm kekal seperti sedia ada. Gambar, ikon, warna dan fon tidak diimport.',
   importedPicture: '(gambar)',
@@ -110,6 +112,8 @@ export const ms = {
   openUnreadable: 'Fail ini tidak dapat dibaca',
   openRejected: 'Fail ini tidak dapat dibuka kerana saiz atau strukturnya',
   labelHint: 'Asingkan beberapa label dengan koma',
+  hiddenLinkChangeBody:
+    'Jika anda meneruskan, pautan tersembunyi ke topik lain atau lampiran akan hilang. Teruskan?',
   linkHint: 'Masukkan alamat web (http, https) atau alamat e-mel (mailto)',
   linkPreviewOption: 'Ambil gambar dan tajuk pratonton',
   linkPreviewNote: 'Menekan OK akan melawat laman ini sekali. Gambar disimpan di dalam fail peta',

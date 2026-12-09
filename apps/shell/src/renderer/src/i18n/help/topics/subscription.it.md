@@ -46,13 +46,13 @@ La connessione viene verificata all'avvio dell'app, quando apri Impostazioni e q
 
 Se la scheda Claude o Codex indica che un accesso non è terminato, scegli **Apri la finestra di accesso**. Un codice mostrato dal browser va incollato in quella finestra; un codice mostrato prima non è più valido.
 
-## Senza abbonamento: un'IA gratuita
+## Collega con una chiave API
 
-Non hai un abbonamento a Claude o a ChatGPT? In Impostazioni ▸ IA, **Usa gratis** collega invece un'IA gratuita. Scegliendo **Nessuno dei due, per ora** nel passaggio di collegamento dell’IA delle schermate di benvenuto compaiono le stesse schede, e scegliendolo nel pannello IA quando non c'è niente di collegato viene proposto **Collega un’IA gratuita**.
+Apri Modello IA in Impostazioni ▸ IA ▸ Avanzate. Il collegamento **Collega con una chiave API** nella schermata di benvenuto e nel pannello IA apre la stessa scheda.
 
-- **OpenRouter**: premi **Collega nel browser**. Il browser apre OpenRouter; registrati o accedi, e consenti l'accesso. Quando il browser dice che il collegamento è riuscito, chiudi quella scheda del browser e torna qui. Non c'è nessuna chiave da copiare, e la scheda in GenOffice mostra quante richieste gratuite restano oggi.
-- **Google Gemini**: premi **Ottieni una chiave**, crea una chiave in Google AI Studio, incollala nella scheda e premi **Collega**. Solo per chi ha almeno 18 anni. Una chiave creata in un progetto Google con la fatturazione attiva può comportare addebiti.
-- Una volta collegata, quell'IA diventa l'**IA da usare**. Se sono collegate entrambe, **Usa questa IA** su una scheda passa dall'una all'altra. **Scollega** rimuove la chiave da GenOffice.
+- **OpenRouter**: Incolla una chiave o autorizza il collegamento nel browser. Il collegamento tramite browser salva un modello gratuito. I modelli con :free sono gratuiti e le richieste rimanenti appaiono quando OpenRouter le comunica.
+- **Google Gemini**: Crea una chiave in Google AI Studio, incollala e scegli un modello. Riservato a chi ha almeno 18 anni. I progetti con fatturazione attiva possono generare costi.
+- Salva la chiave e il modello, quindi scegli di usare questa IA.
 - I modelli gratuiti sono meno capaci di quelli in abbonamento, e ogni giorno consente un numero limitato di richieste. Una sola modifica a un documento può richiederne diverse. Quando la quota di oggi è esaurita, il pannello IA lo segnala e dice quando si potrà usare di nuovo.
 - Finché la usi gratis, ciò che invii può essere usato per migliorare l'IA di quell'azienda. Fai attenzione con i documenti che contengono dati personali.
 

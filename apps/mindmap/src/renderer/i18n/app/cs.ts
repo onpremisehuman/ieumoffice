@@ -102,6 +102,8 @@ export const cs = {
   noticePreserved:
     'Tento soubor obsahuje prvky, které se zde nezobrazují: {count}. Uložením se neodstraní. Odstraní se jen ty, které patří k tématu, které sami odstraníte.',
   noticeTheme: 'Tato mapa se zde zobrazuje s výchozím vzhledem. Motiv souboru se nemění.',
+  noticeThinkWiseImport:
+    'Načetli jsme názvy témat a jejich členění z mapy ThinkWise (.twd). Mapa se uloží ve formátu {ext}.',
   noticeImported:
     'Toto je nová mapa importovaná ze souboru FreeMind nebo Freeplane (.mm). Uložením vznikne nový soubor a soubor .mm zůstane beze změny. Obrázky, ikony, barvy a písma se neimportují.',
   importedPicture: '(obrázek)',
@@ -110,6 +112,8 @@ export const cs = {
   openUnreadable: 'Tento soubor nelze přečíst',
   openRejected: 'Tento soubor nelze otevřít kvůli jeho velikosti nebo struktuře',
   labelHint: 'Více štítků oddělte čárkami',
+  hiddenLinkChangeBody:
+    'Pokud budete pokračovat, skrytý odkaz tohoto tématu na jiné téma nebo přílohu se ztratí. Chcete pokračovat?',
   linkHint: 'Zadejte webovou adresu (http, https) nebo e-mailovou adresu (mailto)',
   linkPreviewOption: 'Načíst náhledový obrázek a název',
   linkPreviewNote: 'Stisknutím OK se tento web jednou navštíví. Obrázek se uloží do souboru mapy',

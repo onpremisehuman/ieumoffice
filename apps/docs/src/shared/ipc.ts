@@ -109,6 +109,7 @@ import type { AiToolCapabilities, MediaToolErrorCode } from '@genoffice/ai-searc
 import type { HeadlessExportTarget } from '@genoffice/electron-utils/headless-export'
 import type { PrintLayoutBridge } from '@genoffice/electron-utils/print-layout-bridge'
 import type { PageSize } from '@genoffice/print-layout/plan'
+import type { PdfBoldMark } from './pdf-bold'
 import type { FaceVerticalMetrics } from '@genoffice/font-metrics'
 import type { AiPanelPrefs, FontFamilyInfo } from '@genoffice/ui'
 import type { DocFormat, SaveAsKind } from './open-file'
@@ -694,6 +695,7 @@ export interface DesktopApi {
     outPath?: string,
     scale?: number,
     links?: PdfInternalLink[],
+    boldMarks?: PdfBoldMark[],
   ): Promise<{ ok: boolean; path?: string; error?: string }>
   exportHtml(
     defaultName: string,
@@ -724,6 +726,7 @@ export interface DesktopApi {
     pageWidthTwips: number,
     pageHeightTwips: number,
     scale?: number,
+    boldMarks?: PdfBoldMark[],
   ): Promise<{ ok: boolean; base64?: string; error?: string }>
   /** Merge grouped PDF fragments in order and write to disk (missing outPath opens
    *  the save dialog; a given outPath must come from a previous export dialog) */
@@ -757,6 +760,7 @@ export interface DesktopApi {
   webSearch(
     query: string,
     maxResults?: number,
+    callId?: string,
   ): Promise<{
     results: Array<{ title: string; url: string; snippet: string }>
     answer?: string
@@ -765,7 +769,9 @@ export interface DesktopApi {
     error?: string
   }>
   /** Read one web page as text (the shared ai:read-url handler), paged by character offset */
-  readUrl(url: string, offset?: number): Promise<ReadUrlResult>
+  readUrl(url: string, offset?: number, callId?: string): Promise<ReadUrlResult>
+  /** Cancel a single in-flight read_url / web_search call without aborting the AI stream */
+  cancelToolCall?(callId: string): Promise<void>
   imageSearch(
     query: string,
     maxResults?: number,

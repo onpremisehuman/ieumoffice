@@ -67,7 +67,7 @@ export const pt = {
   aiToolSheetFeatures: 'Ler estado dos recursos da planilha',
   aiToolReadCells: 'Ler células',
   aiToolReadCellsCount: 'Ler {count} células',
-  aiToolPropose: 'Gerar visualização das alterações',
+  aiToolPropose: 'Aplicar alterações da planilha',
   aiToolCreateDocument: 'Criar novo arquivo',
   aiToolCreatedDocument: '{name} criado',
   aiToolReadAttachment: 'Ler anexo',
@@ -97,4 +97,13 @@ export const pt = {
   aiScopeRangeTip:
     'A IA interpreta "esta coluna / estas linhas / a parte selecionada" como este intervalo, que fica fixo durante toda a execução ao enviar',
   aiScopeClearTitle: 'Remover o escopo do intervalo e usar a planilha inteira',
+  aiDeleteSheetConfirmTitle: 'Confirmar exclusão de planilha',
+  aiDeleteSheetConfirmBody:
+    'A IA deseja excluir planilha(s) com dados ({names}) contendo {cells} célula(s) e {visuals} objeto(s) visual(is). Permitir exclusão?',
+  aiDeleteSheetConfirmApprove: 'Permitir exclusão',
+  aiDeleteSheetConfirmCancel: 'Cancelar',
+  aiToolBindChartFilter: 'Vincular filtro por clique no gráfico',
+  aiToolUnbindChartFilter: 'Desvincular filtro por clique no gráfico',
+  aiToolAddSlicer: 'Adicionar segmentação de dados',
+  aiToolRemoveSlicer: 'Remover segmentação de dados',
 } satisfies Record<keyof typeof zh, string>

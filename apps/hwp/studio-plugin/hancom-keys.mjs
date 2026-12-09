@@ -19,6 +19,15 @@
 import { openDocumentInfo } from './document-info.mjs'
 import { convertToHanja } from './hanja.mjs'
 import { autoFillBlock } from './table-auto-fill.mjs'
+import { isTableCellPosition } from './textbox-edit.mjs'
+import { WORKPANE_COMMAND_EVENT, MACRO_COMMAND_EVENT } from './workpane-menu.mjs'
+import {
+  hasAssignedMacroSlot,
+  isMacroRecordingActive,
+  recordStudioSlotRun,
+  slotFromAltKey,
+} from './macro-recorder.mjs'
+import { currentOutlineStyleMaps, planHeadLevelChange, planMappedLevelChange } from './outline.mjs'
 import {
   HWPUNIT_PER_PX,
   cellExtents,
@@ -33,6 +42,17 @@ import {
 
 export { installHanjaKey } from './hanja.mjs'
 export {
+  hasAdjacentProtectedObject,
+  hasAssignedMacroSlot,
+  isMacroRecordingActive,
+  recordStudioCommand,
+  recordStudioKey,
+  recordStudioMouseClick,
+  recordStudioSlotRun,
+  recordStudioText,
+  setAssignedMacroSlots,
+} from './macro-recorder.mjs'
+export {
   axisLockedPoint,
   cancelObjectDrag,
   copyObjectDrag,
@@ -43,6 +63,103 @@ export {
   dragKeepsRatio,
   ratioResizedBox,
 } from './object-drag.mjs'
+
+function isMacHostPlatform() {
+  if (typeof navigator !== 'undefined') {
+    const platform = navigator.userAgentData?.platform || navigator.platform || ''
+    const ua = navigator.userAgent || ''
+    if (/mac/i.test(platform) || /mac os x/i.test(ua)) return true
+  }
+  if (typeof globalThis.process === 'object' && globalThis.process?.platform === 'darwin') {
+    return true
+  }
+  return false
+}
+
+function isNonEditorInputTarget(target) {
+  if (!target || typeof target !== 'object') return false
+  if (
+    typeof target.closest === 'function' &&
+    target.closest('[role="dialog"], .macro-modal, .workpane-panel')
+  ) {
+    return true
+  }
+  const tag = typeof target.tagName === 'string' ? target.tagName.toUpperCase() : ''
+  if (tag === 'INPUT' || tag === 'SELECT') return true
+  if (target.isContentEditable === true) return true
+  if (
+    typeof target.getAttribute === 'function' &&
+    target.getAttribute('contenteditable') === 'true'
+  ) {
+    return true
+  }
+  if (tag === 'TEXTAREA') {
+    const isEditorHiddenTextarea =
+      target.style?.opacity === '0' || target.getAttribute?.('aria-label') === '문서 편집 입력'
+    if (!isEditorHiddenTextarea) return true
+  }
+  return false
+}
+
+/**
+ * Standard macro shortcuts wired ahead of the editor's default Alt handling:
+ * - Alt+Shift+H: toggle macro recording
+ * - Alt+Shift+X: stop macro recording (only while recording is active)
+ * - Alt+1..Alt+9, Alt+0, Alt+-: run assigned macro slots 1..11 (unassigned slots pass through)
+ *
+ * Disabled on macOS (Option key composes characters), during IME composition, and
+ * when focus is inside a dialog or non-editor input element.
+ */
+export function macroShortcutKey(e, options = undefined) {
+  if (!e?.altKey || e.ctrlKey || e.metaKey) return false
+  const isMac = options?.isMac !== undefined ? Boolean(options.isMac) : isMacHostPlatform()
+  if (isMac) return false
+  if (e.isComposing === true || e.keyCode === 229) return false
+  if (isNonEditorInputTarget(e.target)) return false
+
+  if (e.shiftKey) {
+    const code = typeof e.code === 'string' ? e.code : ''
+    const key = typeof e.key === 'string' ? e.key.toLowerCase() : ''
+    if (code === 'KeyH' || key === 'h' || e.key === 'ㅗ') {
+      e.preventDefault?.()
+      globalThis.dispatchEvent?.(
+        new CustomEvent(MACRO_COMMAND_EVENT, {
+          detail: { action: 'toggle-record' },
+        }),
+      )
+      return true
+    }
+    if ((code === 'KeyX' || key === 'x' || e.key === 'ㅌ') && isMacroRecordingActive()) {
+      e.preventDefault?.()
+      globalThis.dispatchEvent?.(
+        new CustomEvent(MACRO_COMMAND_EVENT, {
+          detail: { action: 'stop-record' },
+        }),
+      )
+      return true
+    }
+    return false
+  }
+  const slot = slotFromAltKey(e)
+  if (slot !== null) {
+    const isAssigned =
+      options?.assignedSlots && typeof options.assignedSlots.has === 'function'
+        ? options.assignedSlots.has(slot)
+        : hasAssignedMacroSlot(slot)
+    if (!isAssigned) return false
+    e.preventDefault?.()
+    if (isMacroRecordingActive()) {
+      recordStudioSlotRun(slot)
+    }
+    globalThis.dispatchEvent?.(
+      new CustomEvent(MACRO_COMMAND_EVENT, {
+        detail: { action: 'run-slot', slot },
+      }),
+    )
+    return true
+  }
+  return false
+}
 
 export const HANCOM_KEYS_MODULE = '@ieum/hancom-keys'
 
@@ -236,6 +353,7 @@ export function nestedTableAt(ih) {
     depth = depthOf(cursor.getCellTableContext?.()?.cellPath)
   } else {
     const pos = cursor.getPosition?.() ?? ih.getCursorPosition?.()
+    if (!isTableCellPosition(ih?.wasm ?? cursor?.wasm, pos)) return null
     depth = pos?.parentParaIndex === undefined ? 0 : depthOf(pos.cellPath)
   }
   if (depth < 2) return null
@@ -747,6 +865,121 @@ export function innerTableTabRow(ih) {
 const digitOf = (n) => String(n % 10)
 
 /**
+ * The key that applies the style at this place in the document's style list (0 for the
+ * first), or '' past the tenth: what the style lists show beside a name, as Hangul does.
+ */
+export function styleKeyLabel(index) {
+  return Number.isInteger(index) && index >= 0 && index < STYLE_KEYS
+    ? `Ctrl+${digitOf(index + 1)}`
+    : ''
+}
+
+/** The style dialog's two move buttons, in the studio's language: [up, down]. */
+export function styleMoveLabels() {
+  return koreanUi ? ['한 줄 위로 이동', '한 줄 아래로 이동'] : ['Move Up', 'Move Down']
+}
+
+/**
+ * Hangul's 한 줄 위로/아래로 in the style dialog: the style moves one place in the document's
+ * style list (step -1 up, 1 down), and with it the key that applies it (Ctrl+1..0 reach the
+ * first ten). Only the styles' numbers change; the engine moves every reference along, so
+ * each paragraph keeps its style and its look. Each move is one undo step.
+ *
+ * 바탕글 stays first: a deleted style's paragraphs go to the first style.
+ *
+ * @returns {number | null} the style's new number, or null when it did not move
+ */
+export function moveStyleInList(wasm, services, eventBus, styleId, step) {
+  if (!wasm || !Number.isInteger(styleId) || (step !== 1 && step !== -1)) return null
+  try {
+    const count = wasm.getStyleList().length
+    const to = styleId + step
+    if (styleId === 0 || to === 0) {
+      if (styleId < count) {
+        tellUser(
+          koreanUi
+            ? '바탕글은 스타일 목록의 첫 자리에 둡니다.'
+            : 'The first style keeps its place at the top of the list.',
+        )
+      }
+      return null
+    }
+    if (styleId < 0 || styleId >= count || to >= count) return null
+    const ih = services?.getInputHandler?.()
+    if (ih) {
+      const position = ih.getPosition()
+      let before = null
+      const move = (bridge, from, target) => {
+        if (!bridge.moveStyle(from, target)) throw new Error('the style did not move')
+      }
+      const discard = (bridge) => {
+        if (before === null) return
+        bridge.discardSnapshot(before)
+        before = null
+      }
+      ih.executeOperation({
+        kind: 'command',
+        command: {
+          type: 'moveStyle',
+          timestamp: Date.now(),
+          execute(bridge) {
+            before ??= bridge.saveSnapshot()
+            try {
+              move(bridge, styleId, to)
+            } catch (err) {
+              discard(bridge)
+              throw err
+            }
+            return { ...position }
+          },
+          undo(bridge) {
+            // Reverse the live clipboard mapping, then recover the document's original raw streams.
+            move(bridge, to, styleId)
+            bridge.restoreSnapshot(before)
+            return { ...position }
+          },
+          mergeWith: () => null,
+          snapshotResourceCount: () => (before === null ? 0 : 1),
+          discard,
+        },
+      })
+    } else {
+      if (!wasm.moveStyle(styleId, to)) return null
+      eventBus?.emit?.('document-changed')
+    }
+    return to
+  } catch (err) {
+    console.warn('[hancom-keys] moveStyleInList failed:', err)
+    return null
+  }
+}
+
+/**
+ * Shows each style's key beside its name in the toolbar's style list while the list is in
+ * use. The names themselves stay as they are (an option's label, not its text): the closed
+ * box is too narrow for both, and the plugin compares the text with the document's styles.
+ */
+export function installStyleKeyHints(doc) {
+  const select = doc?.querySelector?.('#style-name')
+  if (!select || select.dataset.ieumStyleKeys) return
+  select.dataset.ieumStyleKeys = 'on'
+  const show = () => {
+    Array.from(select.options).forEach((option, index) => {
+      const key = styleKeyLabel(index)
+      if (key) option.label = `${option.textContent}\u2003${key}`
+      else option.removeAttribute('label')
+    })
+  }
+  const hide = () => {
+    for (const option of select.options) option.removeAttribute('label')
+  }
+  for (const type of ['pointerdown', 'mousedown', 'keydown', 'focus']) {
+    select.addEventListener(type, show)
+  }
+  for (const type of ['change', 'blur']) select.addEventListener(type, hide)
+}
+
+/**
  * The studio's entries Hangul gives another meaning, or that only stood in for a key a browser
  * keeps. Each is found by its key and command; adaptToHancom drops them.
  */
@@ -762,10 +995,13 @@ export const REMOVED_SHORTCUTS = [
   [{ key: 'ㅇ', alt: true, shift: true }, 'format:align-distribute'],
   // Hangul's Ctrl+0 is the tenth style; 100% stays on Ctrl+G,Q, as in Hangul
   [{ key: '0', ctrl: true }, 'view:zoom-100'],
+  // Ctrl+F opens the left workpane Find tab; the editor's own find dialog stays on Ctrl+Q,F
+  [{ key: 'f', ctrl: true }, 'edit:find'],
 ]
 
 /** Hangul's keys the studio lacks, ahead of its own so they win a tie. */
 export const ADDED_SHORTCUTS = [
+  [{ key: 'f', code: 'KeyF', ctrl: true }, 'ieum:workpane-find'],
   [{ key: 'y', code: 'KeyY', ctrl: true }, 'ieum:delete-line'],
   [{ key: 'c', code: 'KeyC', ctrl: true, shift: true }, 'format:align-center'],
   [{ key: 'r', code: 'KeyR', ctrl: true, shift: true }, 'format:align-right'],
@@ -813,6 +1049,7 @@ export function adaptToHancom(shortcuts) {
 
 /** The menu labels that follow the keys; the studio shows these next to its menu items. */
 export const LABELS = {
+  'edit:find': 'Ctrl+Q,F',
   'format:align-center': 'Ctrl+Shift+C',
   'format:align-right': 'Ctrl+Shift+R',
   'format:align-distribute': 'Ctrl+Shift+T',
@@ -2010,7 +2247,7 @@ const sameProp = (key, value, shown) =>
 /**
  * 표/셀 속성 opened on a cell block writes its cell tab into every selected cell, as Hangul
  * does; the studio wrote only the cell the caret is in. The other cells take what the user
- * changed from what the dialog showed (and the size when its box is ticked), so
+ * changed from what the dialog showed (and the height when the size box is ticked), so
  * what differs from cell to cell and was left alone stays. Called from the dialog's apply, in
  * the same undo step (studio-hancom-cell-props-block).
  */
@@ -2027,12 +2264,55 @@ export function hancomBlockCellProps(dialog, props) {
   const shown = dialog.cellProps ?? {}
   const changed = {}
   for (const [key, value] of Object.entries(props)) {
+    // the caret cell's width, left as it was, is not a width for the block's other columns
+    if (key === 'width' && roundedFrom(value, shown.width)) continue
     if (CELL_PROPS_ALWAYS.includes(key) || !sameProp(key, value, shown[key])) changed[key] = value
   }
   if (Object.keys(changed).length === 0) return
   for (const cellIdx of block.cellIndices) {
-    if (cellIdx !== dialog.cellIdx)
-      dialog.wasm.setCellProperties(at.sec, at.ppi, at.ci, cellIdx, changed)
+    if (cellIdx === dialog.cellIdx) continue
+    const props = { ...changed }
+    // a size this cell already has, read back from the dialog's rounded mm, is not a new size
+    if (CELL_PROPS_ALWAYS.some((key) => key in props)) {
+      const own = dialog.wasm.getCellProperties?.(at.sec, at.ppi, at.ci, cellIdx) ?? {}
+      for (const key of CELL_PROPS_ALWAYS) if (roundedFrom(props[key], own[key])) delete props[key]
+    }
+    if (Object.keys(props).length > 0)
+      dialog.wasm.setCellProperties(at.sec, at.ppi, at.ci, cellIdx, props)
+  }
+}
+
+/** The lengths 표/셀 속성 shows in mm to one place and reads back whether or not they were touched. */
+const DIALOG_LENGTHS = [
+  ...CELL_PROPS_ALWAYS,
+  ...CELL_PADDINGS,
+  'cellSpacing',
+  'outerLeft',
+  'outerRight',
+  'outerTop',
+  'outerBottom',
+  'vertOffset',
+  'horzOffset',
+  'captionSpacing',
+  'captionWidth',
+]
+
+const roundedFrom = (value, own) =>
+  typeof value === 'number' && typeof own === 'number' && value === throughMm(own)
+
+/**
+ * Takes out of `props` the lengths the user left as they were: the dialog shows 540 as 1.9 mm and
+ * writes 539 back. Any change of a width or a margin makes the engine lay the cell's text out
+ * again, so setting only the height also rewrote the rest of the table's geometry.
+ * Called from the dialog's apply, for its cell tab and for the table (studio-hancom-cell-props-block).
+ */
+export function keepUntouchedLengths(props, shown) {
+  if (!props || !shown) return
+  // a cell that starts or stops having its own margins takes the ones the dialog shows
+  const marginsTaken = props.applyInnerMargin !== shown.applyInnerMargin
+  for (const key of DIALOG_LENGTHS) {
+    if (marginsTaken && CELL_PADDINGS.includes(key) && 'applyInnerMargin' in props) continue
+    if (roundedFrom(props[key], shown[key])) delete props[key]
   }
 }
 
@@ -3132,7 +3412,7 @@ function hancomTableRowKey(ih, e) {
   if (!(e.ctrlKey || e.metaKey) || e.altKey) return false
   const pos = ih.getCursorPosition?.()
   if (!pos) return false
-  if (cursor.isInTextBox?.() && depthOf(pos.cellPath) < 2) return false
+  if (!isTableCellPosition(ih?.wasm ?? cursor?.wasm, pos)) return false
   if (e.key === 'Enter' && !e.shiftKey) {
     e.preventDefault()
     if (ih.dispatcher?.isEnabled?.('ieum:table-insert-row-below')) {
@@ -3372,7 +3652,11 @@ function applyCellExtents(
  * block that leaves cells out or cuts through a merged cell is left alone with the reason. A table
  * inside a cell or a text box is sized the same way, through its path (nestedTableCommand).
  */
-export function equalizeTableCells(services, axis, ko) {
+export function equalizeTableCells(services, axis, ko, onMessage = undefined) {
+  const notify = (code, message) => {
+    if (typeof onMessage === 'function') onMessage(code, message)
+    else tellUser(message)
+  }
   const ih = services?.getInputHandler?.()
   const cursor = ih?.cursor
   if (!ih || !cursor) return false
@@ -3406,7 +3690,8 @@ export function equalizeTableCells(services, axis, ko) {
     )
   })
   if (leftOut) {
-    tellUser(
+    notify(
+      'non_rectangular',
       ko
         ? '빼낸 칸이 있는 블록은 크기를 같게 할 수 없습니다. 직사각형으로 골라 주세요.'
         : 'Not changed: the block leaves cells out. Select a rectangle of cells.',
@@ -3430,7 +3715,8 @@ export function equalizeTableCells(services, axis, ko) {
     cell.col <= area.endCol &&
     cell.col + cell.colSpan - 1 >= area.startCol
   if (!whole && cells.some((cell) => touches(cell, range) && !touches(cell, selected))) {
-    tellUser(
+    notify(
+      'merged_boundary',
       ko
         ? '합친 칸이 블록 경계에 걸쳐 있어 크기를 같게 하지 않았습니다. 합친 칸을 모두 넣어 골라 주세요.'
         : 'Not changed: a merged cell crosses the block’s edge. Select it whole.',
@@ -3470,7 +3756,8 @@ export function equalizeTableCells(services, axis, ko) {
       Math.abs(top - topDrawn) >= HWPUNIT_PER_PX / 2 ||
       Math.abs(bottom - bottomDrawn) >= HWPUNIT_PER_PX / 2
     ) {
-      tellUser(
+      notify(
+        'block_height_overflow',
         ko
           ? '블록 위나 블록 안의 줄이 저장된 높이보다 크게 그려져 있어 블록만 높이를 같게 할 수 없습니다. 표 전체를 골라 주세요.'
           : 'Not changed: rows at or above the block draw taller than they store. Select the whole table.',
@@ -3495,7 +3782,8 @@ export function equalizeTableCells(services, axis, ko) {
     extents = equalExtents(cells, axis === 'height' ? 'row' : 'col', 0, whole ? null : range)
   }
   if (extents === null) {
-    tellUser(
+    notify(
+      'unknown_layout',
       ko
         ? '칸들의 자리를 알 수 없어 크기를 같게 하지 않았습니다.'
         : 'Not changed: the places of the cells could not be told.',
@@ -3517,7 +3805,8 @@ export function equalizeTableCells(services, axis, ko) {
     mustFit: blockFits,
   })
   if (status === 'no room') {
-    tellUser(
+    notify(
+      'no_room',
       ko
         ? '칸의 글이 같은 높이에 들어가지 않아 높이를 같게 하지 않았습니다.'
         : 'Not changed: a cell’s text does not fit in an equal share of the block.',
@@ -4190,6 +4479,18 @@ function pageNumberDialog(ModalDialog, ko, start, onApply) {
 }
 
 /**
+ * Studio UI primitives captured when `hancomCommands` registers in `main.ts`,
+ * so plugin dialogs (such as TOC and Index dialogs) reuse the editor's native
+ * `ModalDialog` shell and `showToast` notifications without importing studio internals.
+ */
+export function getStudioModalParts() {
+  return {
+    ModalDialog: modalDialog,
+    showToast: toastSink,
+  }
+}
+
+/**
  * The commands behind the keys the studio has no command for. `locale` is the studio's, which
  * shows itself in Korean or English only; the labels show in its command palette. `studio` hands
  * over what of the studio a command builds on (the studio-hancom-commands patch passes it):
@@ -4257,6 +4558,19 @@ export function hancomCommands(locale, studio = {}) {
       canExecute: (ctx) => ctx.hasDocument && !ctx.isFormMode,
       execute(services) {
         void convertToHanja(services, { ...studio, locale })
+      },
+    },
+    {
+      id: 'ieum:workpane-find',
+      label: ko ? '찾기 작업창' : 'Find Pane',
+      shortcutLabel: 'Ctrl+F',
+      canExecute: (ctx) => ctx.hasDocument,
+      execute() {
+        globalThis.dispatchEvent?.(
+          new CustomEvent(WORKPANE_COMMAND_EVENT, {
+            detail: { action: 'open', tab: 'find', focus: true },
+          }),
+        )
       },
     },
     {
@@ -4443,6 +4757,154 @@ export function hancomCommands(locale, studio = {}) {
     })
   }
   return commands
+}
+
+const paraTargetJson = (target) => JSON.stringify(target.path)
+
+/** A paragraph the editor formats (its caret's, or each of a selection's): what it is now. */
+function headTargetState(wasm, target) {
+  if (target.kind === 'body') {
+    return {
+      props: wasm.getParaPropertiesAt(target.sec, target.para),
+      style: wasm.getStyleAt(target.sec, target.para),
+    }
+  }
+  if (target.kind === 'cell') {
+    const at = [
+      target.sec,
+      target.parentPara,
+      target.controlIdx,
+      target.cellIdx,
+      target.cellParaIdx,
+    ]
+    return { props: wasm.getCellParaPropertiesAt(...at), style: wasm.getCellStyleAt(...at) }
+  }
+  // a paragraph of a table in a table: the engine reads its shape by path, not its style
+  return {
+    props: wasm.getCellParaPropertiesAtByPath(
+      target.sec,
+      target.parentPara,
+      paraTargetJson(target),
+    ),
+    style: null,
+  }
+}
+
+function applyHeadStep(wasm, { target, style, paraLevel }) {
+  if (target.kind === 'body') {
+    if (style) wasm.applyStyle(target.sec, target.para, style.id)
+    if (paraLevel === undefined) return
+    if (wasm.getParaPropertiesAt(target.sec, target.para).paraLevel !== paraLevel) {
+      wasm.applyParaFormat(target.sec, target.para, JSON.stringify({ paraLevel }))
+    }
+    return
+  }
+  if (target.kind === 'cell') {
+    const at = [
+      target.sec,
+      target.parentPara,
+      target.controlIdx,
+      target.cellIdx,
+      target.cellParaIdx,
+    ]
+    if (style) wasm.applyCellStyle(...at, style.id)
+    if (paraLevel === undefined) return
+    if (wasm.getCellParaPropertiesAt(...at).paraLevel !== paraLevel) {
+      wasm.applyParaFormatInCell(...at, JSON.stringify({ paraLevel }))
+    }
+    return
+  }
+  if (paraLevel === undefined) return
+  wasm.applyParaFormatInCellByPath(
+    target.sec,
+    target.parentPara,
+    paraTargetJson(target),
+    JSON.stringify({ paraLevel }),
+  )
+}
+
+/**
+ * Hangul's 한 수준 증가 (delta -1) and 한 수준 감소 (delta 1) on the caret's paragraph or
+ * each paragraph of the selection, as one undo step. The studio's own read the level off a
+ * style named `개요 N` and applied `개요 N±1`: a paragraph whose level the document set any
+ * other way (on the paragraph itself, by a style of another name, a numbered paragraph, a
+ * style of the level mapping) did not move, and one that did kept a level set on itself.
+ * Here the level is the paragraph's own and the styles' own (planHeadLevelChange), and a
+ * paragraph of a mapped style moves to the style mapped to the next level.
+ *
+ * @returns {boolean} whether any paragraph moved
+ */
+export function changeHeadLevel(services, delta) {
+  const ih = services?.getInputHandler?.()
+  const wasm = services?.wasm
+  if (!ih || !wasm || (delta !== 1 && delta !== -1)) return false
+  try {
+    const targets = ih.getParaFormatTargetsAtCursor()
+    if (!Array.isArray(targets) || targets.length === 0) return false
+    const styles = wasm
+      .getStyleList()
+      .filter((style) => style.type === undefined || style.type === 0)
+    const heads = new Map()
+    const headOfStyle = (id) => {
+      if (!heads.has(id)) {
+        let head = null
+        try {
+          head = wasm.getStyleDetail(id)?.paraProps ?? null
+        } catch {
+          // a style the engine cannot describe gives no level
+        }
+        heads.set(id, head)
+      }
+      return heads.get(id)
+    }
+    const { styleMap, appStyleMap } = currentOutlineStyleMaps()
+
+    const steps = []
+    for (const target of targets) {
+      const { props, style } = headTargetState(wasm, target)
+      const byHead = () => {
+        const plan = planHeadLevelChange({
+          head: props,
+          style,
+          styles,
+          headOfStyle,
+          delta,
+          styleMap,
+        })
+        return plan.ok ? { target, style: plan.style, paraLevel: plan.toLevel - 1 } : null
+      }
+      const byMap = () => {
+        if (!style?.name) return null
+        const plan = planMappedLevelChange({
+          styleName: style.name,
+          delta,
+          styleMap,
+          appStyleMap,
+          styles,
+        })
+        return plan.ok ? { target, style: plan.style } : null
+      }
+      // an outline paragraph by its level; any other by the level its style is mapped to,
+      // and a numbered paragraph without such a style by its number level
+      const step = props?.headType === 'Outline' ? byHead() : (byMap() ?? byHead())
+      if (step) steps.push(step)
+    }
+    if (steps.length === 0) return false
+
+    const caret = ih.getCursorPosition()
+    ih.executeOperation({
+      kind: 'snapshot',
+      operationType: 'changeHeadLevel',
+      operation: (bridge) => {
+        for (const step of steps) applyHeadStep(bridge, step)
+        return { ...caret }
+      },
+    })
+    return true
+  } catch (err) {
+    console.warn('[hancom-keys] changeHeadLevel failed:', err)
+    return false
+  }
 }
 
 /** Menu items for the new commands, each after a studio item: [command, after, Korean, English]. */

@@ -1599,16 +1599,47 @@ function hostForLabel(rawUrl: string): string {
  * converted to readable text there, pages are cut at 50,000 characters and offset
  * continues a long page. The model-facing text matches the other editors.
  */
-async function readUrl(input: Record<string, unknown>): Promise<ToolExecution> {
+function resolveToolCallId(callId: string): string {
+  return callId.trim() || `tool-${Date.now()}-${Math.random().toString(36).slice(2, 8)}`
+}
+
+async function runWithToolCancel<T>(
+  callId: string,
+  signal: AbortSignal | undefined,
+  invoke: (id?: string) => Promise<T>,
+): Promise<T> {
+  if (!signal) return invoke()
+  const id = resolveToolCallId(callId)
+  const onAbort = () => {
+    void Promise.resolve(window.pdfApi.cancelToolCall?.(id)).catch(() => undefined)
+  }
+  signal.addEventListener('abort', onAbort, { once: true })
+  try {
+    return await invoke(id)
+  } finally {
+    signal.removeEventListener('abort', onAbort)
+  }
+}
+
+async function readUrl(
+  input: Record<string, unknown>,
+  callId: string,
+  signal?: AbortSignal,
+): Promise<ToolExecution> {
   const url = String(input.url ?? '').trim()
   const requestedHost = hostForLabel(url)
   if (!url) return err('url must not be empty', t('aiToolReadUrlFail', { host: requestedHost }))
+  if (signal?.aborted) {
+    return err('The read was cancelled.', t('aiToolReadUrlFail', { host: requestedHost }))
+  }
   const rawOffset = input.offset
   const offset =
     typeof rawOffset === 'number' && Number.isFinite(rawOffset)
       ? Math.max(0, Math.floor(rawOffset))
       : 0
-  const result = await window.pdfApi.readUrl(url, offset)
+  const result = await runWithToolCancel(callId, signal, (id) =>
+    id !== undefined ? window.pdfApi.readUrl(url, offset, id) : window.pdfApi.readUrl(url, offset),
+  )
   if (!result.ok) return err(result.error, t('aiToolReadUrlFail', { host: requestedHost }))
   const end = result.offset + result.text.length
   const name =
@@ -1626,10 +1657,20 @@ async function readUrl(input: Record<string, unknown>): Promise<ToolExecution> {
  * Search the web through the shared ai:web-search handler. The input, the
  * failure wording and the result text match the other editors' web_search.
  */
-async function webSearch(input: Record<string, unknown>): Promise<ToolExecution> {
+async function webSearch(
+  input: Record<string, unknown>,
+  callId: string,
+  signal?: AbortSignal,
+): Promise<ToolExecution> {
   const query = String(input.query ?? '').trim()
   if (!query) return err('query must not be empty', t('aiToolWebSearch'))
-  const r = await window.pdfApi.webSearch(query, Number(input.maxResults) || 6)
+  if (signal?.aborted) return err('The search was cancelled.', t('aiToolWebSearch'))
+  const maxResults = Number(input.maxResults) || 6
+  const r = await runWithToolCancel(callId, signal, (id) =>
+    id !== undefined
+      ? window.pdfApi.webSearch(query, maxResults, id)
+      : window.pdfApi.webSearch(query, maxResults),
+  )
   // a backend failure must not read as "no results" — the model would fabricate conclusions
   if (r.method === 'error') {
     return err(
@@ -3924,9 +3965,9 @@ export async function executePdfTool(
     case 'search_text':
       return searchText(deps, input)
     case 'web_search':
-      return webSearch(input)
+      return webSearch(input, call.id, signal)
     case 'read_url':
-      return readUrl(input)
+      return readUrl(input, call.id, signal)
     case 'goto_page': {
       const summary = t('aiToolGoto', { page: Number(input.page) })
       const r = resolvePage(deps, input.page)

@@ -65,7 +65,7 @@ export const id = {
   aiToolSheetFeatures: 'Baca status fitur lembar',
   aiToolReadCells: 'Baca sel',
   aiToolReadCellsCount: 'Baca {count} sel',
-  aiToolPropose: 'Buat pratinjau perubahan',
+  aiToolPropose: 'Terapkan perubahan lembar',
   aiToolCreateDocument: 'Buat file baru',
   aiToolCreatedDocument: '{name} dibuat',
   aiToolReadAttachment: 'Baca lampiran',
@@ -95,4 +95,13 @@ export const id = {
   aiScopeRangeTip:
     'AI membaca "kolom ini / baris ini / bagian yang dipilih" sebagai rentang ini, dan dikunci selama proses berjalan setelah Anda mengirim',
   aiScopeClearTitle: 'Hapus cakupan rentang dan gunakan seluruh lembar',
+  aiDeleteSheetConfirmTitle: 'Konfirmasi penghapusan lembar',
+  aiDeleteSheetConfirmBody:
+    'AI ingin menghapus lembar yang berisi data ({names}) dengan {cells} sel dan {visuals} objek visual. Izinkan penghapusan?',
+  aiDeleteSheetConfirmApprove: 'Izinkan hapus',
+  aiDeleteSheetConfirmCancel: 'Batal',
+  aiToolBindChartFilter: 'Tautkan filter klik bagan',
+  aiToolUnbindChartFilter: 'Putuskan filter klik bagan',
+  aiToolAddSlicer: 'Tambahkan pemotong',
+  aiToolRemoveSlicer: 'Hapus pemotong',
 } satisfies Record<keyof typeof zh, string>

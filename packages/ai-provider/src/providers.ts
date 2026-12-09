@@ -62,6 +62,16 @@ export const AI_PROVIDERS: AiProviderMeta[] = [
     needsCliPath: true,
   },
   {
+    id: 'antigravity',
+    label: 'Antigravity',
+    // Populated at runtime from `agy acp` session/new metadata. Empty leaves
+    // the choice to the CLI's own default model.
+    models: [],
+    defaultModel: '',
+    keyPlaceholder: '',
+    needsCliPath: true,
+  },
+  {
     id: 'anthropic',
     label: 'Claude',
     // current lineup per platform.claude.com models overview (2026-10-27):
@@ -267,10 +277,15 @@ export const AI_PROVIDERS: AiProviderMeta[] = [
   },
   {
     id: 'upstage',
-    label: 'Solar',
-    // GET api.upstage.ai/v1/models (2026-10-21); every id here answered a
+    label: 'Upstage Solar',
+    // GET api.upstage.ai/v1/models (2026-10-21); every id there answered a
     // tool call. Pro4 is the flagship, Mini4 the fast, cheap tier.
-    models: ['solar-pro4', 'solar-pro3', 'solar-mini4'],
+    // Mini 4.5 Preview (released 2026-11-23) is missing from that list, so it
+    // is named here: Upstage's model page lists tool calling, and it answered
+    // a chat in the app when typed in by hand (2026-11-26). From 2026-12-03
+    // Upstage routes the preview id to `solar-mini-4-5`, listed here under
+    // that id (see RETIRED_MODELS).
+    models: ['solar-pro4', 'solar-pro3', 'solar-mini-4-5', 'solar-mini4'],
     defaultModel: 'solar-pro4',
     keyPlaceholder: 'up_...',
   },
@@ -653,18 +668,34 @@ export function headlessSubscriptionOn(
 }
 
 /**
- * Providers that run on the user's subscription, in the order `auto` tries
- * them. ChatGPT reached directly comes before Codex: both draw on the same
- * ChatGPT plan, and the direct one starts no program and has no shell tool.
+ * Providers that run on the user's subscription, in `auto` preference order
+ * for interactive surfaces (Basic AI Panel and Agent Mode).
+ * `AI_BRAIN_SUBSCRIPTION_PROVIDERS` (= `AI_BATCH_SUBSCRIPTION_PROVIDERS`) is
+ * the subset allowed for non-interactive batch jobs (PDF/EPUB document jobs)
+ * and headless CLI commands; Antigravity runs strictly interactively via ACP.
  */
 export const AI_SUBSCRIPTION_PROVIDERS: readonly AiSubscriptionProviderId[] = [
   'claude-code',
   'chatgpt',
   'codex',
+  'antigravity',
 ]
 
+/** Subscription providers eligible for batch jobs and headless single-turn calls */
+export const AI_BRAIN_SUBSCRIPTION_PROVIDERS: readonly AiSubscriptionProviderId[] = [
+  'claude-code',
+  'chatgpt',
+  'codex',
+]
+
+export const AI_BATCH_SUBSCRIPTION_PROVIDERS = AI_BRAIN_SUBSCRIPTION_PROVIDERS
+
 /** The subscription providers behind a vendor CLI */
-export const AI_SUBSCRIPTION_CLIS: readonly AiSubscriptionCliId[] = ['claude-code', 'codex']
+export const AI_SUBSCRIPTION_CLIS: readonly AiSubscriptionCliId[] = [
+  'claude-code',
+  'codex',
+  'antigravity',
+]
 
 /** A subscription provider behind a vendor CLI (found, installed, updated and signed in through the program) */
 export function isSubscriptionCli(id: unknown): id is AiSubscriptionCliId {
@@ -678,7 +709,11 @@ export function isSubscriptionCli(id: unknown): id is AiSubscriptionCliId {
  */
 export function sanitizeMeteredAccepted(stored: unknown): Record<AiSubscriptionCliId, boolean> {
   const raw = isRecord(stored) ? stored : {}
-  return { 'claude-code': raw['claude-code'] === true, codex: raw.codex === true }
+  return {
+    'claude-code': raw['claude-code'] === true,
+    codex: raw.codex === true,
+    antigravity: raw.antigravity === true,
+  }
 }
 
 /**
@@ -726,6 +761,7 @@ const KNOWN_SETTINGS_FIELDS: Record<keyof AiSettings | keyof LegacyAiSettings, t
   subscriptionNoticeVersion: true,
   pdfSendNoticeSeen: true,
   internetTools: true,
+  skipAddressCheck: true,
   apiKey: true,
   model: true,
   baseUrl: true,
@@ -818,6 +854,8 @@ const RETIRED_MODELS: Partial<Record<AiProviderId, Record<string, string>>> = {
   openrouter: {
     'nvidia/nemotron-3-super-120b-a12b:free': 'nvidia/nemotron-3-ultra-550b-a55b:free',
   },
+  // the preview id Upstage has routed to the released model since 2026-12-03
+  upstage: { 'solar-mini-4-5-preview': 'solar-mini-4-5' },
 }
 
 /**
@@ -1000,6 +1038,9 @@ export function resolveAiSettings(stored: unknown, defaults: AiSettings): AiSett
         : 0,
     ...((settings.internetTools ?? defaults.internetTools) === false
       ? { internetTools: false }
+      : {}),
+    ...((settings.skipAddressCheck ?? defaults.skipAddressCheck) === true
+      ? { skipAddressCheck: true }
       : {}),
     // clamped on read: a hand-edited settings file with an absurd cap must not be
     // forwarded to the endpoint verbatim

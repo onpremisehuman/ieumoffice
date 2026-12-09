@@ -210,6 +210,27 @@ describe('read_topic', () => {
 })
 
 describe('edit_map', () => {
+  it('refuses to replace or remove a hidden link and still applies the rest of the batch', async () => {
+    const r = await rigOf(richSheet())
+    const out = await editMap(
+      r.host,
+      {
+        edits: [
+          { op: 'set_link', id: IDS.b, link: 'https://example.org/' },
+          { op: 'set_link', id: IDS.b, link: null },
+          { op: 'set_title', id: IDS.b, title: 'Renamed' },
+        ],
+      },
+      null,
+    )
+    expect(out.output).toContain('1 of 3 edit(s) applied')
+    expect(out.output.match(/set_link FAILED.*hidden link/g)).toHaveLength(2)
+    expect(findTopic(r.sheet(1).rootTopic, IDS.b)).toMatchObject({
+      title: 'Renamed',
+      href: `xmind:#${IDS.a}`,
+    })
+  })
+
   it('checks each edit on its own: invalid ones fail with a reason, the rest apply', async () => {
     const r = await rigOf(richSheet())
     const out = await editMap(

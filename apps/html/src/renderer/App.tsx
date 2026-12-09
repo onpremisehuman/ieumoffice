@@ -20,6 +20,7 @@ import {
   onAiRailClick,
   presentationKeyOf,
   rememberAiPanelOpen,
+  shortcutLetterOf,
   skillTemplateText,
   templateDocumentOf,
   useAiSidebarEnabled,
@@ -27,13 +28,38 @@ import {
   useSplitPaneRole,
   createZoomWheelClassifier,
   wheelZoomStepPercent,
+  printLayoutText,
+  VersionTimelineDrawer,
+  tweaksText,
+  versionTimelineText,
+  type DrawerVersionEntry,
   type TemplateDocument,
 } from '@genoffice/ui'
+import '@genoffice/ui/tweaks-panel.css'
+import { createDefaultOptions } from '@genoffice/print-layout/plan'
+import {
+  VERSION_TIMELINE_BRIDGE_KEY,
+  type VersionTimelineBridge,
+} from '@genoffice/electron-utils/version-timeline-channels'
+import {
+  DEFAULT_HTML_TWEAKS,
+  buildHtmlTweaksPatch,
+  buildHtmlTweaksResetPatch,
+  type HtmlTweaksState,
+} from './tweaks/html-tweaks'
+import { HtmlTweaksPanel } from './tweaks/HtmlTweaksPanel'
+import { HtmlTimelineAdapter } from './timeline/html-timeline-adapter'
 import {
   pollUntilReady,
   runHeadlessRendererExport,
 } from '@genoffice/electron-utils/headless-export'
 import { useI18n } from './i18n/locale'
+import { htmlTemplatesText, practicalTemplateLabel } from './i18n/strings-templates'
+import {
+  PRACTICAL_HTML_TEMPLATES,
+  findPracticalHtmlTemplate,
+  type PracticalHtmlTemplateId,
+} from './templates/practical-templates'
 import { parseDocText, serializeDocText, type Envelope } from './document/envelope'
 import {
   SourceEditor,
@@ -1196,6 +1222,23 @@ export default function App() {
     replaceAll(documentSkeleton(lang), false)
   }, [lang, replaceAll])
 
+  /** apply one of the 5 offline 1-page practical HTML templates (works in AI-OFF mode too) */
+  const applyPracticalTemplate = useCallback(
+    (id: PracticalHtmlTemplateId) => {
+      const tpl = findPracticalHtmlTemplate(id)
+      if (!tpl) return
+      if (
+        !isDocEmpty(textRef.current) &&
+        !window.confirm(htmlTemplatesText(lang, 'templatesReplaceConfirm'))
+      ) {
+        return
+      }
+      selectSidRef.current?.(null, {})
+      replaceAll(tpl.html, false)
+    },
+    [lang, replaceAll],
+  )
+
   /** ribbon Insert menu: a starter element after the selection (or at the end of the body), then straight into editing */
   const insertElement = async (kind: InsertKind, opts: InsertOptions = {}) => {
     let imageSrc: string | undefined
@@ -1583,6 +1626,7 @@ export default function App() {
           setSaveState(saved ? 'saved' : 'idle')
           if (!saved) window.htmlApi.setDirty(true)
           pushPreview(adopted.liveText)
+          void timelineAdapterRef.current?.record('save').then(() => refreshTimelineRef.current())
           return true
         }
         // external-modified: the main process already prompted (or the autosave
@@ -1681,17 +1725,108 @@ export default function App() {
 
   // Shell menu Print / ⌘P / the tab menu open the print dialog first (decision
   // 0141). All pages with nothing changed there is runPrint as before.
-  const [printDialogOpen, setPrintDialogOpen] = useState(false)
-  const openPrintDialog = useCallback(() => {
+  const [printDialogState, setPrintDialogState] = useState<{ initialDestination?: string } | null>(
+    null,
+  )
+  const printDialogOpen = printDialogState !== null
+  const [tweaksOpen, setTweaksOpen] = useState(false)
+  const [tweaksState, setTweaksState] = useState<HtmlTweaksState>(DEFAULT_HTML_TWEAKS)
+  const tweaksBaselineRef = useRef<string | null>(null)
+  const [timelineOpen, setTimelineOpen] = useState(false)
+  const [timelineEntries, setTimelineEntries] = useState<DrawerVersionEntry[]>([])
+  const timelineAdapterRef = useRef<HtmlTimelineAdapter | null>(null)
+  const refreshTimelineRef = useRef<() => void>(() => {})
+
+  const htmlTimelineAdapter = useMemo(() => {
+    const bridge = (window as unknown as Record<string, VersionTimelineBridge | undefined>)[
+      VERSION_TIMELINE_BRIDGE_KEY
+    ]
+    return new HtmlTimelineAdapter(bridge, {
+      docKey: path || 'html_untitled',
+      getHtml: () => textRef.current,
+      applyRestorePatch: (patch) => {
+        flushPending()
+        const base = textRef.current
+        editorRef.current?.applyPatches([patch], false)
+        commitText(applyPatches(base, [patch]), true)
+      },
+    })
+  }, [path, commitText, flushPending])
+  timelineAdapterRef.current = htmlTimelineAdapter
+
+  const refreshTimeline = useCallback(() => {
+    void htmlTimelineAdapter.list().then((items) => setTimelineEntries(items))
+  }, [htmlTimelineAdapter])
+  refreshTimelineRef.current = refreshTimeline
+
+  useEffect(() => {
+    if (timelineOpen) refreshTimeline()
+  }, [timelineOpen, refreshTimeline])
+
+  const openTweaks = useCallback(() => {
+    tweaksBaselineRef.current = textRef.current
+    setTweaksOpen(true)
+  }, [])
+
+  const applyTweaksState = useCallback(
+    (next: HtmlTweaksState) => {
+      setTweaksState(next)
+      flushPending()
+      const base = textRef.current
+      const patch = buildHtmlTweaksPatch(base, next)
+      editorRef.current?.applyPatches([patch], false)
+      commitText(applyPatches(base, [patch]), true)
+    },
+    [commitText, flushPending],
+  )
+
+  const resetTweaks = useCallback(() => {
+    setTweaksState(DEFAULT_HTML_TWEAKS)
+    if (tweaksBaselineRef.current === null) return
+    flushPending()
+    const base = textRef.current
+    const patch = buildHtmlTweaksResetPatch(base, tweaksBaselineRef.current)
+    editorRef.current?.applyPatches([patch], false)
+    commitText(applyPatches(base, [patch]), true)
+  }, [commitText, flushPending])
+  const openPrintDialog = useCallback((initialDestination?: string) => {
     // the system dialog of a print already under way is modal: no second print
     if (statusRef.current !== 'ready' || printingRef.current) return
-    setPrintDialogOpen(true)
+    setPrintDialogState({ initialDestination })
   }, [])
-  const closePrintDialog = useCallback(() => setPrintDialogOpen(false), [])
+  const closePrintDialog = useCallback(() => setPrintDialogState(null), [])
   const printDocumentText = useCallback(() => {
     flushPending()
     return serializeDocText({ text: textRef.current, envelope: envelopeRef.current })
   }, [flushPending])
+  const runQuickPrint = useCallback(
+    async (printerLabel: string) => {
+      if (statusRef.current !== 'ready' || printingRef.current) return
+      setNotice(printLayoutText(lang, 'quickPrintSending', { printer: printerLabel }))
+      const result = await window.htmlApi.printLayout.print({
+        options: createDefaultOptions(),
+        editor: {
+          html: printDocumentText(),
+          suggestedName:
+            pathRef.current?.replace(/^.*[/\\]/, '').replace(/\.html?$/i, '') ||
+            deriveAutoFileName(textRef.current) ||
+            t('untitled'),
+        },
+        job: { deviceName: '', copies: 1, collate: true, duplex: 'simplex' },
+      })
+      if (result.ok) {
+        setNotice(printLayoutText(lang, 'quickPrintSent', { printer: printerLabel }))
+      } else if (!('aborted' in result)) {
+        setNotice(t('printFailed', { error: result.error }))
+      }
+    },
+    [lang, printDocumentText, t],
+  )
+  const getPrintPageCount = useCallback(async () => {
+    if (statusRef.current !== 'ready') return null
+    const res = await window.htmlApi.printJobPages({ html: printDocumentText() })
+    return res.ok ? res.pages.length : null
+  }, [printDocumentText])
   const printSuggestedName = useCallback(
     () =>
       pathRef.current?.replace(/^.*[/\\]/, '').replace(/\.html?$/i, '') ||
@@ -1778,7 +1913,7 @@ export default function App() {
     })
     const onKeyDown = (event: KeyboardEvent) => {
       if (!(event.metaKey || event.ctrlKey) || event.altKey) return
-      const key = event.key.toLowerCase()
+      const key = shortcutLetterOf(event) ?? event.key.toLowerCase()
       if (key === 's') {
         event.preventDefault()
         void doSave(event.shiftKey ? 'saveAs' : 'save')
@@ -2078,6 +2213,7 @@ export default function App() {
         onMath={() => openMathRef.current()}
         onInsertSkeleton={insertSkeleton}
         canInsertSkeleton={canvasMode === 'edit' && isDocEmpty(textRef.current)}
+        onApplyTemplate={applyPracticalTemplate}
         onAiPreset={(text) => {
           flushPending()
           setAiOpen(true)
@@ -2085,6 +2221,12 @@ export default function App() {
         }}
         canvasMode={canvasMode}
         onPresent={startPresent}
+        onOpenPrintDialog={openPrintDialog}
+        onQuickPrint={runQuickPrint}
+        listPrinters={window.htmlApi?.printLayout?.listPrinters}
+        quickPrintPrefStore={window.htmlApi?.printLayout}
+        getPrintPageCount={getPrintPageCount}
+        onQuickPrintNotice={setNotice}
       />
 
       <div className="app-main">
@@ -2120,6 +2262,12 @@ export default function App() {
               onQueueConsume={queueConsume}
               onCollapse={() => setAiOpen(false)}
               marksShown={aiMarksShown}
+              onOpenTweaks={openTweaks}
+              onAiDoneRecord={(summary) =>
+                void htmlTimelineAdapter
+                  .record('ai', { promptSummary: summary })
+                  .then(() => refreshTimeline())
+              }
             />
           </div>
         )}
@@ -2190,6 +2338,37 @@ export default function App() {
                   onLoad={onPreviewLoad}
                   draft={draftHtml}
                 />
+                {canvasMode === 'edit' && view !== 'source' && isDocEmpty(text) && !draftHtml && (
+                  <div className="html-blank-templates" data-testid="html-blank-templates">
+                    <div className="html-blank-templates-panel">
+                      <h2 className="html-blank-templates-title">
+                        {htmlTemplatesText(lang, 'templatesTitle')}
+                      </h2>
+                      <p className="html-blank-templates-subtitle">
+                        {htmlTemplatesText(lang, 'templatesSubtitle')}
+                      </p>
+                      <div className="html-blank-templates-grid">
+                        {PRACTICAL_HTML_TEMPLATES.map((tpl) => {
+                          const label = practicalTemplateLabel(lang, tpl.id)
+                          return (
+                            <button
+                              key={tpl.id}
+                              type="button"
+                              className="html-blank-template-card"
+                              data-template-id={tpl.id}
+                              onClick={() => applyPracticalTemplate(tpl.id)}
+                            >
+                              <span className="html-blank-template-card-title">{label.title}</span>
+                              <span className="html-blank-template-card-summary">
+                                {label.summary}
+                              </span>
+                            </button>
+                          )
+                        })}
+                      </div>
+                    </div>
+                  </div>
+                )}
                 {canvasMode === 'present' && (
                   <button
                     type="button"
@@ -2311,6 +2490,22 @@ export default function App() {
               {pageSetup && paperReport && (
                 <span className="status-item">{t('pageCount', { n: paperReport.pages })}</span>
               )}
+              <button
+                type="button"
+                className="status-item"
+                aria-pressed={tweaksOpen}
+                onClick={() => (tweaksOpen ? setTweaksOpen(false) : openTweaks())}
+              >
+                {tweaksText(lang, 'title')}
+              </button>
+              <button
+                type="button"
+                className="status-item"
+                aria-pressed={timelineOpen}
+                onClick={() => setTimelineOpen((v) => !v)}
+              >
+                {versionTimelineText(lang, 'title')}
+              </button>
               <Dropdown
                 className="device-dd"
                 value={device}
@@ -2351,6 +2546,33 @@ export default function App() {
             </div>
           </footer>
         </div>
+        {tweaksOpen && (
+          <HtmlTweaksPanel
+            lang={lang}
+            value={tweaksState}
+            onChange={applyTweaksState}
+            onReset={resetTweaks}
+            onClose={() => setTweaksOpen(false)}
+          />
+        )}
+        <VersionTimelineDrawer
+          open={timelineOpen}
+          lang={lang}
+          entries={timelineEntries}
+          onSaveCheckpoint={async (label) => {
+            await htmlTimelineAdapter.record('checkpoint', { label })
+            refreshTimeline()
+          }}
+          onRestore={async (entry) => {
+            await htmlTimelineAdapter.restore(entry.id)
+            refreshTimeline()
+          }}
+          onDelete={async (entry) => {
+            await htmlTimelineAdapter.deleteEntry(entry.id)
+            refreshTimeline()
+          }}
+          onClose={() => setTimelineOpen(false)}
+        />
       </div>
       {aiOn && askTarget && askMode && canvasMode !== 'present' && (
         <AiAskPopover
@@ -2402,6 +2624,7 @@ export default function App() {
           api={window.htmlApi}
           documentText={printDocumentText}
           suggestedName={printSuggestedName}
+          initialDestination={printDialogState?.initialDestination}
           onPlainPrint={() => void runPrint()}
           onClose={closePrintDialog}
           onNotice={setNotice}

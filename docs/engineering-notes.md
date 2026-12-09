@@ -1,5 +1,10 @@
 # 알아 두지 않으면 걸리는 것
 
+## 슬라이드 디자인 견본과 글자 그라디언트
+
+- 글자 그라디언트가 문단을 나눈 뒤 사라지면 새 런의 XML을 확인한다. 런 수나 문단의 구조가 바뀌면 엔진이 런을 다시 쓰므로 원본 XML만으로 효과를 보존할 수 없다. 그라디언트가 남는 경우와 사용자가 단색을 골라 바꾸는 경우를 각각 저장·재열기로 확인한다.
+- 디자인 견본마다 PPTX를 만들어 다시 읽고 배치를 검사한다. 여러 팩을 하나의 테스트에서 차례로 검사하면 Windows에서 CPU를 함께 쓰는 검증이 시작될 때 테스트 제한 시간을 넘길 수 있다. 팩별 테스트로 나눠 역할과 언어마다 같은 검사를 수행한다.
+
 ## 빌드와 실행
 
 - **편집기 뒷단을 고쳤는데 아무 변화가 없다.** `apps/*/src/main`의 코드는 껍데기 앱을 빌드할 때 함께 묶인다. 고친 뒤 껍데기 앱을 다시 빌드하지 않으면 예전 코드가 그대로 돈다. 오류도 나지 않는다. → `npm run build -w @genoffice/shell` 후 실행해 확인한다.
@@ -7,11 +12,16 @@
 - **설치본이 켜자마자 죽는다.** 앱의 `dependencies`에 넣은 작업 공간 패키지를 `externalizeDepsPlugin`의 `exclude`에 넣지 않았을 때다. 개발 모드에서는 멀쩡하다. → 둘을 함께 고친다.
 - **`npm run lint`가 수천 건의 구문 오류를 낸다.** 저장소 안에 다른 작업 사본(작업 트리)을 두면 그 안의 tsconfig까지 읽혀서 그렇다. → 그 폴더를 빼고 돌린다(`npx eslint . --ignore-pattern "<폴더>/**"`).
 - **`cargo`를 못 찾는다.** 이 PC에서는 Rust가 설치돼 있어도 PATH에 없다. → `export PATH="$HOME/.cargo/bin:$PATH"`.
-- **설치 파일 만들기가 엑셀 처리 프로그램을 못 찾고 멈춘다.** 빌드 설정은 `apps/sheets/native/xlsx-engine/target/x86_64-pc-windows-gnu/release/xlsx-sidecar.exe`를 찾는데, 이 PC의 Rust 빌드는 `target/release/`에 만든다. → 만들기 전에 그 파일을 앞의 경로로 복사한다.
+- **설치 파일 만들기가 엑셀 처리 프로그램을 못 찾고 멈춘다.** 빌드 설정은 `apps/sheets/native/xlsx-engine/target/x86_64-pc-windows-gnu/release/xlsx-sidecar.exe`를 찾는데, 이 PC의 Rust 빌드는 `target/release/`에 만든다. → 만들기 전에 그 파일을 앞의 경로로 복사한다. 반면 `ieum-parse-sidecar.exe`는 `packages/file-parse/native/parse-sidecar/target/release/`를 그대로 읽으므로 복사할 필요가 없다(`GENOFFICE_WIN_ARM64=1`일 때만 `target/aarch64-pc-windows-msvc/release/`).
+- **`ieum-parse-sidecar`를 `cargo build`로 직접 빌드하면 Windows에서 `VCRUNTIME140.dll` 의존이나 로컬 경로가 남는다.** `CARGO_ENCODED_RUSTFLAGS`를 설정하면 `.cargo/config.toml`의 `rustflags`가 덮어씌워지기 때문이다. → 항상 `npm run native:build -w @genoffice/file-parse`(`scripts/build-sidecar.mjs`)로 빌드한다. 이 스크립트가 `--remap-path-prefix`, Windows MSVC 정적 CRT(`-C target-feature=+crt-static`), `/PDBALTPATH:%_PDB%`, 로컬 경로 누출 검사를 한꺼번에 적용한다.
+- **`packages/hwp5-wasm`의 Rust 코드를 고쳤는데 시험이 `manifest.json` 불일치로 실패한다.** 일반 빌드와 CI는 `wasm-pack`을 돌리지 않고 커밋된 `pkg/`를 그대로 쓰며, `tests/freshness.test.ts`가 소스 SHA-256과 `pkg/manifest.json`의 일치를 강제한다. → Rust 소스나 `Cargo.toml`·`Cargo.lock`을 고쳤으면 `node tools/build-hwp5-wasm.mjs`로 `pkg/`와 `manifest.json`을 다시 만들고 함께 커밋한다.
 - **설치본(`release/win-unpacked`)을 띄우면 아무 창 없이 바로 끝난다.** 설치된 이음오피스가 켜져 있으면, 설치본은 같은 데이터 폴더와 단일 실행 잠금을 쓰므로 바로 끝나고 실행 인자를 켜져 있는 앱에 넘긴다. 설치본은 `GENOFFICE_USER_DATA`를 일부러 듣지 않는다. → 사용자의 앱을 끄지 말고 `--user-data-dir=<임시 폴더>`를 붙여 띄운다(Playwright `electron.launch`의 `args`에도 같다).
 - **WebAssembly 파일을 찾는 코드가 개발 실행에서만 맞다.** 묶어 빌드한 코드 옆에는 `node_modules`가 없다. 단위 테스트는 `node_modules`에서 돌아 이 차이를 보지 못한다. → 새 WebAssembly 의존성은 `extraResources`로 `resources/wasm`에 넣고, 빌드한 앱(가능하면 설치본)에서 한 번 돌려 본다.
 - **설치 파일 만들기가 GitHub에 올리려다 실패한다.** 빌드 설정에 릴리스 올리기 대상이 항상 들어 있다. → `npm run dist:win -- -- --publish never`. `--`를 두 번 써야 인자가 끝까지 전달된다.
-- **새로 띄우는 창이 빈 채로 뜬다.** 껍데기 앱의 별도 창(드라이브 고르기, 문서 고르기)은 `apps/shell/electron.vite.config.ts`의 preload 목록과 renderer 입력 목록 양쪽에 넣어야 한다. 한쪽만 넣으면 화면이 비어 나오고 오류도 잘 보이지 않는다. → 개발 모드에서도 다시 빌드한 뒤 확인한다.
+- **새로 띄우는 창이 빈 채로 뜬다.** 껍데기 앱의 별도 창(드라이브 고르기, 문서 고르기, 전역 빠른 전환기 `quick-switcher`)은 `apps/shell/electron.vite.config.ts`의 preload 목록과 renderer 입력 목록 양쪽에 넣어야 한다. 한쪽만 넣으면 화면이 비어 나오고 오류도 잘 보이지 않는다. → 개발 모드에서도 다시 빌드한 뒤 확인한다.
+- **기본 스킬에 선언한 공용 품질 조각(`ieum-craft`)이 설치본에서 비어 있다.** `apps/shell/resources/builtin-craft/`는 `apps/shell/electron-builder.cjs`의 `extraResources`에 등록돼 있어야 설치본의 `resources/builtin-craft`로 복사된다.
+- **공용 UI에 새 CSS 파일을 더했는데 다크 테마 검사나 토큰 시험이 깨진다.** `packages/ui/src/tokens.css`의 새 토큰은 `:root`, `[data-theme='dark']`, `@media (prefers-color-scheme: dark)` 세 블록에 모두 같은 이름으로 정의하고, 신규 공용 CSS 파일은 `packages/ui/tests/ai-panel-tokens.test.ts` 검사 목록에 함께 등록해 raw hex/rgb 혼입을 막는다.
+- **슬라이드 발표자 노트 분리나 덱 구조를 손본 뒤 `page-system-prompt.test.ts`가 실패한다.** `apps/slides/tests/fixtures/page-system-prompt.baseline.json`은 옵션 미선택(발표자 노트 분리 꺼짐, 덱 구조 미지정) 시 바이트 동일성을 강제한다. 기본값일 때는 프롬프트 문자열에 한 글자도 덧붙이지 않는다.
 - **preload에서 `@genoffice/electron-utils` 루트를 가져오면 실행 직후 죽는다.** 루트 진입점은 Electron에 묶여 있다. 문서 고르기 다리(`doc-attach-bridge`)와 채널(`doc-attach-channels`)처럼 preload가 쓰는 모듈은 `package.json`의 `exports`에 하위 경로로 내보낸 것으로만 가져온다.
 - **화면(renderer)에서 `@genoffice/file-parse`를 값으로 가져올 수 없다.** Node에 묶여 있다. 첨부할 수 있는 형식 목록을 화면에도 보여야 하면, 그림 확장자 목록처럼 각 앱의 몫으로 둔다. 값은 편집기마다 같게 맞춘다(결정 0035).
 
@@ -48,6 +58,10 @@
 - **Ollama의 `capabilities` 배열이 없으면 도구·이미지를 모르는 것으로 둔다.** 배열이 있는데 `tools`/`vision`이 빠져 있을 때만 `false`다. `/api/show`의 최대 문맥과 `/api/ps`의 실제 적재 문맥이 다를 수 있으므로, 프로필에는 실제 적재 값을 `contextLength`, 최대를 `maxContextLength`로 둔다.
 - **문맥 확인은 실행 단위다.** `AgentLoop`는 실행마다 새 `runId`를 만들고, PDF·EPUB 문서 작업은 `createModelCall` 하나가 `contextGate` 하나를 쥔다. 확인을 통로마다 새로 만들면 같은 작업에서 여러 번 묻는다. 거절은 `context-limit`이고 모델을 부르지 않는다. PPT 덱 만들기(`runLlmAttempt`)는 `ai:stream`을 바로 불러 전송부를 거치지 않으므로 `apps/slides/src/renderer/ai/deck-context-gate.ts`가 루프의 중단 신호를 실행 단위로 삼아 같은 확인을 한다.
 - **도구를 끈 모델이 도구 호출을 낼 수 있다.** `tools: false`면 요청에 도구를 싣지 않고, 모델이 그래도 호출을 내면 루프가 실행하지 않고 버린다. 버린 호출은 "전달된 것"으로 세어 같은 턴을 다시 보내지 않는다.
+- **프록시 환경에서 로컬 AI(`localhost`, `127.0.0.1`, `::1`, `NO_PROXY`) 요청이 전부 타임아웃된다.** `setGlobalDispatcher(new ProxyAgent(proxyUrl))`를 그대로 쓰면 undici가 루프백과 `NO_PROXY`까지 외부 프록시로 보낸다. → 메인 프로세스 4개 진입점(`apps/shell`, `apps/sheets`, `apps/slides`, `packages/cli`)은 모두 `@genoffice/electron-utils/proxy-dispatcher`의 `installProxyRoutingDispatcher`로 전역 디스패처를 설치하고, 동시에 `@genoffice/ai-provider`의 `setAiProxyRouteResolver`에 `dispatcher.routeFor`를 등록한다. 원격 호스트는 프록시를 타면서 `fetchWithSsrfGuard`의 SSRF 차단을 유지하고, 루프백·`NO_PROXY`는 직접 `Agent`로 우회된다.
+- **새 빈 스프레드시트(`lazy` 모드)에 데이터를 붙여넣었는데 AI `read_range`가 빈 시트 오류를 낸다.** 새 빈 `.xlsx`는 파일 기준 `rowCount: 0, columnCount: 0`이라 `lazySheetScreenExtent`만 보면 사용자가 붙여넣은 뒤에도 범위가 0×0으로 남는다. → AI 컨텍스트와 범위 검사는 `apps/sheets/src/renderer/ai/workbook-readers.ts`의 `effectiveLazySheetExtent`로 파일 범위·편집 기록(`editJournal.cells`, `bulkConstantFills`)·수식 모드 라이브 셀의 합집합을 계산하고, `ensureRangeLoaded`는 파일 범위 밖의 세션 편집 구간을 사이드카에 묻지 않고 통과시킨다.
+- **엑셀 차트 클릭 필터와 슬라이서를 저장한 `.xlsx`를 Microsoft Excel에서 열면 이름 관리자에 `_ieum_*` 이름이 보인다.** 원본 문서 엔진을 수정하지 않고 재열기 자동 복원을 제공하기 위한 의도된 동작이다. 표준 `<definedNames>`에 유효 Excel 문자열 리터럴 JSON(`v: 1`)으로 저장하며, 이음오피스 내부 이름 관리자(`NameManagerDialog`)·수식 이름 목록·AI 원시 이름 목록에서는 `isInternalBindingDefinedName`으로 숨긴다.
+- **A2UI v1.0 질문 카드의 관대 보정(`prepareToolInput`)은 스키마 검증 직전에 돈다.** `AgentLoop`가 `missingRequiredFields`·`invalidArgumentFields`를 검사하기 전에 `skill.prepareToolInput`을 호출해 `version`·`catalogId`·`createSurface` 래퍼·`dataModel` 초기값·`ChoicePicker` 배열·`root.children`을 무손실 보정한다. 새 `AgentSkill` 감싸개를 추가할 때는 `prepareToolInput`을 반드시 안쪽 스킬로 위임해야 보정이 빠지지 않는다. 검증 실패 단계에는 `hiddenFromSteps: true`가 붙어 이후 재시도가 성공하면 사용자 단계 목록에 빨간 실패 줄이 남지 않는다.
 
 ## 웹 읽기 (`read_url`)
 
@@ -99,6 +113,7 @@
 - **한국 프로그램이 만든 PDF에서 글꼴 이름이 깨진다.** PDFium의 `FPDFFont_GetBaseFontName`은 PDF 이름의 바이트를 그대로 돌려주고, 한국 프로그램은 이름을 CP949로 적는다(`/#B9#D9#C5#C1`). UTF-8로 읽으면 `�`만 남아 이름이 같은 글꼴도, 비슷한 글꼴도 찾지 못한다. → `src/shared/font-classes.ts`의 `decodeFontName`으로 UTF-8 → CP949 → Latin-1 순으로 푼다. PDF.js는 같은 이름을 바이트당 한 글자로 주므로 화면 쪽은 `redecodeByteString`을 거친다.
 - **글꼴이 들어 있지 않은 PDF에서 PDFium의 글꼴 정보 일부는 문서의 것이 아니다.** `FPDFFont_GetFamilyName`은 PDFium이 대신 그린 글꼴 이름(`Chrome Serif MM`, `Chrome Sans MM`)을 주고, `FPDFFont_GetWeight`는 글꼴 설명의 `FontWeight`를 반영하지 않는다(시험 2026-11-07, 700을 적어도 400). 글자 폭이 모두 같으면 Flags에 고정폭 비트가 더해진다. → 비슷한 글꼴은 이름, 넣어 둔 글꼴의 OS/2, Flags의 바탕·붓글씨 비트로 고르고, 고정폭 비트는 라틴 글자에만 믿는다.
 - **배율이 걸린 PDF 양식을 채워 저장·인쇄하면 기존 글자가 굵고 크게 변한다.** 한컴·Word·GDI가 만든 PDF는 쪽 전체에 `0.12 0 0 0.12 0 0 cm`(600 DPI) 같은 CTM 배율을 두고 `2 Tr`(채우기+외곽선)로 굵은 글자를 그린다. PDFium의 `FPDFPage_GenerateContent`는 도형에는 `cm` 배율을 남기지만, 글자 객체는 평행이동만 `cm`에 두고 배율을 `Tm`으로 옮기면서 선 두께(`w`·ExtGState `/LW`)를 줄이지 않는다. PDF 규격상 글자 외곽선 두께는 `Tm`이 아니라 `cm`의 배율을 타므로 외곽선이 `1/배율`배(600 DPI에서 8.33배) 부풀어 오른다. → 양식 채우기(글자 위 `insertImage`)는 `image-edit.ts`가 원본 내용 스트림을 다시 쓰지 않고 `q…Q`로 감싸 뒤에 붙인다. `FPDFPage_GenerateContent`를 거치는 경로(`text-edit.ts`, `image-edit.ts`, `redaction.ts`)는 모두 `stroke-ctm.ts`의 `createStrokeCtmFixer`로 편집 전에 원본 스트림의 CTM 배율만큼 외곽선 두께를 맞추고, ExtGState `/LW`를 물려받은 글자 블록은 저장 뒤 `/LW`를 뺀 사본으로 바꾼다.
+- **스캔 PDF를 열면 자동 OCR이 도는 동안 스크롤과 입력이 수 초씩 멈춘다.** PDF 편집기 메인 프로세스의 페이지 OCR(`apps/pdf/src/main/ocr.ts`)이 OS OCR 도우미(`win-ocr.exe`·`vision-ocr`)를 `spawnSync`로 부르면, 쪽마다 1~3초 넘게 Electron 메인 프로세스(= 브라우저 UI 스레드)가 막혀 창 전체의 휠·입력이 밀린다. → 메인 프로세스에서는 OCR 도우미를 `spawnSync`로 실행하지 않고 비동기 `spawn`(`windowsHide: true`)과 단일 동시성 대기열로 실행하며, `will-quit`·`exit`에서 살아 있는 도우미를 끝낸다. `packages/pdf2docx`의 동기 `OcrEngine`(`spawnSync`)은 변환 파이프라인용이라 그대로 두되, 셸의 PDF → 워드·파워포인트·엑셀 내보내기도 `pdf-structure`의 별도 `utilityProcess`(`convertDoc` 작업)에서 실행해 메인 프로세스를 막지 않는다.
 
 ## 마크다운 인쇄
 
@@ -111,6 +126,8 @@
 - **공용 인쇄 코드를 고쳤더니 엑셀 형 검사만 실패한다.** 엑셀 편집기는 `exactOptionalPropertyTypes`·`noUncheckedIndexedAccess`로 컴파일하고, `@genoffice/ui`와 `print-arranged`를 거쳐 공용 인쇄 코드를 끌어온다. → 공용 인쇄 코드의 선택 속성은 `| undefined`를 받게 쓰고, 배열 읽기는 `at()`처럼 확인하는 도우미를 거친다. 공용 인쇄 코드를 고치면 `npm run typecheck -w @genoffice/sheets`를 함께 돌린다. Electron의 `WebContentsPrintOptions`에 넘기는 객체의 선택 속성에는 `| undefined`를 붙이지 않는다(그 형에 넣을 수 없게 된다).
 - **배치한 쪽 그림 인쇄 창이 빈 쪽을 낸다(다이어그램·마인드맵).** 쪽 그림은 임시 폴더의 파일이라 `file:` 주소로 연다. 다이어그램 세션은 앱 주소만, 마인드맵 내보내기 세션은 지금 여는 페이지만 허용한다. → 다이어그램은 이 창만 기본 세션의 샌드박스 창으로 띄우고(내용을 PDF로 만드는 창은 다이어그램 세션), 마인드맵은 인쇄하는 동안 그 임시 폴더 바로 안의 파일만 허용한다(`allowPageFolder`).
 - **기본값 인쇄를 바꾸면 편집기 시험이 실패한다.** 편집기마다 "쪽 배치에서 아무것도 고르지 않으면 지금 인쇄 함수가 같은 인수로 불린다"를 지키는 시험이 있다(`apps/*/tests/print-*layout*.test.ts`, `print-dialog*.test.ts`). 기본 인쇄를 일부러 바꿀 때만 그 시험을 고친다.
+- **고급 인쇄 배치 Rust WASM(`packages/print-layout/wasm`)에서 `fdeflate`를 비필터 회색조 비트맵에 바로 쓰면 PDF가 수십 배 커진다.** `fdeflate`는 PNG 행 필터(Up)가 만든 `0x00` 연속에 특화돼 있어, 필터 없는 흰 바탕(`0xFF` 연속)의 PDF `DeviceGray` 이미지 스트림이나 ASCII 내용 스트림을 거의 압축하지 못한다(50면 기준 1.5 MB → 51 MB). → PNG `IDAT`(Up 필터 적용)에만 `fdeflate`를 쓰고, PDF `FlateDecode` 스트림(`GrayPdfBuilder`, `arrange_pdf`의 다중 내용 스트림)은 `flate2`의 `zlib-rs` fast 레벨을 쓴다(결정 0158).
+- **`lopdf`로 `/Rotate`만 고쳐 저장하면 `/MediaBox`의 배정밀도 소수가 반올림된다.** `lopdf::Object::Real`이 `f32`라 `595.2755905511812`가 `595.2756`으로 줄어든다. → `rotateLandscapeFaces`는 원본 PDF의 수정 대상 페이지 사전 바이트에서 `/Rotate`만 패치해 증분 갱신(classic `xref` 또는 `/XRef` 스트림)으로 붙여 써서 나머지 객체와 `/MediaBox` 정밀도를 그대로 보존한다(결정 0158).
 - **부하가 큰 PC에서 vitest가 "Timeout waiting for worker to respond"를 낸다.** 그 파일은 시작하지 못한 것이라 통과도 실패도 아니다. → `--pool=threads --maxWorkers=1`(또는 `--pool=forks`)로 그 파일만 다시 돌린다. 2026-11-13~14에 여러 편집기 시험을 동시에 돌리다 수십 개 파일이 이렇게 빠졌다.
 
 ## ODT
@@ -150,6 +167,7 @@
 | 수식 캡션                        | 결정 0028: 엔진이 수식 제어 기록 아래의 캡션 목록을 쓰지 않는다                                  | 고침(저장 때 다시 붙임)                             | `apps/hwp/tests/section-tails.test.ts`        |
 | 변경 추적 두 번째 본문           | 결정 0027: 두 번째 본문(ViewText)을 그대로 읽고 쓰면 한컴이 열지 못한다                          | 처리(지금의 내용으로 열고, 저장하면 추적 기록 없이) | `apps/hwp/tests/tracked-changes.test.ts`      |
 | 미리보기 글·그림                 | 결정 0146: rhwp가 연 파일의 `PrvText`·`PrvImage`를 저장마다 그대로 다시 써서 지운 글이 남는다    | 고침(저장 때 지금 문서로 다시 씀)                   | `apps/hwp/tests/save-preview.test.ts`         |
+| OLE2 컨테이너 표식·빈 FAT 슬롯   | 결정 0156: JS `cfb`가 `' Sh33tJ5'` 스트림과 잘못된 `0xfffffffe` FAT 빈 칸을 남긴다               | 고침(`@genoffice/hwp5-wasm` 기본 경로로 전환)       | `apps/hwp/tests/hwp5-wasm-risk.test.ts`       |
 
 ### 한글 엔진 빌드(`vendor/rhwp-core`, 결정 0050)
 
@@ -161,6 +179,10 @@
 - **한글 편집기에서 글자를 칠 때 무겁다(결정 0054).** 키 하나에 편집기는 보이는 쪽을 다시 그리고(`refreshPages`), 문서 전체에서 캔버스 측정 요청을 모은다(`prepareCanvasMetrics` → 엔진 `collectCanvasMetricRequests`). 앱 쪽의 저장 상태 확인(`commands.context()`)과 AI 창의 선택 조회는 한 번에 0.05ms 아래라 원인이 아니다. → 비용은 CDP `Profiler`로 본다. `Performance.getMetrics`의 `ScriptDuration`은 마이크로태스크 안에서 도는 WASM 시간을 빼고 세서 실제보다 훨씬 작다. 한 문단에 계속 치면 문단이 길어져 키마다 비용이 커지므로, 경우끼리 견줄 때는 회차마다 새 문단에서 친다. 한글 조합은 CDP의 `Input.imeSetComposition`·`Input.insertText`로 흉내 낼 수 있고, 조합 갱신마다 영어 한 글자와 같은 일을 한다.
 - **한글 탭에 한 글자를 치고 바로 닫았더니 저장 확인 없이 닫혔다(결정 0054 이전).** 메인은 닫을 때 렌더러가 알려 둔 저장 상태 사본만 보는데, 렌더러는 키를 친 50ms 뒤에야 편집기에 물어 알렸다. 빈 문서에서는 6번 모두 재현되고, 큰 문서는 편집기가 느려 우연히 피했다. → 저장 상태는 플러그인이 편집과 같은 작업에서 쏘는 알림(`DIRTY_EVENT`)으로 받는다. 확인은 빌드한 앱에서 문서를 새로 열 때마다 한 글자 치고 바로 닫아 본다(이미 고친 문서는 늘 확인 창이 떠서 시험이 되지 않는다).
 - **저장된 `.hwp`의 표 줄 높이가 키워지기만 하고 줄지 않았다(패치 0041 이전).** 편집 중 엔진은 표를 다시 잴 때 행마다 문서를 연 순간의 높이를 하한으로 둔다(`floor_rows_to_prev`, 한 칸에 글이 늘어도 다른 행이 눌리지 않게). 이 하한이 사용자가 셀 높이를 줄인 행에도 걸려, 테두리 끌기·Shift/Ctrl+화살표·표/셀 속성 높이 모두 키우기만 됐고 저장한 뒤 다시 열어야 줄어 보였다. 셀의 저장 높이(`getCellProperties`의 `height`)는 줄었는데 `getTableCellBboxes`의 높이가 그대로면 이 하한을 의심한다. 새로 만든 문서(편집 세션이 아님)에서는 나타나지 않으므로, 시험은 표를 `exportHwp`로 저장하고 다시 연 문서로 한다(`apps/hwp/tests/engine-table-shrink-saved.test.ts`).
+- **저장된 `.hwp`에서 줄 간격을 줄이거나 셀 높이를 1mm로 해도 표 칸의 빈 공간이 그대로였다(패치 0067 이전).** 세 가지가 겹쳤다. (1) 패치 0041의 하한은 셀 저장 높이를 줄인 만큼만 내려가, 글이 줄어도 행은 문서를 연 순간의 높이를 지켰다. (2) 떠 있는 표의 선언 높이가 행이 필요한 높이보다 크면 측정이 행을 비례로 늘리고 그리기가 마지막 행을 늘린다. 저장은 고친 표의 화면 높이를 선언 높이로 적으므로(`grown_table_heights`), 부풀려진 높이가 다시 적힌다. (3) 표/셀 속성 창은 길이를 mm 한 자리로 보이고 손대지 않은 값도 다시 적는다(여백 540 → 539, 너비 13803 → 13805). 그러면 칸 글을 다시 짠 표가 되어 (2)가 일어난다. 블록으로 열면 첫 칸의 너비가 다른 열에도 적혔다. 파일의 셀 높이(`cellSz`)는 작은데 표 높이가 행 합보다 크면 이것이다. 한컴은 떠 있는 표의 선언 높이를 따르지 않으므로(HWPX의 `hp:sz`만 바꿔 한컴 PDF로 견줌) 글만 든 표의 선언이 1.1배를 넘으면 열 때도 늘리지 않는다. 그림 든 칸은 행이 그림을 다 세지 못해 선언이 그 높이를 대신하니(견본 30396) 종전대로 늘린다. 시험은 `apps/hwp/tests/engine-table-shrink-text.test.ts`이고, 엔진이 새로 만든 표에는 저장 줄이 없어 (2)가 나타나지 않으니 한컴이 저장한 견본으로 만든다. 엔진 호출만으로는 (3)이 보이지 않으므로 대화상자는 화면에서 확인한다.
+- **`.hwp`를 한 글자만 고쳤는데 손대지 않은 쪽까지 쪽 나눔이 달라지고, 저장해 다시 열면 또 달라졌다(패치 0068 이전).** 엔진이 문서 전체를 편집 규칙으로 바꿔 조판했다. → 화면과 다시 연 결과가 다르면 규칙이 아니라 자료부터 본다. `exportHwp`로 쓴 파일을 `rhwp dump`로 열어 바뀐 문단·칸의 `vpos`와 표 `size`가 화면이 쓰는 값과 같은지 본다. 편집이 저장 줄을 낡게 만들면 그때 고쳐야 한다(`tac_host_rows.rs`). 메모리에만 두는 표식으로 화면만 다르게 짜면 다시 열 때 반드시 갈린다. 어느 쪽이 맞는지는 같은 파일을 한컴으로 인쇄해 정한다: 저장본을 PDF로 뽑아 여덟 글자 조각이 놓인 쪽과 높이를 견주면 문서 수십 개를 한 번에 볼 수 있다(결정 0195). 엔진의 편집 함수를 바꿨으면 늘렸다 되돌려 원래 배치로 돌아오는지도 본다.
+- **HWPX 표 칸에 줄을 늘렸다 되돌렸는데 표가 놓인 문단만 5px 아래에 남았다(패치 0068).** 저장 줄이 없던 문단(합성 줄)에 놓인 표는 열 때 문단을 칸보다 먼저 짜고, 편집 중에는 칸을 다시 짠 뒤 문단을 짠다. 그래서 내용이 같아도 다시 짠 줄이 열 때 줄과 다를 수 있다. 열 때 줄을 남겨 두었다가 되살리되, "표가 열 때로 돌아왔다"는 높이로 판단하지 않는다. 행 높이가 고정인 표는 줄 간격을 줄여도 잰 높이가 같아 옛 줄을 바뀐 표에 얹는다(`issue7626` 견본, 화면이 다시 연 문서보다 21px 아래). 칸 글·문단 모양·글자 모양의 지문과 저장 높이, 문단 글이 모두 같을 때만 되살린다. 남겨 두는 줄은 첫 편집 때가 아니라 불러온 직후에 잡는다. 첫 편집 전에 다른 경로가 문단 줄을 바꿀 수 있다. 확인은 편집을 한 단계씩 하며 매번 `exportHwpx`로 다시 열어 같은 글의 y를 견주면 어느 단계에서 갈리는지 바로 보인다.
+- **편집 화면과 다시 연 문서가 같아졌는데 둘 다 한컴과 달랐다(패치 0068 작업 중).** "편집 화면 = 다시 연 문서" 검사는 화면을 틀린 쪽으로 옮겨도 통과한다. 글 앞에 놓인 표를 편집 중에 키우자 화면이 다시 연 문서처럼 6쪽이 됐지만 한컴은 5쪽이었고(`issue8080/picture_cell_row_height.hwp`), 표 높이를 맞추는 동기화가 측정이 저장 높이에 맞춰 누른 행(#1510)을 그대로 적자 화면과 저장본이 함께 23px 행이 됐다(한컴 33.5px, `issue8507/field_fit_rb.hwpx`). → 검사가 "고쳤다"고 센 경우도 몇 개는 저장본을 한컴으로 인쇄해(`hancom` 작업, PDF 쪽 수·글 높이) 어느 쪽으로 맞춰졌는지 본다. 견주는 기준은 0068 전 엔진으로 잡는다. 0068 첫 판과만 견주면 첫 판이 만든 회귀(되돌리기 3건, `issue5701` 다시 열기)가 보이지 않는다. 속도도 엔진 둘을 번갈아 돌려 잰다. 따로 돌린 두 검사의 시간은 그때의 PC 부하가 달라 견줄 수 없다.
 - **표에 줄을 하나 넣었더니 `.hwp` 저장이 "저장될 내용을 다시 읽어 보니 화면의 문서와 달랐습니다"로 거절됐다(패치 0042 이전, 0.12.11·0.12.12 모두).** 저장 검사(`exportHwpVerify`)는 편집 중 쪽 수와, 쓸 바이트를 다시 읽은 쪽 수를 견준다. 글자처럼 취급 표에 줄을 넣으면 엔진은 표 높이만 바꾸고 표가 놓인 저장 줄(lh·th)과 뒤 문단의 vpos는 옛 값으로 두었다. 편집 중 쪽 나누기는 그 저장 줄을 믿어 한 쪽을 꽉 채운 표 뒤의 문단을 그 쪽 바닥 아래(쪽 밖)에 두고, 다시 읽은 문서는 다음 쪽으로 넘겨 쪽 수가 하나 늘었다. 표 높이(`getControls`의 `Height`)는 맞게 바뀌므로, 저장 거절이 나면 `rhwp dump`로 표를 담은 문단의 `ls[0]` `th`가 표 `size` 높이 + 바깥 여백과 같은지 본다. 원래 문서가 한 쪽에 딱 맞게 차 있어야 드러난다(학교 가정통신문: 2쪽 사용 1010.9px / 본문 1009.1px). 시험은 엔진으로 만든 꽉 찬 쪽 문서로 한다(`apps/hwp/tests/engine-tac-row-insert.test.ts`, `e2e/hwp-row-insert-save.spec.ts`). 엔진이 만든 견본은 칸에 글이 있으면 고치기 전에도 쪽이 맞게 나뉘는 경우가 있어, 견본의 칸은 비워 둔다.
 - **긴 문서를 일괄 처리로 쓰는데도 문단 수의 제곱으로 느렸다(패치 0043 이전).** 일괄 처리(`beginBatch`~`endBatch`) 안에서 글자 모양은 미뤄졌지만, 문단 모양·스타일·머리말 서식은 호출마다 구역 전체를 다시 조합하고 쪽을 나눴고, 표·칸·그림 속성과 각주 넣기는 구역 전체를 다시 조합했다. 시간을 재기 전에는 일괄 처리가 다 미룬다고 믿기 쉽다. → 호출 하나의 시간을 구역 크기만 바꿔(200문단, 1,600문단) 재면 어느 호출이 구역을 다시 배치하는지 바로 보인다. 패치 0043 뒤에는 모두 구역 크기와 상관없고, `endBatch`가 한 번 배치한다. 일괄 처리 안에서는 쪽 수·쪽 배치·커서 자리가 옛 값이므로 `endBatch` 뒤에 읽는다(결정 0124).
 - **작은 PDF인데 "HWP로 변환"이 `PDF_RESOURCE_LIMIT: CMap entries`로 멈췄다(패치 0044 이전).** 한도 이름만 보면 파일이 크거나 글꼴 표가 많다고 믿기 쉽지만, Acrobat Distiller 8.1이 만든 5쪽 논문의 글꼴 표 10개는 항목이 다 합쳐 792개였다(한도 100,000). 엔진이 글꼴의 글자 표(ToUnicode CMap)를 줄 단위로 읽어, 여러 줄에 걸친 배열의 이어지는 줄 `<2135><D835DC9C><212C>`를 36억 항목짜리 범위로 계산했다. 수식 기호 글꼴이 든 논문 PDF처럼, 이어지는 줄의 둘째 값이 8자리 대리 쌍(수학 필기체 글자)일 때 걸린다. "처리 설정"을 바꾸거나 다시 시도해도 같다. → 한도 오류가 나면 한도를 올리기 전에 그 수가 실제로 얼마인지부터 센다(스트림을 풀어 `beginbfrange` 구역의 항목 수를 세면 된다). 패치 0044 뒤에는 항목을 토큰으로 잘라 줄바꿈과 상관없이 읽는다. 토큰으로 읽을 때는 PostScript 주석(문자열 밖의 `%`부터 줄 끝까지)을 꼭 건너뛴다. 0044는 이를 빠뜨려 `% source <01>` 같은 주석 속 문자열을 항목으로 읽고 글자를 옮겼다(상위 PR 검토에서 찾음, 패치 0049). 시험은 `apps/hwp/tests/engine-pdf-wrapped-cmap.test.ts`다.
@@ -168,6 +190,7 @@
 - **작업 사본에서 `node tools/build-rhwp-core.mjs`를 돌리면 본 검사본의 받아 둔 rhwp 사본을 지운다.** 연결로 나눠 쓰는 사본의 `node_modules/.cache`는 본 검사본으로 이어지고, 스크립트는 시작할 때 `node_modules/.cache/rhwp-core/<태그>`를 지우고 새로 받는다. 다른 세션이 쓰는 중일 수 있다. → `node_modules`가 없는 `git worktree add` 사본을 `F:\ieum-scratch` 아래에 만들어 거기서 돌리고, `vendor/rhwp-core`의 결과 파일과 `package.json`을 가져온다.
 - **AI가 표 칸 안의 9자 넘는 글을 바꾸지 못했다(v0.12.5~0.12.9).** 칸 안 바꾸기는 메모를 지키려고 엔진의 `replaceTextInCellDeferredPagination` 한 번으로 하는데, 이 함수는 원래 입력기 조합용이라 지울 글자와 넣을 글자를 **둘 다** 1~8자만 받는다(`렌더링 오류: deferred 셀 replace는 … 1~8자 교체만 지원합니다`). 학교 양식은 제목을 표 칸에 두는 일이 많아 "제목 바꿔 줘"가 통째로 거절됐다. → `replaceHit`가 긴 찾은 글을 끝에서부터 8자씩 1자로 줄여 가며 같은 함수를 여러 번 부르고, 마지막 한 번에 새 글의 앞 8자를 넣은 뒤 나머지를 친다. 지우기(`deleteTextInCellByPath`)로 뒷부분을 먼저 걷어내면 그 부분에만 걸린 메모가 함께 지워져 메모 승인을 묻게 되므로 쓰지 않는다. 시험은 `tests/agent-plugin-memo-guard.test.ts`의 "replacing text in a memo’s cell".
 - **작업 사본에서 엔진이 npm 0.8.7로 풀린다.** 사본의 `node_modules/@rhwp/core`가 본 검사본의 npm 패키지를 가리키는 연결이면 시험과 빌드가 패치 전 엔진을 쓴다. → 사본의 `node_modules/@rhwp`를 실제 폴더로 두고 `core`만 사본의 `vendor/rhwp-core`로 연결한다. 사본을 지우기 전에는 이 연결부터 끊는다.
+- **`.hwp`를 HWPX로 저장한 파일을 이음오피스가 다시 읽지 못했다(0.13.x, 이슈 #693).** `zip rejected: part BinData/… cannot be inflated: Trailing junk found after the end of the compressed stream`. 한컴 한글과 한글 탭은 그 파일을 열고 `unzip -t`도 통과해서 파일이 멀쩡해 보인다. 거절은 글을 꺼내는 길의 zip 관문(`DecompressionStream`)에서만 난다. 엔진이 HWP의 압축 그림 스트림을 다시 압축하지 않고 옮기면서, 한컴이 deflate 뒤에 붙인 gzip 꼬리(CRC-32·크기 8바이트)까지 엔트리에 넣었다. → 엔트리를 raw deflate로 풀어 `inflateRawSync(data, { info: true }).engine.bytesWritten`과 엔트리 길이를 견주면 스트림 뒤 바이트 수가 나온다. 패치 0062가 저장 쪽을, `zip-gate`가 이미 저장된 파일을 맡는다(결정 0177). 엔진에서 저장 스트림을 그대로 옮기는 새 길을 만들면 스트림 끝(`total_in`)에서 자른다.
 
 ### 한글의 화면 글꼴과 인쇄 글꼴 (결정 0144)
 
@@ -179,6 +202,7 @@
 - **같은 글꼴인데 화면이 인쇄 미리 보기보다 조금 진하다.** 화면은 편집기가 글꼴 파일의 바이트로 만든 `FontFace`로, 인쇄 문서는 설치된 글꼴(`local()`)로 그린다. 같은 글꼴 파일이라도 Chromium이 화면에 그릴 때의 힌팅이 달라 획 굵기가 조금 다르게 보인다(이 PC의 휴먼명조). 종이와 PDF는 윤곽선으로 그리므로 차이가 없다.
 - **편집기 화면과 인쇄 쪽을 앱 없이 견준다.** 편집기는 정적 파일이라, 로컬 서버로 `public/studio`와 `@rhwp/editor`를 내주고 헤드리스 Chromium(Playwright)에서 `createEditor` → `loadFile` → `plugins.invoke('ieum-agent', 'printPages', [0])`로 화면 캔버스와 인쇄 쪽을 함께 얻는다. PC 글꼴 목록은 `context.grantPermissions(['local-fonts'], { origin })`으로 열린다. 글꼴 감지가 끝나기 전(문서를 연 뒤 5~10초)에 찍은 화면은 감지 전 글꼴이다: 콘솔의 `[LocalFonts] N개 로컬 글꼴 감지됨`을 기다린다.
 - **macOS에서 `.hwp`/`.hwpx`를 열거나 `ieumoffice render`를 돌리면 렌더러가 `EXC_BREAKPOINT`/`SIGTRAP`으로 꺼진다(0.12.10~0.13.0, 이슈 #591).** 0.12.10부터 한글 편집기가 뜰 때 `refreshPcFonts()`가 설치된 모든 글꼴의 `name`·`OS/2`·`head`를 읽으려고 렌더러에서 `FontData.blob()`을 4개씩 병렬로 불렀다. macOS에는 `PingFang.ttc`(~180MB × 수십 face)·`Apple Color Emoji` 등 초대형 컬렉션이 많고, 감지가 끝나기 전에 렌더러가 죽어 캐시가 남지 않으므로 열 때마다 반복된다. `--headless-export`의 숨은 창(`show: false`, `backgroundThrottling: false`)도 Electron이 `document.visibilityState`를 `'visible'`로 두어 같은 길을 탔다. → 앱 안에서는 `studio-font-file-reads`가 `readHostFontNames`로 메인 프로세스(`hwp:font-names`, `@genoffice/font-metrics`의 `localFontNamesFor`)에서 파일당 테이블 몇 KB만 읽어 오고 `FontData.blob()`으로 내려가지 않는다. 숨은 창은 `studioUrl`에 `headless=1`을 붙여 시작 감지를 건너뛴다.
+- **한글 고수 도형 묶음이 한컴에서만 커지고 오른쪽으로 밀린다(결정 0236).** 한컴은 묶음 개체(`hp:container`) 안 자식들이 차지한 범위를 묶음 크기로 늘려 그린다. 자식이 가장자리에서 떨어져 있으면(원 둘레에 놓은 칸, 가운데로 모인 글 상자) 그 비율만큼 그림 전체가 커지고 밀린다. 이음오피스 엔진(rhwp)은 자식 위치를 그대로 그려 둘이 달라진다. 가운데·왼쪽 정렬과 상관없다. → 도형 부품은 자식이 묶음의 0~~W, 0~~H 가장자리에 닿게 놓고, 글 상자는 묶음 밖으로 나가지 않게 자른다(`lint_hwpx.py`의 '묶음 밖으로 나간 글').
 
 ## 다이어그램 편집기 (결정 0103)
 
@@ -190,6 +214,11 @@
 - **앱 안 MCP의 연산이 두 번 들어간다.** draw.io가 뜨는 동안에는 화면이 질문에 답하지 않는다. 읽기는 답이 올 때까지 다시 물어도 되지만, 연산 적용을 다시 보내면 두 번 적용된다. → 읽기에 답이 온 뒤(화면이 듣고 있다는 뜻) 연산 목록을 한 번만 보낸다(`mcp-queries.ts`). 한 보기의 적용은 하나씩 차례로 돈다.
 - **Mermaid 그림에 바깥 글꼴 주소가 들어간다.** draw.io가 싣는 Mermaid 12의 기본 테마(redux)는 웹 글꼴을 쓴다. → 다리의 `mermaid.ts`는 지금 기본값이 웹 글꼴을 쓰면 버전 없이(Mermaid 11 기본값) 바꾼다. 세션이 글꼴 요청을 막더라도 파일 안에 바깥 주소가 남지 않게 하려는 것이다.
 - **`.vsdx`가 아닌 Visio 형식이 다른 변환 경로를 탄다.** draw.io의 가져오기는 파일 이름 끝으로 경로를 고르고, 옛 형식(`.vsd`·`.vdx`·`.vss` 등)은 다른 변환 경로로 보낸다. → 다리는 가져오기에 늘 `drawing.vsdx`라는 이름을 준다. 옛 형식은 뒷단이 처음부터 "열 수 없는 파일"로 거절한다.
+
+## 명령줄 MCP
+
+- **스킬 탐색 응답이 늦다.** 전체 연산 스키마를 먼저 만들면 스킬 목록만 읽는 요청도 문서 연산 카탈로그를 기다린다. `server/discover`와 스킬 리소스를 먼저 제공하고, 도구 목록 또는 도구 호출이 들어오면 스키마를 만든다. Windows 배포물의 표준 입출력 첫 탐색을 3초 기준으로 잰다.
+- **HTTP 도구 목록과 다른 요청이 겹치면 `Headers` 메서드가 사라진다.** 명령줄 문서 읽기에서 jsdom을 들이는 동안 전역 `Headers`를 잠시 대체하는 보호가 있다. 로컬 HTTP 서버는 이 보호 구간이 끝난 뒤 열고, 열려 있는 동안 네이티브 `Headers`를 사용한다. 포트 바인딩 실패는 그 시작 시도의 리소스만 정리한다.
 
 ## 에이전트 모드
 
@@ -267,6 +296,8 @@
 
 ## 메모리와 크래시
 
+- **긴 워드 문서의 PDF 내보내기가 몇 분씩 걸리고 메모리를 수 GB 쓴다(0.13.4, 8GB Mac 신고).** 까닭이 셋이었다. ① 쪽 나눔 미리 보기(`PaginationPreview.tsx`)는 쪽마다 문서 전체의 복제본을 두는데, 쪽 근처만 남기는 자르기가 "쪽 × 요소 200만"부터 켜져서 그보다 작은 문서가 가장 느렸다(50쪽·요소 1.5만 개에 179초, 렌더러 7.5GB). 긴 표 하나는 블록이 하나라 잘리지 않았다. ② `dangerouslySetInnerHTML`에 매번 새 객체를 넘겨서, App이 다시 그려질 때마다 모든 쪽을 다시 파싱하고 배치했다(110쪽을 내보내는 동안 16번). React는 글자가 아니라 객체의 동일성을 본다. ③ `docStyleCss`가 쓰지 않는 표 스타일(python-docx 문서는 100개)의 규칙까지 냈고, 그 규칙이 모두 `td`로 끝나 칸마다 하나씩 대조됐다(표 문서의 스타일 계산 143초 중 117초). → ①은 10만부터 자르고 표는 행 단위로도 자른다. ②는 `cloneMarkup`이 객체를 간직한다. ③은 `table-style-use.ts`가 그려진 표 스타일의 규칙만 넣는다. 묶음마다 인쇄 매체로 바뀔 때 편집기를 `display: none`으로 없애면 레이아웃을 부수고 다시 만들며 메모리가 쌓이므로, 내보내는 동안에는 잠가만 둔다(`styles.css`의 `.app.pv-exporting`).
+- **잘린 쪽 복제본은 빈칸 하나로 블록을 제자리에 놓아야 한다.** 빈칸은 여백을 합치지 않으므로 "여백 + 빈칸"으로 계산하면 높이 0인 구역 표시를 사이에 둔 여백, 이웃에 따라 없어지는 여백(contextualSpacing)에서 어긋난다. → 빈칸 뒤 블록의 위 여백을 없애고 빈칸만으로 잰 자리에 놓는다. Blink의 길이 단위는 CSS px의 1/64이 아니라 **기기 px의 1/64**이고 버림이라, 잰 값을 그대로 적으면 한 단위가 줄어 쪽 전체가 1픽셀 움직일 수 있다(`exactLength`). 바꾼 뒤에는 자르기를 강제로 켠 빌드로 `packages/docx-engine/tests/fixtures`와 `pagination-corpus`의 PDF를 자르지 않은 것과 픽셀로 맞춰 본다.
 - **창을 여러 번 열고 닫으면 메모리가 계속 는다.** 닫은 워드 탭과 떼어 낸 워드 창은 UI 멈춤을 피하려고 webContents를 닫지 않는다. 예전에는 렌더러 프로세스(빈 문서 하나에 약 215MB)까지 앱이 끝날 때까지 남아, 8GB PC에서 메모리가 바닥날 수 있었다. → 닫을 때 `releaseClosedRenderer`로 프로세스만 끝낸다(`renderer-disposal.ts`). 다른 열린 화면과 프로세스를 함께 쓰면 끝내지 않는다. 다른 편집기는 `webContents.close()`로 프로세스가 끝난다. 빌드한 앱에서 탭을 닫은 뒤 `app.getAppMetrics()`의 `Tab` 수가 처음으로 돌아오는지 본다.
 - **AI가 문서를 고치다 "편집 내용을 읽지 못해 멈췄습니다"로 끝났는데 까닭을 모른다.** 멈춘 실행은 대화 기록에서 빠져서 뒤에 남는 것이 없었다(2026-11-11 신고 화면에는 영어 한 줄뿐이었다). → 한글 AI 창은 알림의 마지막 줄에 규칙과 까닭별 횟수를 낱말로 적고(`tool-input: truncated 2, missing 1 (insert_table); 4 calls ran`), 같은 값이 데이터 폴더의 `crash-log.jsonl`에 `ai-run-stop` 줄로 남는다. `truncated`는 한 번에 쓴 도구 인자가 출력 한도에 잘린 것, `unparseable`은 인자 JSON이 깨진 것, `missing`·`invalid`는 필수 값이 없거나 형이 다른 것이다. 화면 캡처나 그 줄을 받으면 어느 쪽이었는지 가릴 수 있다.
 - **앱이 꺼졌는데 흔적이 없다.** 렌더러·GPU 프로세스의 비정상 종료와 메인 프로세스의 예외는 데이터 폴더의 `crash-log.jsonl`에 한 줄씩 남는다(`crash-log.ts`, `crash-watch.ts`). 시각, 종류, 이유, 종료 코드, 편집기와 그때의 메모리 숫자(`appMB` 앱 전체 working set, `freeMB`·`totalMB` PC 메모리, `aiStreams` 진행 중인 AI 요청, `cliChildren` 떠 있는 구독 프로그램, `mainMB` 메인 프로세스, `heapMB`·`heapLimitMB` 메인 프로세스의 JavaScript 힙 사용량과 한계)만 적고, 64KB를 넘으면 오래된 줄부터 버린다. 앱이 일부러 끝낸 렌더러(닫은 워드 탭)와 유틸리티 프로세스는 적지 않는다. 에이전트 세션이 시작하지 못하면 `agent-start` 줄에 프로그램, 실패 코드(`agentStartFailureCode`, 창에도 보이는 것), 던져진 오류의 종류와 코드(`errorReason`)가 남는다.
@@ -290,6 +321,22 @@
 - **큰 덱의 사본이 메모리를 많이 쓴다.** 사본을 통째 버퍼로 넘기는 `writeCopy` 대신 `writeCopyStreamed`로 저장소가 준 임시 파일에 흘려 쓴다(슬라이드의 암호 없는 덱). 30초마다 문서 전체를 메모리에 모으는 길로 되돌리지 않는다(8GB PC).
 - **PC가 꺼질 때 닫기 확인이 뜨거나 사본이 지워진다.** 운영체제의 세션 종료(`query-session-end`·`session-end`, macOS·Linux의 `powerMonitor` `shutdown`)는 `createOsSessionEnd`가 맡는다. 래치를 세우고, 세션 기록의 정상 표시를 막고, 등록된 편집기마다 `writeCopiesNow`를 불러(최대 10초) 기다린 뒤 `app.exit(0)`으로 끝낸다. `app.exit`는 `before-quit`·`will-quit`와 창 닫기 정리를 건너뛰므로 닫기 확인이 뜨지 않고 정상 표시도 남지 않는다. 대신 프로그램 정리(`releaseAppResources`)를 그 앞에서 직접 부른다. macOS·Linux의 이 경로는 실제 기기로 확인하지 못했다.
 - **편집기의 세 가지 시간 값.** 사본 간격 약 30초, 무거운 편집기(한글, PDF, 큰 마인드맵)가 기다리는 입력 멈춤 약 2초, 실패 뒤 건너뛰는 차례 10번. 성능 문제를 이 값을 키우거나 사본을 끄는 것으로 풀지 않는다.
+
+## 모바일 편집기의 글 잃음 (2판 바탕, 결정 0193의 8~12번)
+
+규칙은 `apps/mobile/AGENTS.md`의 "글을 잃지 않는 규칙"에 있다. 아래는 증상과 까닭이다.
+
+- **한글 문서가 갑자기 빈 문서가 되고, 저장하면 파일도 빈다.** 쪽 편집기(studio)의 틀(iframe)이 새로 로드되면(웹뷰가 틀을 버리고 다시 만든 때 등) 그 안에는 빈 문서가 있다. 그 편집기는 멀쩡히 답하므로 저장·공유·복구 사본이 빈 바이트를 받아 갔다. → 연 때의 틀 문서를 적어 두고(`HwpMobileEditor.tsx`의 `DocumentLoad.frame`) 묻기 전과 답을 받은 뒤에 비교한다. 다르면 문서 전체를 잃은 것으로 보고 저장·공유·내보내기·복구 사본을 모두 막는다. 이미 시작한 파일 쓰기는 끝까지 간다. 저절로 다시 열지 않는다. 다시 열기가 저장이나 사본과 다투기 때문에 사람이 [다시 열기]를 누른다.
+- **읽기 화면에서 친 글이 "편집 화면이 다시 시작되어"라는 알림과 함께 사라진다.** 쪽 미리보기 때문에 띄운 숨은 쪽 편집기가 사라진 것을 문서를 잃은 것으로 보았다. → 읽기 화면이 최신이고 쪽 편집기에만 있는 변경이 없으면 숨은 편집기만 놓아 준다(`hwpKind.tsx`의 `dropHiddenStudio`). 쪽 편집기에만 있는 변경이 있으면 읽기 화면에서 확보한 바이트를 복구 사본으로 쓴다(`keepFlowEdits`). 쓰기가 실패하면 바이트를 메모리에 두고 다시 쓰거나 공유할 수 있게 한다(결정 0208).
+- **설정을 열었다 돌아오면 친 글이 없고, 복구 사본까지 옛 내용이다.** 설정 화면을 열 때 편집 화면을 내렸다. 저장 전 글은 쪽 편집기나 흐름 화면 안에만 있었다. 화면 언어를 바꿀 때 문서를 다시 읽는 것도 같은 결과를 냈다. → `EditorLayer`가 편집 화면을 감추기만 한다. 언어·테마·파일 이름이 바뀌어도 문서를 다시 읽지 않는다.
+- **[완료] 뒤 바로 [편집]을 눌러 친 글이 사라진다. 읽기 화면에서도 저장이나 복구 사본이 바이트를 받아 갈 때 친 글이 사라진다.** 앞서 부탁한 바이트가 늦게 와서 새로 친 글 위에 다시 로드됐다. → 부탁한 때의 변경 수(`changes`)·편집 시작 수(`editStarts`)·보기를 적어 두고, 도착했을 때 하나라도 다르면 버린다. 자기가 만든 바이트(`flowTaken`)로는 흐름 화면을 다시 만들지 않는다.
+- **보기를 바꾸거나 쪽 번호를 넣는 동안 친 글이 사라진다.** 바이트를 만든 뒤에 친 글은 그 안에 없는데, 그 바이트로 화면을 바꾸었다. → 바이트를 만들기 전부터 바꿀 때까지 입력을 닫는다(`editors/inputGate.ts`). 조합 중인 글자는 먼저 끝내고(1초 안에 끝나지 않으면 하지 않는다), 그래도 문서가 바뀌었으면 화면을 바꾸지 않는다.
+- **흐름 화면의 변경이 "넘겼음"으로 세어졌는데 쪽 편집기에는 아직 없다.** 바이트를 꺼낸 때 넘긴 것으로 치지만 쪽 편집기는 로드하는 중이다. 그 사이의 저장·AI 호출이 변경 없이 나가고, 로드가 끝나며 새로 친 글을 덮었다. → 필요한 자리 바로 앞에서 `loadingStudio`를 반복해 기다린다. 로드가 실패하면 변경은 흐름 화면에 남는다(`keepPending`).
+- **저장하는 동안 친 글이 "저장됨"으로 표시된다(한글·마크다운·HTML).** 저장이 끝났을 때 바뀜 표시를 무조건 내렸다. → 한글은 바이트를 만들기 직전(`beginSave`)부터 바뀐 수를 세고, 마크다운과 HTML은 쓴 글과 지금 글을 비교한다. 물어도 답이 없으면 바뀐 것으로 본다.
+- **엑셀에서 저장하는 동안 고친 행·병합·필터가 사라진다.** PC의 저장은 쓴 파일을 다시 열어 편집 중인 통합 문서와 바꾸는데, 그 사이의 편집 가운데 칸만 옮긴다(`save-actions.ts`의 `reopenCarryingLateEdits`). → 휴대폰은 저장하는 동안 편집을 거절한다(`editors/sheets/grid/editHold.ts`, `viewModeGuard.ts`). 입력 중인 칸은 먼저 확정하고(`commitCell.ts`), 확정되지 않으면 저장하지 않는다. Univer의 `endEditingAsync(true)`는 글이 거절돼도 늘 성공을 답하므로 믿지 않는다.
+- **저장했는데 홈에 복구 사본이 남아 있거나, 지운 사본이 돌아온다.** 저장 전에 시작한 사본 쓰기가 저장보다 늦게 끝났다. → 앱이 쓰는 client는 `recoveryOrder.ts`의 `orderRecovery`를 거친 것 하나다. 사본·저장·지우기를 문서마다 부탁한 순서로 세운다.
+- **다른 이름으로 저장하는 중에 다른 문서를 열었더니 그 문서를 저장할 수 없다.** 앱 뒷단(Rust)은 다른 이름으로 저장이 끝날 때 새 파일을 열린 문서의 자리에 넣는다. → 문서를 떠날 때 다른 이름으로 저장을 10초(`App.tsx`의 `SAVE_AS_WAIT_MS`)까지 기다린다. 파일 고르기 창은 답하지 않을 수 있어서 더 기다리지 않는다. 늦은 답은 버리고, 그 답이 올 때까지 뒷단의 자리를 확정하지 않는다(`documentClient.ts`, `afterSavesAs`).
+- **공유했더니 고친 글이 아니라 원래 파일이 나간다(한글).** 보호 여부를 물었는데 답이 없으면 보호 문서로 치던 코드가, 고친 글 대신 원본 파일을 공유했다. → 답이 없으면 오류다. 보호 여부를 모르는 것과 보호된 것은 다르다(`packages/mobile-bridge/src/hwp/index.ts`의 `isProtected`).
 
 ## 업데이트
 

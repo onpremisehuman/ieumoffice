@@ -14,7 +14,7 @@ GenOffice एक ऑफ़िस सूट है जो आपकी मशी�
 
 इनमें से कोई भी तरीका:
 
-- **होम** के [त्वरित प्रारंभ](help://getting-started) अनुभाग में कोई त्वरित-निर्माण कार्ड दबाएँ (AI Docs, AI Sheets, AI Slides, ...)।
+- [होम](help://home-screen) पर **नया बनाएँ** के नीचे कोई टाइल दबाएँ (Docs, Sheets, Slides, ...)।
 - मेन्यू **File ▸ नया**: Docs (⌘N/ctrl+N), Sheets, Slides, Markdown, HTML या PDF।
 - कोई फ़ाइल विंडो पर खींचें, या अपने फ़ाइल प्रबंधक में उस पर डबल-क्लिक करें (यदि GenOffice डिफ़ॉल्ट ऐप है)।
 

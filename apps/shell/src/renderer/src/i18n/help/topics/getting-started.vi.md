@@ -14,7 +14,7 @@ Cửa sổ gồm ba phần:
 
 Bất kỳ cách nào sau đây:
 
-- Nhấp vào một thẻ tạo nhanh trong mục [Bắt đầu nhanh](help://getting-started) của **Trang chủ** (AI Docs, AI Sheets, AI Slides, ...).
+- Nhấp vào một ô dưới **Tạo mới** trên [Trang chủ](help://home-screen) (Tài liệu, Bảng tính, Bản trình bày, ...).
 - Menu **File ▸ Mới**: Docs (⌘N/ctrl+N), Sheets, Slides, Markdown, HTML hoặc PDF.
 - Kéo một tập tin vào cửa sổ, hoặc nhấp đúp vào nó trong trình quản lý tập tin (nếu GenOffice là ứng dụng mặc định).
 

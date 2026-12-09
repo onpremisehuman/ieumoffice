@@ -7,7 +7,7 @@ Edytor PDF ma pięć kart na wstążce: **Narzędzia główne / Adnotacje / Edyc
 - Lewy pasek boczny: **miniatury** (kliknij, aby przejść, widoczny zakres wyróżniony) albo **spis treści** (zakładki, jeśli są).
 - Powiększenie: regulator współczynnika w prawym dolnym rogu; ctrl+kółko zmienia powiększenie stopniowo.
 - Powiększenie przy otwieraniu: opcja **Przy otwieraniu** na karcie Widok wybiera początkowy widok nowo otwieranego pliku PDF: dopasowanie do szerokości, dopasowanie do strony albo powiększenie od 50% do 200%. Plik PDF, w którym samodzielnie zmieniono powiększenie, otwiera się ponownie w tym powiększeniu.
-- Przesuwanie widoku: włącz **Narzędzie Rączka** (karty Narzędzia główne i Widok) i przeciągaj, aby przesuwać stronę w każdą stronę. Gdy jest włączone, przeciąganie nie zaznacza tekstu, a zwykłe kliknięcie nadal otwiera łącze. Przeciąganie z wciśniętym środkowym przyciskiem (kółkiem) przesuwa widok bez narzędzia. Esc lub wybór innego narzędzia je wyłącza. Gdy żaden tekst nie jest zaznaczony, H je włącza i wyłącza.
+- Przesuwanie widoku: włącz **Narzędzie Rączka** (karty Narzędzia główne i Widok) i przeciągaj, aby przesuwać stronę w każdą stronę. Gdy jest włączone, przeciąganie nie zaznacza tekstu, a zwykłe kliknięcie nadal otwiera łącze. Przeciąganie z wciśniętym środkowym przyciskiem (kółkiem) przesuwa widok bez narzędzia. Esc lub wybór innego narzędzia je wyłącza. Gdy żaden tekst nie jest zaznaczony, H je włącza i wyłącza. Jedno kliknięcie środkowym przyciskiem uruchamia automatyczne przewijanie.
 - Obracanie: dla jednej strony lub wszystkich z menu Strony; obroty są zapisywane w pliku przy zapisie.
 - Wyszukiwanie: ctrl+F na pełnym tekście z podświetleniem wszystkich trafień.
 - Zaszyfrowane pliki PDF: otwiera je monit o haśle (we własnym małym oknie); hasło jest używane tylko w tej sesji. Taki dokument można edytować i zapisywać; zapis zachowuje hasło. **Adnotacje → Chroń** ustawia, zmienia lub usuwa hasło oraz to, co wolno czytelnikom.
@@ -32,10 +32,10 @@ Oczekiwane działanie:
 
 ## Narzędzia rysowania (Adnotacje)
 
-Sześć narzędzi: **tusz, prostokąt, elipsa, strzałka, notatka**, a ponadto **ramka zaciemniania** w karcie Adnotacje.
+Narzędzia do rysowania: **tusz, prostokąt, elipsa, linia, strzałka, notatka**, a ponadto **ramka zaciemniania** w karcie Adnotacje.
 
 - Każde narzędzie jest przełącznikiem: kliknij, aby je włączyć; **wyłącza się samo, gdy tylko zostanie umieszczona figura** (aby kontynuować, kliknij narzędzie ponownie); kliknięcie już włączonego narzędzia również je wyłącza.
-- Tusz podąża za grubością pociągnięcia; prostokąt, elipsę i strzałkę rysuje się przez przeciągnięcie; kolory pochodzą z palety rysowania.
+- Tusz podąża za grubością pociągnięcia; prostokąt, elipsę, linię i strzałkę rysuje się przez przeciągnięcie; kolory pochodzą z palety rysowania.
 - Umieszczone figury można zaznaczyć, usunąć, przeciągnąć oraz (prostokąt i elipsę) przeskalować.
 - **Zaciemnianie, cały przepływ** (na przykład ukrycie wiersza tekstu):
 
@@ -72,6 +72,8 @@ Sześć narzędzi: **tusz, prostokąt, elipsa, strzałka, notatka**, a ponadto *
 
 - **Obróć / usuń / zmień kolejność**: przeciągaj miniatury, aby zmienić kolejność; usuwanie wymaga potwierdzenia.
 - **Wiele stron naraz**: klikaj miniatury z wciśniętym Ctrl lub Shift, aby zaznaczyć kilka stron. Delete je usuwa; Ctrl+C, Ctrl+X i Ctrl+V kopiują, wycinają i wklejają. Skopiowane strony można też wkleić na innej karcie PDF, a wklejenie jest od razu zapisywane w pliku. Jeśli miniatury są zamknięte, otwiera je przycisk przy lewej krawędzi obszaru stron.
+- **Obrazy jako strony**: przeciągnij pliki obrazów (JPG, PNG, WebP, GIF, BMP) z menedżera plików. Upuszczone między miniaturami trafiają w to miejsce; upuszczone na stronę w widoku głównym trafiają przed nią z górnej połowy lub za nią z dolnej. Każdy obraz staje się stroną wielkości sąsiedniej strony, poziomą dla szerokiego obrazu. Wynik jest od razu zapisywany w pliku.
+- **PDF jako strony**: przeciągnij pliki PDF z menedżera plików i upuść je między miniaturami; wszystkie strony każdego PDF trafiają w to miejsce w oryginalnym rozmiarze. Kilka plików naraz, także PDF i obrazy razem, trafia w kolejności upuszczenia (PDF wszystkimi stronami, obraz jedną stroną). PDF chroniony hasłem prosi o hasło; Anuluj pomija tylko ten plik, a reszta i tak trafia do dokumentu. Jeśli jakichś plików nie udało się dodać, komunikat podaje ich liczbę. PDF upuszczony na widok główny otwiera się jak dotąd w nowej karcie; upuszczony razem z obrazami — obrazy stają się stronami, a pliki PDF otwierają się w nowych kartach. Jeśli otwarty dokument jest tylko do odczytu lub chroniony hasłem, nic nie zostaje dodane, a komunikat wyjaśnia dlaczego. Wynik jest od razu zapisywany w pliku, a jedno Cofnij (Ctrl+Z) usuwa wszystko, co dodało to upuszczenie.
 - **Importuj strony**: wciągnij strony z innego pliku PDF. **Wstaw pustą stronę** dodaje pustą stronę.
 - **Zamień strony** podmienia cały zakres na strony skąd indziej; **Przytnij strony** przycina krawędzie, z opcją zastosowania tego do wszystkich stron.
 - **Rozmiar strony** skaluje wszystkie strony do jednego rozmiaru papieru; **Odwróć kolejność** odwraca dokument od końca do początku.
