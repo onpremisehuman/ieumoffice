@@ -1267,6 +1267,8 @@ export const zh = {
   appBorderBottom: '下框线',
   appBorderLeft: '左框线',
   appBorderRight: '右框线',
+  appBorderDiagonalDown: '? ????',
+  appBorderDiagonalUp: '? ????',
   appBorderNone: '无框线',
   appBorderColor: '边框颜色',
   appGroupAlignment: '对齐方式',

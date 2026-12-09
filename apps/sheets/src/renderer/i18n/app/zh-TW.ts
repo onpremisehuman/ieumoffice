@@ -1239,6 +1239,8 @@ export const zhTW = {
   appBorderBottom: '下框線',
   appBorderLeft: '左框線',
   appBorderRight: '右框線',
+  appBorderDiagonalDown: '? ????',
+  appBorderDiagonalUp: '? ????',
   appBorderNone: '無框線',
   appBorderColor: '框線色彩',
   appGroupAlignment: '對齊方式',

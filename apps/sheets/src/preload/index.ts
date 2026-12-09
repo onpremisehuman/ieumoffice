@@ -3114,7 +3114,14 @@ function isStyleEdit(input: unknown): boolean {
       (value.color === undefined || isHexColor(value.color)) &&
       Object.keys(value).every((key) => ['style', 'color'].includes(key)))
   if (
-    ![input.borderTop, input.borderBottom, input.borderLeft, input.borderRight].every(isBorderEdge)
+    ![
+      input.borderTop,
+      input.borderBottom,
+      input.borderLeft,
+      input.borderRight,
+      input.borderDiagonalDown,
+      input.borderDiagonalUp,
+    ].every(isBorderEdge)
   ) {
     return false
   }
@@ -3185,6 +3192,8 @@ function isStyleEdit(input: unknown): boolean {
         'borderBottom',
         'borderLeft',
         'borderRight',
+        'borderDiagonalDown',
+        'borderDiagonalUp',
       ].includes(key),
     )
   )

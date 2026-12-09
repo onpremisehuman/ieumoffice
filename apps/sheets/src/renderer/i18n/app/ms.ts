@@ -1332,6 +1332,8 @@ export const ms = {
   appBorderBottom: 'Sempadan bawah',
   appBorderLeft: 'Sempadan kiri',
   appBorderRight: 'Sempadan kanan',
+  appBorderDiagonalDown: '? Pepenjuru menurun',
+  appBorderDiagonalUp: '? Pepenjuru menaik',
   appBorderNone: 'Tiada sempadan',
   appBorderColor: 'Warna sempadan',
   appGroupAlignment: 'Penjajaran',

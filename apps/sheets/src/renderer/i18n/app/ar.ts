@@ -1294,6 +1294,8 @@ export const ar = {
   appBorderBottom: 'حد سفلي',
   appBorderLeft: 'حد أيسر',
   appBorderRight: 'حد أيمن',
+  appBorderDiagonalDown: '? ???? ?????',
+  appBorderDiagonalUp: '? ???? ?????',
   appBorderNone: 'بلا حدود',
   appBorderColor: 'لون الحدود',
   appGroupAlignment: 'محاذاة',

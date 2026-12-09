@@ -1369,6 +1369,8 @@ export const nl = {
   appBorderBottom: 'Onderrand',
   appBorderLeft: 'Linkerrand',
   appBorderRight: 'Rechterrand',
+  appBorderDiagonalDown: '? Diagonaal omlaag',
+  appBorderDiagonalUp: '? Diagonaal omhoog',
   appBorderNone: 'Geen rand',
   appBorderColor: 'Randkleur',
   appGroupAlignment: 'Uitlijning',

@@ -1339,6 +1339,8 @@ export const tr = {
   appBorderBottom: 'Alt kenarlık',
   appBorderLeft: 'Sol kenarlık',
   appBorderRight: 'Sağ kenarlık',
+  appBorderDiagonalDown: '? A?a?? ?apraz kenarl?k',
+  appBorderDiagonalUp: '? Yukar? ?apraz kenarl?k',
   appBorderNone: 'Kenarlık yok',
   appBorderColor: 'Kenarlık rengi',
   appGroupAlignment: 'Hizalama',

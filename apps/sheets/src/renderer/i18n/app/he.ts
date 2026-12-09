@@ -1270,6 +1270,8 @@ export const he = {
   appBorderBottom: 'גבול תחתון',
   appBorderLeft: 'גבול שמאלי',
   appBorderRight: 'גבול ימני',
+  appBorderDiagonalDown: '? ?????? ????',
+  appBorderDiagonalUp: '? ?????? ????',
   appBorderNone: 'ללא גבול',
   appBorderColor: 'צבע גבול',
   appGroupAlignment: 'יישור',

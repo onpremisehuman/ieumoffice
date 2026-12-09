@@ -1293,6 +1293,8 @@ export const th = {
   appBorderBottom: 'เส้นขอบล่าง',
   appBorderLeft: 'เส้นขอบซ้าย',
   appBorderRight: 'เส้นขอบขวา',
+  appBorderDiagonalDown: '? ??????????',
+  appBorderDiagonalUp: '? ????????????',
   appBorderNone: 'ไม่มีเส้นขอบ',
   appBorderColor: 'สีเส้นขอบ',
   appGroupAlignment: 'การจัดแนว',

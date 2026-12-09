@@ -381,5 +381,7 @@ export const BORDER_COMMAND_TYPES: Record<string, BorderType> = {
   bottom: BorderType.BOTTOM,
   left: BorderType.LEFT,
   right: BorderType.RIGHT,
+  'diagonal-down': BorderType.TLBR,
+  'diagonal-up': BorderType.BLTR,
   none: BorderType.NONE,
 }

@@ -1351,6 +1351,8 @@ export const ru = {
   appBorderBottom: 'Нижняя граница',
   appBorderLeft: 'Левая граница',
   appBorderRight: 'Правая граница',
+  appBorderDiagonalDown: '? ????????? ????',
+  appBorderDiagonalUp: '? ????????? ?????',
   appBorderNone: 'Нет границы',
   appBorderColor: 'Цвет границы',
   appGroupAlignment: 'Выравнивание',

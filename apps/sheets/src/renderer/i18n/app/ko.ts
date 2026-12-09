@@ -1348,6 +1348,8 @@ export const ko = {
   appBorderBottom: '아래쪽 테두리',
   appBorderLeft: '왼쪽 테두리',
   appBorderRight: '오른쪽 테두리',
+  appBorderDiagonalDown: '? ??',
+  appBorderDiagonalUp: '? ??',
   appBorderNone: '테두리 없음',
   appBorderColor: '테두리 색',
   appGroupAlignment: '맞춤',

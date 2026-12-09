@@ -1332,6 +1332,8 @@ export const hi = {
   appBorderBottom: 'निचला बॉर्डर',
   appBorderLeft: 'बायाँ बॉर्डर',
   appBorderRight: 'दायाँ बॉर्डर',
+  appBorderDiagonalDown: '? ???? ?? ?? ??????',
+  appBorderDiagonalUp: '? ??? ?? ?? ??????',
   appBorderNone: 'कोई बॉर्डर नहीं',
   appBorderColor: 'बॉर्डर रंग',
   appGroupAlignment: 'संरेखण',
