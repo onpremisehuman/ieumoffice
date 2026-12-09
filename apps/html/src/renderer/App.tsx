@@ -2533,6 +2533,7 @@ export default function App() {
                 onChange={onEditorChange}
                 onCursor={onCursor}
                 onBeforeReplace={flushPending}
+                visible={canvasMode !== 'present' && view !== 'preview'}
                 onRedact={aiOn ? onRedactSelection : undefined}
               />
             </div>
