@@ -166,8 +166,10 @@ export function createPdfEditExtension(
       : []
 
     const moreItems: EditorQuickActionItem[] = [
-      ...(editing
-        ? PDF_MORE_FEATURES.map((id): EditorQuickActionItem => {
+      ...(canEdit
+        ? PDF_MORE_FEATURES.filter(
+            (id) => editing || (id === 'pages' && model.pages.length > 0),
+          ).map((id): EditorQuickActionItem => {
             const { label, Icon } = MORE_ENTRIES[id]
             return {
               id: `pdfEdit-${id}`,
@@ -257,6 +259,7 @@ export function createPdfEditExtension(
           : undefined,
       rotationDeltas,
       annotationMode,
+      hideFastScrollbar: editing && (activeTool !== null || hideDefaultEditToolbar),
       textSelection: {
         modeKey: `${mode}:${activeTool ?? ''}:${hideDefaultEditToolbar ? 'custom' : ''}:${replacingFeature ?? ''}`,
         enabled:
