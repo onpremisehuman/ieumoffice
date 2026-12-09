@@ -5,7 +5,15 @@
  */
 import { existsSync } from 'node:fs'
 import { basename, dirname, extname, join } from 'node:path'
-import { BrowserWindow, app, dialog, ipcMain, type WebContents } from 'electron'
+import {
+  BrowserWindow,
+  app,
+  dialog,
+  clipboard,
+  ipcMain,
+  nativeImage,
+  type WebContents,
+} from 'electron'
 import { configuredDefaultSaveDir, showSaveDialogWithMemory } from '@genoffice/electron-utils'
 import { atomicWriteFile } from '@genoffice/electron-utils/atomic-write'
 import {
@@ -150,6 +158,28 @@ function printJobOf(editor: unknown): { pages: PrintPage[]; title: string } | nu
 export function registerWhiteboardExportIpc(
   filePathOf: (wcId: number) => string | undefined,
 ): void {
+  ipcMain.handle(WHITEBOARD_CHANNELS.copyImage, (_event, value: unknown): boolean => {
+    const bytes = bytesOf(value)
+    if (
+      !bytes ||
+      bytes.byteLength < 24 ||
+      !(bytes.byteLength <= 64 * 1024 * 1024 && looksLikeImage('png', bytes))
+    )
+      return false
+    const buffer = Buffer.from(bytes)
+    const width = buffer.readUInt32BE(16)
+    const height = buffer.readUInt32BE(20)
+    if (!width || !height || width * height > 64_000_000) return false
+    try {
+      const image = nativeImage.createFromBuffer(buffer)
+      if (image.isEmpty()) return false
+      clipboard.writeImage(image)
+      return true
+    } catch {
+      return false
+    }
+  })
+
   ipcMain.handle(
     WHITEBOARD_CHANNELS.exportImages,
     async (e, req: ExportImagesRequest): Promise<ExportResult> => {
