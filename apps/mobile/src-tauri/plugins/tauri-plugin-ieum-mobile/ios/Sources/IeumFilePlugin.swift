@@ -409,6 +409,16 @@ public final class IeumFilePlugin: Plugin {
         return dest
     }
 
+    private func copyWhileScoped(_ url: URL, completion: @escaping (URL?) -> Void) {
+        // Retain access on the original URL before returning to UIKit.
+        let accessed = url.startAccessingSecurityScopedResource()
+        DispatchQueue.global(qos: .userInitiated).async {
+            let copied = self.copyIncomingToCache(url)
+            if accessed { url.stopAccessingSecurityScopedResource() }
+            completion(copied)
+        }
+    }
+
     @discardableResult
     public func enqueueIncomingUrl(_ url: URL, openInPlace: Bool) -> Bool {
         guard url.isFileURL else { return false }
@@ -444,15 +454,7 @@ public final class IeumFilePlugin: Plugin {
             writable = openInPlace && isWritable
             ephemeral = !openInPlace
         } else if accessed, !isInsideAppTemp(url) {
-            // No bookmark: copy the file off the main thread. The app delegate calls this on
-            // the main thread, and a large or not-yet-downloaded file would stall launch.
-            DispatchQueue.global(qos: .userInitiated).async { [weak self] in
-                guard let self else { return }
-                let reaccessed = url.startAccessingSecurityScopedResource()
-                defer {
-                    if reaccessed { url.stopAccessingSecurityScopedResource() }
-                }
-                let copied = self.copyIncomingToCache(url)
+            copyWhileScoped(url) { copied in
                 self.appendPendingOpen(
                     uri: copied?.absoluteString ?? url.absoluteString,
                     name: url.lastPathComponent,
@@ -787,7 +789,11 @@ public final class IeumFilePlugin: Plugin {
             )
             picker.allowsMultipleSelection = false
             let delegate = DocumentPickerDelegate { [weak self] url in
-                self?.activePickerDelegate = nil
+                guard let self else {
+                    invoke.reject("INTERNAL_ERROR: missing file plugin")
+                    return
+                }
+                self.activePickerDelegate = nil
                 guard let url else {
                     invoke.reject("USER_CANCELLED: user cancelled document picker")
                     return
@@ -801,18 +807,36 @@ public final class IeumFilePlugin: Plugin {
                     includingResourceValuesForKeys: nil,
                     relativeTo: nil
                 )
-                let values = try? url.resourceValues(forKeys: [.isWritableKey])
-                let writable = (values?.isWritable ?? true) && bookmark != nil
-                let token = bookmark?.base64EncodedString() ?? url.absoluteString
-                if bookmark != nil {
-                    self?.rememberLiveUrl(url, for: token)
+                if let bookmark {
+                    let token = bookmark.base64EncodedString()
+                    let values = try? url.resourceValues(forKeys: [.isWritableKey])
+                    self.rememberLiveUrl(url, for: token)
+                    invoke.resolve([
+                        "uri": token,
+                        "name": url.lastPathComponent,
+                        "writable": values?.isWritable ?? true,
+                        "ephemeral": false
+                    ])
+                    return
                 }
-                invoke.resolve([
-                    "uri": token,
-                    "name": url.lastPathComponent,
-                    "writable": writable,
-                    "ephemeral": bookmark == nil
-                ])
+
+                let resolveLocalCopy: (URL?) -> Void = { local in
+                    guard let local else {
+                        invoke.reject("PERMISSION_DENIED: could not read the selected document")
+                        return
+                    }
+                    invoke.resolve([
+                        "uri": local.absoluteString,
+                        "name": url.lastPathComponent,
+                        "writable": false,
+                        "ephemeral": true
+                    ])
+                }
+                if self.isInsideAppTemp(url) {
+                    resolveLocalCopy(url)
+                } else {
+                    self.copyWhileScoped(url, completion: resolveLocalCopy)
+                }
             }
             self.activePickerDelegate = delegate
             picker.delegate = delegate
