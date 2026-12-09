@@ -13,8 +13,25 @@ import {
   printPasswordErrorKey,
   printTargets,
   routePrint,
+  shouldClosePrintDialog,
   type PrintRangeInput,
 } from '../src/renderer/print-route'
+
+describe('shouldClosePrintDialog', () => {
+  it.each([{ ok: true }, { ok: true, path: 'job.pdf' }, { ok: true, paths: ['job.png'] }] as const)(
+    'closes after a completed job: %j',
+    (result) => expect(shouldClosePrintDialog(result)).toBe(true),
+  )
+
+  it.each([
+    { ok: true, canceled: true },
+    { ok: false, error: 'write failed' },
+    { ok: false, aborted: true },
+    undefined,
+  ] as const)('keeps the dialog open without a completed job: %j', (result) => {
+    expect(shouldClosePrintDialog(result)).toBe(false)
+  })
+})
 
 it('maps a PDF.js password failure from system printing to the existing password message', () => {
   const error = new Error('Incorrect Password')

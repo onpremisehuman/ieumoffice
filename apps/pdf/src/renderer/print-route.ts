@@ -22,6 +22,12 @@ export function printPasswordErrorKey(error: unknown): 'pwWrong' | undefined {
   return undefined
 }
 
+export function shouldClosePrintDialog(
+  result: { ok: boolean; canceled?: true } | undefined,
+): boolean {
+  return result?.ok === true && !result.canceled
+}
+
 export type PrintRangeMode = 'all' | 'current' | 'custom' | 'picked'
 
 export interface PrintRangeInput {

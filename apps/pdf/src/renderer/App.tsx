@@ -185,7 +185,13 @@ import {
 } from './heading-outline'
 import { printPdf } from './print'
 import { PrintDialog } from './PrintDialog'
-import { jobPageSizes, pickedVisiblePages, printPasswordErrorKey, routePrint } from './print-route'
+import {
+  jobPageSizes,
+  pickedVisiblePages,
+  printPasswordErrorKey,
+  routePrint,
+  shouldClosePrintDialog,
+} from './print-route'
 import { readFileBytes } from './file-bytes'
 import { mayChangeProtection } from './protection-gate'
 import { PasswordDialog } from './PasswordDialog'
@@ -8883,7 +8889,7 @@ export default function App() {
   /**
    * Arranged print or save (any layout option on): pending edits are saved
    * first, as for the current print, then the main process builds the job
-   * from the file. The dialog stays open with progress and closes once printed.
+   * from the file. The dialog stays open with progress and closes on success.
    */
   const runArrangedJob = async (
     kind: 'print' | 'save' | 'save-images',
@@ -8928,10 +8934,9 @@ export default function App() {
         return
       }
       setPrintJob(PRINT_JOB_IDLE)
-      // closing the system print dialog keeps this one open
-      if (kind === 'print' && result?.ok && !('canceled' in result && result.canceled)) {
-        setPrintDlg(false)
-      }
+      if (shouldClosePrintDialog(result)) setPrintDlg(false)
+    } catch (err) {
+      setPrintJob({ progress: null, error: err instanceof Error ? err.message : String(err) })
     } finally {
       stopProgress()
       printBusyRef.current = false
