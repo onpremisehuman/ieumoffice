@@ -9,10 +9,12 @@ import {
   ShapePreview,
   useDismissablePopover,
   useRibbonCollapse,
+  useScrollWindow,
   aiPanelInitiallyOpen,
   aiSubscriptionText,
   familyForTypedName,
   fontFamilyLabel,
+  isSymbolFontFamily,
   matchesFontQuery,
   rememberAiPanelOpen,
   useAiSidebarEnabled,
@@ -3865,6 +3867,7 @@ export function Ribbon({
               data-tip={t('appFontFamilyTip')}
               value={echoFamily}
               options={familyOptions}
+              previewFonts
               onOpen={loadSystemFonts}
               matches={(family, query) => matchesFontQuery(query, family, fontInfo)}
               resolve={(text) =>
@@ -4757,12 +4760,13 @@ function ShapeGallerySelect({
 /// name/size boxes): Enter or clicking away commits the typed value, Esc
 /// reverts, the caret opens the preset list. With `matches`, typing opens the
 /// list narrowed to the options the text matches.
-function EditableMenuSelect({
+export function EditableMenuSelect({
   label,
   'data-tip': tip,
   className,
   value,
   options,
+  previewFonts = false,
   onOpen,
   matches,
   resolve,
@@ -4774,6 +4778,7 @@ function EditableMenuSelect({
   readonly className?: string
   readonly value: string
   readonly options: readonly { value: string; label: string; sep?: boolean }[]
+  readonly previewFonts?: boolean
   /// fired on the click that opens the list (lazy option loading)
   readonly onOpen?: () => void
   /// search-as-you-type: does the option answer to the typed text?
@@ -4786,6 +4791,7 @@ function EditableMenuSelect({
 }): React.JSX.Element {
   const [open, setOpen] = useState(false)
   const [draft, setDraftState] = useState<string | null>(null)
+  const fontWindow = useScrollWindow(open && previewFonts)
   // mirrors draft synchronously: Enter/Esc call blur(), whose handler runs
   // before the setState above lands
   const draftRef = useRef<string | null>(null)
@@ -4863,13 +4869,24 @@ function EditableMenuSelect({
         </button>
       </span>
       {open && shown.length > 0 && (
-        <div className="menu-select-drop" role="listbox" aria-label={label}>
+        <div
+          ref={previewFonts ? fontWindow.ref : undefined}
+          className="menu-select-drop"
+          role="listbox"
+          aria-label={label}
+          onScroll={previewFonts ? fontWindow.onScroll : undefined}
+        >
           {shown.map((option, index) => (
             <button
               type="button"
               key={option.value}
               role="option"
               aria-selected={option.value === value}
+              style={
+                previewFonts && fontWindow.inWindow(index) && !isSymbolFontFamily(option.value)
+                  ? { fontFamily: JSON.stringify(option.value) }
+                  : undefined
+              }
               // no rule above the first row: a narrowed list can start at a group's first option
               className={`${option.value === value ? 'on' : ''}${option.sep && index > 0 ? ' sep-above' : ''}`}
               onClick={() => {
