@@ -15,6 +15,8 @@
  * Replacing writes onto the cell, so the edit journal records it.
  */
 import type { ICellData, IRange, Nullable } from '@univerjs/core'
+import { SetRangeValuesCommand } from '@univerjs/sheets'
+import { effectiveSheetProtection } from '../../../../../../sheets/src/renderer/sheet-protection'
 import {
   findSheetCellsInFile,
   MAX_FIND_MATCHES,
@@ -253,28 +255,66 @@ function replaceAllOccurrences(text: string, query: PcFindQuery, replaceString: 
  * Whether a hit can be replaced (lazy-find.ts `makeCellMatch`): formula
  * cells only while looking in formulas, plain cells when they hold a value.
  */
-export function replaceable(hit: FindHit, options: FindOptions): boolean {
+function replaceable(hit: FindHit, options: FindOptions): boolean {
   if (hit.isFormula) return options.formulas
   return hit.rawValue !== null && hit.rawValue !== undefined
 }
 
+/** lazy-find.ts `prepareReplacementSheets`: resolve each target sheet's protection before writing. */
+export async function replaceHits(
+  runtime: UniverRuntime,
+  lazyWorkbookRef: LazyRef,
+  hits: readonly FindHit[],
+  options: FindOptions,
+  replaceString: string,
+  canWrite: () => boolean = () => true,
+): Promise<number | null> {
+  const state = lazyWorkbookRef.current
+  const targets = hits.filter((hit) => replaceable(hit, options))
+  if (state) {
+    const missing = new Set<string>()
+    for (const { sheetId } of targets) {
+      if (!effectiveSheetProtection(state, sheetId)) missing.add(sheetId)
+    }
+    await Promise.all(
+      Array.from(missing, (id) =>
+        pcUniverSyncFind.ensureSheetFileState(state, id, lazyWorkbookRef),
+      ),
+    )
+  }
+  if (lazyWorkbookRef.current !== state || !canWrite()) return null
+
+  let count = 0
+  for (const hit of targets) {
+    if (state && !effectiveSheetProtection(state, hit.sheetId)) continue
+    if (replaceHit(runtime, hit, options, replaceString)) count += 1
+  }
+  return count
+}
+
 /** lazy-find.ts `writeExtraReplacement`: writes the replacement onto the cell. */
-export function replaceHit(
+function replaceHit(
   runtime: UniverRuntime,
   hit: FindHit,
   options: FindOptions,
   replaceString: string,
 ): boolean {
-  if (!replaceable(hit, options)) return false
   try {
-    const worksheet = runtime.univerAPI.getActiveWorkbook()?.getSheetBySheetId(hit.sheetId)
-    if (!worksheet) return false
+    const workbook = runtime.univerAPI.getActiveWorkbook()
+    if (!workbook?.getSheetBySheetId(hit.sheetId)) return false
     const query = findQuery(options)
     const replaced = replaceAllOccurrences(hit.matchedText ?? '', query, replaceString)
-    const target = worksheet.getRange(hit.row, hit.column, 1, 1)
-    if (hit.isFormula) target.setValues([[{ f: replaced }]])
-    else target.setValues([[{ v: pcLazyFind.coerceReplaceValue(hit.rawValue, replaced) }]])
-    return true
+    const { row, column } = hit
+    const cell = hit.isFormula
+      ? { f: replaced }
+      : { v: pcLazyFind.coerceReplaceValue(hit.rawValue, replaced) }
+    // FRange.setValues returns the range even when a protection guard refused the command.
+    return runtime.univerAPI.syncExecuteCommand(SetRangeValuesCommand.id, {
+      unitId: workbook.getId(),
+      subUnitId: hit.sheetId,
+      range: { startRow: row, endRow: row, startColumn: column, endColumn: column },
+      value: { [row]: { [column]: cell } },
+    })
   } catch {
     return false
   }
