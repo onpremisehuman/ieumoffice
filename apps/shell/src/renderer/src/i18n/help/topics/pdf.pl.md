@@ -11,6 +11,7 @@ Edytor PDF ma pięć kart na wstążce: **Narzędzia główne / Adnotacje / Edyc
 - Obracanie: dla jednej strony lub wszystkich z menu Strony; obroty są zapisywane w pliku przy zapisie.
 - Wyszukiwanie: ctrl+F na pełnym tekście z podświetleniem wszystkich trafień.
 - Zaszyfrowane pliki PDF: otwiera je monit o haśle (we własnym małym oknie); hasło jest używane tylko w tej sesji. Taki dokument można edytować i zapisywać; zapis zachowuje hasło. **Adnotacje → Chroń** ustawia, zmienia lub usuwa hasło oraz to, co wolno czytelnikom.
+- Na karcie **Widok** wybierz **Prezentuj** lub naciśnij F5, aby rozpocząć od pierwszej strony na pełnym ekranie. Ctrl+F5 rozpoczyna od bieżącej strony. Klawisze Page Up i Page Down przechodzą do poprzedniej i następnej strony. Naciśnij Esc, aby zakończyć.
 
 ## Zaznaczanie tekstu i oznaczanie (Adnotacje)
 

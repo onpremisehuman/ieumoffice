@@ -250,22 +250,26 @@ test.describe('advanced print layout', () => {
       await expect(thumbs).toHaveCount(pageCount, { timeout: 60_000 })
       await answerSaveDialogs(app, [bookletPath, grayPath, imagesZipPath])
 
-      await thumbs.first().locator('.pdf-thumb-box').click()
-      await page.keyboard.press('ControlOrMeta+p')
       const dialog = page.locator('.pdf-print-dialog')
-      await expect(dialog).toBeVisible()
-      await expect(dialog.locator('[data-pl="live-preview"]')).toBeVisible()
       const panel = dialog.locator('.gs-pl')
-      await expect(panel.locator('[data-pl="save-pdf"]')).toHaveCount(0)
-
-      await panel.locator('input[data-pl="mode"][value="booklet"]').check()
-      await expect(panel.locator('[data-pl="booklet-hint"]')).toBeVisible()
       const dest = dialog.locator('select[data-print="printer"]')
-      await dest.selectOption(SAVE_PDF_DEST)
       const save = dialog.locator('[data-print-confirm]')
+      const openBookletDialog = async (destination: string) => {
+        await thumbs.first().locator('.pdf-thumb-box').click()
+        await page.keyboard.press('ControlOrMeta+p')
+        await expect(dialog).toBeVisible()
+        await expect(dialog.locator('[data-pl="live-preview"]')).toBeVisible()
+        await expect(panel.locator('[data-pl="save-pdf"]')).toHaveCount(0)
+        await panel.locator('input[data-pl="mode"][value="booklet"]').check()
+        await expect(panel.locator('[data-pl="booklet-hint"]')).toBeVisible()
+        await dest.selectOption(destination)
+      }
+
+      await openBookletDialog(SAVE_PDF_DEST)
       await expect(save).toBeEnabled()
       await save.click()
       await expect.poll(() => existsSync(bookletPath), { timeout: 120_000 }).toBe(true)
+      await expect(dialog).toBeHidden()
 
       const booklet = await loadPdf(bookletPath)
       expect(booklet.getPageCount()).toBe(faceCount)
@@ -275,11 +279,12 @@ test.describe('advanced print layout', () => {
       expect(markers).toEqual([['P1'], ['P2'], ['P3'], ['P4', 'P5']])
 
       // grayscale: the same faces, each one gray picture and no text
-      await expect(save).toBeEnabled({ timeout: 30_000 })
+      await openBookletDialog(SAVE_PDF_DEST)
       await panel.locator('input[data-pl="grayscale"]').check()
       await expect(dialog.locator('[data-pl="gray-note"]')).toBeVisible()
       await save.click()
       await expect.poll(() => existsSync(grayPath), { timeout: 180_000 }).toBe(true)
+      await expect(dialog).toBeHidden()
 
       const gray = await loadPdf(grayPath)
       expect(gray.getPageCount()).toBe(faceCount)
@@ -290,14 +295,15 @@ test.describe('advanced print layout', () => {
       expect(await pageTexts(grayPath)).toEqual(Array.from({ length: faceCount }, () => ''))
 
       // save as images bundled as ZIP (PNG)
-      await dest.selectOption(SAVE_IMAGES_DEST)
+      await openBookletDialog(SAVE_IMAGES_DEST)
+      await panel.locator('input[data-pl="grayscale"]').check()
       await dialog.locator('select[data-print="image-bundle"]').selectOption('zip')
       await save.click()
       await expect.poll(() => existsSync(imagesZipPath), { timeout: 180_000 }).toBe(true)
+      await expect(dialog).toBeHidden()
       expect(await saveDialogCalls(app)).toHaveLength(3)
       const zip = await JSZip.loadAsync(readFileSync(imagesZipPath))
       expect(Object.keys(zip.files).filter((name) => name.endsWith('.png'))).toHaveLength(faceCount)
-      await expect(panel.locator('[data-pl="job-error"]')).toHaveCount(0)
     } finally {
       await closeAndSaveVideo(launched, 'print-layout-pdf')
     }

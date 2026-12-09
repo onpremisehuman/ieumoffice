@@ -11,6 +11,7 @@ Trình soạn thảo PDF có năm thẻ ruy-bâng: **Trang chủ / Chú thích /
 - Xoay: theo từng trang hoặc tất cả các trang từ menu Trang; góc xoay được ghi lại khi lưu.
 - Tìm kiếm: ctrl+F tìm trong toàn văn, tô sáng mọi kết quả.
 - PDF có mã hóa: một lời nhắc mật khẩu (một cửa sổ nhỏ riêng) mở tệp; mật khẩu chỉ dùng cho phiên làm việc này. Bạn có thể sửa và lưu tài liệu như vậy; khi lưu, mật khẩu vẫn được giữ. **Chú thích → Bảo vệ** đặt, đổi hoặc gỡ mật khẩu và những việc người đọc được phép làm.
+- Trong thẻ **Xem**, chọn **Trình chiếu** hoặc nhấn F5 để bắt đầu từ trang đầu ở chế độ toàn màn hình. Ctrl+F5 bắt đầu từ trang hiện tại. Dùng Page Up và Page Down để chuyển đến trang trước hoặc sau. Nhấn Esc để thoát.
 
 ## Chọn văn bản và đánh dấu (Chú thích)
 

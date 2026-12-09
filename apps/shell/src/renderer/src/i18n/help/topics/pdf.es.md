@@ -11,6 +11,7 @@ El editor de PDF tiene cinco pestañas en la cinta de opciones: **Inicio / Anota
 - Rotación: por página o de todas las páginas desde el menú Páginas; las rotaciones se vuelven a escribir al guardar.
 - Búsqueda: ctrl+F en texto completo, con todas las coincidencias resaltadas.
 - PDF cifrados: una solicitud de contraseña (en su propia ventana pequeña) los abre; la contraseña solo se usa en esta sesión. Puede editar y guardar un documento así; al guardar se conserva su contraseña. **Anotar → Proteger** establece, cambia o quita la contraseña y lo que pueden hacer los lectores.
+- En la pestaña **Vista**, elige **Presentar** o pulsa F5 para empezar desde la primera página a pantalla completa. Ctrl+F5 empieza en la página actual. Usa Re Pág (Page Up) y Av Pág (Page Down) para retroceder o avanzar una página. Pulsa Esc para salir.
 
 ## Selección de texto y marcado (Anotar)
 

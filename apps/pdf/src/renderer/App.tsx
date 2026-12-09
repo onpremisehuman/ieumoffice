@@ -187,7 +187,13 @@ import {
 } from './heading-outline'
 import { printPdf } from './print'
 import { PrintDialog } from './PrintDialog'
-import { jobPageSizes, pickedVisiblePages, routePrint } from './print-route'
+import {
+  jobPageSizes,
+  pickedVisiblePages,
+  printPasswordErrorKey,
+  routePrint,
+  shouldClosePrintDialog,
+} from './print-route'
 import { readFileBytes } from './file-bytes'
 import { mayChangeProtection } from './protection-gate'
 import { PasswordDialog } from './PasswordDialog'
@@ -2744,6 +2750,22 @@ export default function App() {
     const onKey = (event: KeyboardEvent): void => {
       if (status !== 'ready') return
       const action = presentationKeyOf(event, presenting)
+      if (
+        presenting &&
+        (event.key === 'PageUp' || event.key === 'PageDown') &&
+        !event.altKey &&
+        !event.ctrlKey &&
+        !event.metaKey &&
+        !event.shiftKey
+      ) {
+        const el = scrollRef.current
+        if (!el || rows.length === 0) return
+        event.preventDefault()
+        event.stopPropagation()
+        const row = rowOfVis(currentPage - 1) + (event.key === 'PageDown' ? 1 : -1)
+        el.scrollTop = rowTop(Math.min(Math.max(0, row), rows.length - 1)) - PAGE_GAP / 2
+        return
+      }
       if (!action) return
       event.preventDefault()
       if (action === 'exit') {
@@ -2755,7 +2777,7 @@ export default function App() {
     }
     window.addEventListener('keydown', onKey, true)
     return () => window.removeEventListener('keydown', onKey, true)
-  }, [status, presenting, enterPresent, exitPresent])
+  }, [status, presenting, enterPresent, exitPresent, currentPage, rowOfVis, rowTop, rows.length])
 
   useEffect(() => {
     if (!presenting) return
@@ -8854,20 +8876,23 @@ export default function App() {
         printAbortRef.current = controller
         try {
           const data = await readFileBytes(window.pdfApi, filePath)
-          const pdoc = await getDocument({ data, ...DOC_OPTS }).promise
+          const task = getDocument({ data, password: passwordRef.current, ...DOC_OPTS })
           try {
+            const pdoc = await task.promise
             await printPdf(pdoc, pages, {
               includeAnnotations,
               signal: controller.signal,
               onProgress: (done, total) => setPrintProgress({ done, total }),
             })
           } finally {
-            void pdoc.loadingTask.destroy()
+            void task.destroy()
           }
         } catch (err) {
           // A cancelled preparation prints nothing and is not an error
           if (!controller.signal.aborted) {
-            opFailed(err instanceof Error ? err.message : String(err))
+            const key = printPasswordErrorKey(err)
+            if (key) showNotice(t(key))
+            else opFailed(err instanceof Error ? err.message : String(err))
           }
         } finally {
           printAbortRef.current = null
@@ -8899,19 +8924,21 @@ export default function App() {
     path: filePath,
     pages,
     includeAnnotations: printAnnots,
+    password: passwordRef.current,
   })
 
-  const printLayoutFailureText = (failure: { error: string; code?: PrintLayoutErrorCode }) =>
-    failure.code
-      ? printLayoutIssueText(lang, { code: failure.code, message: failure.error })
-      : failure.error === PDF_PRINT_SAVE_RESTRICTED
-        ? t('printSaveRestricted')
-        : failure.error
+  const printLayoutFailureText = (failure: { error: string; code?: PrintLayoutErrorCode }) => {
+    const key = printPasswordErrorKey(failure.error)
+    if (key) return t(key)
+    if (failure.code)
+      return printLayoutIssueText(lang, { code: failure.code, message: failure.error })
+    return failure.error === PDF_PRINT_SAVE_RESTRICTED ? t('printSaveRestricted') : failure.error
+  }
 
   /**
    * Arranged print or save (any layout option on): pending edits are saved
    * first, as for the current print, then the main process builds the job
-   * from the file. The dialog stays open with progress and closes once printed.
+   * from the file. The dialog stays open with progress and closes on success.
    */
   const runArrangedJob = async (
     kind: 'print' | 'save' | 'save-images',
@@ -8947,14 +8974,18 @@ export default function App() {
         }
       })
       if (result && !result.ok && !('aborted' in result)) {
-        setPrintJob({ progress: null, error: printLayoutFailureText(result) })
+        const error = printLayoutFailureText(result)
+        if (printDlg) setPrintJob({ progress: null, error })
+        else {
+          setPrintJob(PRINT_JOB_IDLE)
+          showNotice(error)
+        }
         return
       }
       setPrintJob(PRINT_JOB_IDLE)
-      // closing the system print dialog keeps this one open
-      if (kind === 'print' && result?.ok && !('canceled' in result && result.canceled)) {
-        setPrintDlg(false)
-      }
+      if (shouldClosePrintDialog(result)) setPrintDlg(false)
+    } catch (err) {
+      setPrintJob({ progress: null, error: err instanceof Error ? err.message : String(err) })
     } finally {
       stopProgress()
       printBusyRef.current = false
@@ -8995,7 +9026,12 @@ export default function App() {
         bridge.preview({ options, editor: printLayoutEditor(pages ?? null) }),
       )
       if (!result) throw new Error('saving the pending edits failed')
-      if (!result.ok) throw new Error('aborted' in result ? 'canceled' : result.error)
+      if (!result.ok) {
+        if ('aborted' in result) throw new Error('canceled')
+        const error = printLayoutFailureText(result)
+        if (!signal.aborted && printPasswordErrorKey(result.error)) showNotice(error)
+        throw new Error(error)
+      }
       return result.faces.map((face) => face.png)
     } finally {
       signal.removeEventListener('abort', onAbort)
@@ -9024,7 +9060,13 @@ export default function App() {
       longSidePx,
       ...(overlays ? { overlays } : {}),
     })
-    if (!result.ok) throw new Error('aborted' in result ? 'canceled' : result.error)
+    signal.throwIfAborted()
+    if (!result.ok) {
+      if ('aborted' in result) throw new Error('canceled')
+      const error = printLayoutFailureText(result)
+      if (printPasswordErrorKey(result.error)) showNotice(error)
+      throw new Error(error)
+    }
     return { totalFaces: result.totalFaces, faceSizes: result.faceSizes, faces: result.faces }
   }
 
@@ -12044,6 +12086,37 @@ export default function App() {
             )}
             {ribbonTab === 'view' && (
               <>
+                <div className="ribbon-group">
+                  <div className="ribbon-group-items">
+                    <button
+                      type="button"
+                      className="rb-big"
+                      disabled={status !== 'ready'}
+                      data-tip={t('presentTip')}
+                      aria-keyshortcuts="F5"
+                      onClick={() => enterPresent(false)}
+                    >
+                      <span className="rb-big-icon">
+                        <svg
+                          width="24"
+                          height="24"
+                          viewBox="0 0 24 24"
+                          fill="none"
+                          stroke="currentColor"
+                          strokeWidth="1.5"
+                          strokeLinecap="round"
+                          strokeLinejoin="round"
+                          aria-hidden="true"
+                        >
+                          <rect x="3" y="4" width="18" height="13" rx="1" />
+                          <path d="M10 8v5l5-2.5L10 8ZM12 17v3m-4 0h8" />
+                        </svg>
+                      </span>
+                      <span>{t('present')}</span>
+                    </button>
+                  </div>
+                </div>
+                <div className="ribbon-sep" />
                 {viewNavGroup}
                 <div className="ribbon-sep" />
                 {pageZoomGroup(true)}

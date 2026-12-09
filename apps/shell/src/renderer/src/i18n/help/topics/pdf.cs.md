@@ -11,6 +11,7 @@ Editor PDF má pět karet na pásku: **Domů / Anotace / Úpravy / Stránky / Zo
 - Otáčení: jednotlivé stránky nebo všechny z nabídky Stránky; otočení se při uložení zapíší zpět do souboru.
 - Vyhledávání: ctrl+F v celém textu se zvýrazněním všech nálezů.
 - Šifrované soubory PDF: otevře je výzva k zadání hesla (v samostatném malém okně); heslo se použije pouze pro tuto relaci. Takový dokument lze upravovat a ukládat; uložení heslo zachová. **Anotace → Chránit** nastaví, změní nebo odebere heslo a to, co smějí čtenáři.
+- Na kartě **Zobrazení** zvolte **Prezentovat** nebo stiskněte F5 pro spuštění od první stránky na celé obrazovce. Ctrl+F5 spustí prezentaci od aktuální stránky. Klávesami Page Up a Page Down přejdete na předchozí či další stránku, klávesou Esc prezentaci ukončíte.
 
 ## Výběr textu a značení (Anotace)
 
