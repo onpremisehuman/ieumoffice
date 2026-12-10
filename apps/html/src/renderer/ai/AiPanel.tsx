@@ -77,7 +77,7 @@ import {
   type ProjectRunPrepared,
   useSubscriptionUsageUpdates,
 } from '@genoffice/ui'
-import { useEffect, useRef, useState } from 'react'
+import { memo, useEffect, useRef, useState } from 'react'
 import type { PointerEvent as ReactPointerEvent, ReactElement, ReactNode } from 'react'
 import {
   AgentLoop,
@@ -591,8 +591,9 @@ const MODEL_BRIDGE: AiModelPickerBridge = {
   openModelSettings: () => window.htmlApi.openAiModelSettings().catch(() => {}),
 }
 
-export function AiPanel({
+export const AiPanel = memo(function AiPanel({
   deps,
+  documentEmpty,
   filePath,
   preset,
   draft,
@@ -611,6 +612,7 @@ export function AiPanel({
   onAiDoneRecord,
 }: {
   deps: HtmlAiDeps
+  documentEmpty?: boolean
   filePath: string | null
   preset?: AiPreset | null
   draft?: AiDraft | null
@@ -2386,7 +2388,7 @@ export function AiPanel({
     resizer.setPointerCapture(e.pointerId)
   }
 
-  const docEmpty = chat.length === 0 && isDocEmpty(deps.access.getText())
+  const docEmpty = chat.length === 0 && (documentEmpty ?? isDocEmpty(deps.access.getText()))
   /** a docked card the run is waiting on: the live reply shows it in place of the clock */
   const panelWait = panelWaitOf(waitingForPerson, activeBrief, activePartial)
 
@@ -2953,7 +2955,7 @@ export function AiPanel({
       </div>
     </aside>
   )
-}
+})
 
 function Svg({ children }: { children: ReactNode }): ReactElement {
   return (

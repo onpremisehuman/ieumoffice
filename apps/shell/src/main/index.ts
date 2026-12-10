@@ -1425,7 +1425,7 @@ const tMain = createI18n({
     crashReopen: '重新打开',
     crashReload: '重新加载',
     crashClose: '关闭',
-    crashLater: '暂不处理',
+    crashMemoryNotice: '显示此文档所需的内存不足。可以关闭其他文档或应用，再重新打开此文档。',
     errFolderRootUnusable: '无法读取所选文件夹',
     menuFile: '文件',
     menuSectionNew: '新建',
@@ -1591,7 +1591,8 @@ const tMain = createI18n({
     crashReopen: 'Reopen',
     crashReload: 'Reload',
     crashClose: 'Close',
-    crashLater: 'Not Now',
+    crashMemoryNotice:
+      'There was not enough memory to display this document. Close other documents or apps before opening this document again.',
     errFolderRootUnusable: 'The selected folder cannot be read',
     menuFile: 'File',
     menuSectionNew: 'New',
@@ -1765,7 +1766,8 @@ const tMain = createI18n({
     crashReopen: 'Mở lại',
     crashReload: 'Tải lại',
     crashClose: 'Đóng',
-    crashLater: 'Để sau',
+    crashMemoryNotice:
+      'Không đủ bộ nhớ để hiển thị tài liệu này. Hãy đóng các tài liệu hoặc ứng dụng khác trước khi mở lại tài liệu này.',
     errFolderRootUnusable: 'Không thể đọc thư mục đã chọn',
     menuFile: 'Tệp',
     menuSectionNew: 'Mới',
@@ -1940,7 +1942,8 @@ const tMain = createI18n({
     crashReopen: 'Yeniden aç',
     crashReload: 'Yeniden yükle',
     crashClose: 'Kapat',
-    crashLater: 'Şimdi değil',
+    crashMemoryNotice:
+      'Bu belgeyi görüntülemek için yeterli bellek yoktu. Bu belgeyi yeniden açmadan önce diğer belgeleri veya uygulamaları kapatın.',
     errFolderRootUnusable: 'Seçilen klasör okunamıyor',
     menuFile: 'Dosya',
     menuSectionNew: 'Yeni',
@@ -2114,7 +2117,8 @@ const tMain = createI18n({
     crashReopen: '開き直す',
     crashReload: '再読み込み',
     crashClose: '閉じる',
-    crashLater: '後で',
+    crashMemoryNotice:
+      'この文書を表示するためのメモリが不足しました。この文書を開き直す前に、ほかの文書やアプリを閉じてください。',
     errFolderRootUnusable: '選択したフォルダーを読み取れません',
     menuFile: 'ファイル',
     menuSectionNew: '新規作成',
@@ -2290,7 +2294,8 @@ const tMain = createI18n({
     crashReopen: '다시 열기',
     crashReload: '다시 불러오기',
     crashClose: '닫기',
-    crashLater: '나중에',
+    crashMemoryNotice:
+      '이 문서를 표시할 메모리가 부족했습니다. 다른 문서나 앱을 닫고 이 문서를 다시 열어 보세요.',
     errFolderRootUnusable: '선택한 폴더를 읽을 수 없습니다',
     menuFile: '파일',
     menuSectionNew: '새로 만들기',
@@ -2464,7 +2469,8 @@ const tMain = createI18n({
     crashReopen: 'Rouvrir',
     crashReload: 'Recharger',
     crashClose: 'Fermer',
-    crashLater: 'Plus tard',
+    crashMemoryNotice:
+      'La mémoire était insuffisante pour afficher ce document. Fermez d’autres documents ou applications avant de rouvrir ce document.',
     errFolderRootUnusable: 'Le dossier sélectionné ne peut pas être lu',
     menuFile: 'Fichier',
     menuSectionNew: 'Nouveau',
@@ -2641,7 +2647,8 @@ const tMain = createI18n({
     crashReopen: 'Erneut öffnen',
     crashReload: 'Neu laden',
     crashClose: 'Schließen',
-    crashLater: 'Später',
+    crashMemoryNotice:
+      'Der Arbeitsspeicher reichte nicht aus, um dieses Dokument anzuzeigen. Schließen Sie andere Dokumente oder Apps, bevor Sie dieses Dokument erneut öffnen.',
     errFolderRootUnusable: 'Der ausgewählte Ordner kann nicht gelesen werden',
     menuFile: 'Datei',
     menuSectionNew: 'Neu',
@@ -2818,7 +2825,8 @@ const tMain = createI18n({
     crashReopen: 'Volver a abrir',
     crashReload: 'Volver a cargar',
     crashClose: 'Cerrar',
-    crashLater: 'Ahora no',
+    crashMemoryNotice:
+      'No había suficiente memoria para mostrar este documento. Cierra otros documentos o aplicaciones antes de volver a abrir este documento.',
     errFolderRootUnusable: 'No se puede leer la carpeta seleccionada',
     menuFile: 'Archivo',
     menuSectionNew: 'Nuevo',
@@ -2994,7 +3002,8 @@ const tMain = createI18n({
     crashReopen: 'เปิดอีกครั้ง',
     crashReload: 'โหลดใหม่',
     crashClose: 'ปิด',
-    crashLater: 'ไว้ทีหลัง',
+    crashMemoryNotice:
+      'หน่วยความจำไม่เพียงพอสำหรับแสดงเอกสารนี้ ให้ปิดเอกสารหรือแอปอื่นก่อนเปิดเอกสารนี้อีกครั้ง',
     errFolderRootUnusable: 'ไม่สามารถอ่านโฟลเดอร์ที่เลือกได้',
     menuFile: 'ไฟล์',
     menuSectionNew: 'สร้างใหม่',
@@ -3166,7 +3175,8 @@ const tMain = createI18n({
     crashReopen: 'Buka Lagi',
     crashReload: 'Muat Ulang',
     crashClose: 'Tutup',
-    crashLater: 'Nanti',
+    crashMemoryNotice:
+      'Memori tidak cukup untuk menampilkan dokumen ini. Tutup dokumen atau aplikasi lain sebelum membuka kembali dokumen ini.',
     errFolderRootUnusable: 'Folder yang dipilih tidak dapat dibaca',
     menuFile: 'File',
     menuSectionNew: 'Baru',
@@ -3342,7 +3352,8 @@ const tMain = createI18n({
     crashReopen: 'Открыть снова',
     crashReload: 'Перезагрузить',
     crashClose: 'Закрыть',
-    crashLater: 'Не сейчас',
+    crashMemoryNotice:
+      'Для отображения документа не хватило памяти. Закройте другие документы или приложения, прежде чем снова открыть этот документ.',
     errFolderRootUnusable: 'Не удалось прочитать выбранную папку',
     menuFile: 'Файл',
     menuSectionNew: 'Создать',
@@ -3517,7 +3528,8 @@ const tMain = createI18n({
     crashReopen: 'إعادة الفتح',
     crashReload: 'إعادة التحميل',
     crashClose: 'إغلاق',
-    crashLater: 'ليس الآن',
+    crashMemoryNotice:
+      'لم تكن الذاكرة كافية لعرض هذا المستند. أغلق المستندات أو التطبيقات الأخرى قبل إعادة فتح هذا المستند.',
     errFolderRootUnusable: 'لا يمكن قراءة المجلد المحدد',
     menuFile: 'ملف',
     menuSectionNew: 'جديد',
@@ -3689,7 +3701,8 @@ const tMain = createI18n({
     crashReopen: 'Reabrir',
     crashReload: 'Recarregar',
     crashClose: 'Fechar',
-    crashLater: 'Agora não',
+    crashMemoryNotice:
+      'Não havia memória suficiente para exibir este documento. Feche outros documentos ou aplicativos antes de reabrir este documento.',
     errFolderRootUnusable: 'Não é possível ler a pasta selecionada',
     menuFile: 'Arquivo',
     menuSectionNew: 'Novo',
@@ -3865,7 +3878,8 @@ const tMain = createI18n({
     crashReopen: 'Riapri',
     crashReload: 'Ricarica',
     crashClose: 'Chiudi',
-    crashLater: 'Non ora',
+    crashMemoryNotice:
+      'Non c’era memoria sufficiente per visualizzare questo documento. Chiudi altri documenti o app prima di riaprire questo documento.',
     errFolderRootUnusable: 'Impossibile leggere la cartella selezionata',
     menuFile: 'File',
     menuSectionNew: 'Nuovo',
@@ -4041,7 +4055,8 @@ const tMain = createI18n({
     crashReopen: 'Otwórz ponownie',
     crashReload: 'Wczytaj ponownie',
     crashClose: 'Zamknij',
-    crashLater: 'Nie teraz',
+    crashMemoryNotice:
+      'Zabrakło pamięci do wyświetlenia tego dokumentu. Zamknij inne dokumenty lub aplikacje przed ponownym otwarciem tego dokumentu.',
     errFolderRootUnusable: 'Nie można odczytać wybranego folderu',
     menuFile: 'Plik',
     menuSectionNew: 'Nowy',
@@ -4216,7 +4231,8 @@ const tMain = createI18n({
     crashReopen: 'Znovu otevřít',
     crashReload: 'Znovu načíst',
     crashClose: 'Zavřít',
-    crashLater: 'Teď ne',
+    crashMemoryNotice:
+      'K zobrazení tohoto dokumentu nebylo dost paměti. Před opětovným otevřením tohoto dokumentu zavřete jiné dokumenty nebo aplikace.',
     errFolderRootUnusable: 'Vybranou složku nelze načíst',
     menuFile: 'Soubor',
     menuSectionNew: 'Nový',
@@ -4390,7 +4406,8 @@ const tMain = createI18n({
     crashReopen: 'Opnieuw openen',
     crashReload: 'Opnieuw laden',
     crashClose: 'Sluiten',
-    crashLater: 'Niet nu',
+    crashMemoryNotice:
+      'Er was onvoldoende geheugen om dit document weer te geven. Sluit andere documenten of apps voordat je dit document opnieuw opent.',
     errFolderRootUnusable: 'De geselecteerde map kan niet worden gelezen',
     menuFile: 'Bestand',
     menuSectionNew: 'Nieuw',
@@ -4567,7 +4584,8 @@ const tMain = createI18n({
     crashReopen: 'Buka Semula',
     crashReload: 'Muat Semula',
     crashClose: 'Tutup',
-    crashLater: 'Bukan Sekarang',
+    crashMemoryNotice:
+      'Memori tidak mencukupi untuk memaparkan dokumen ini. Tutup dokumen atau aplikasi lain sebelum membuka semula dokumen ini.',
     errFolderRootUnusable: 'Folder yang dipilih tidak dapat dibaca',
     menuFile: 'Fail',
     menuSectionNew: 'Baharu',
@@ -4741,7 +4759,8 @@ const tMain = createI18n({
     crashReopen: 'פתיחה מחדש',
     crashReload: 'טעינה מחדש',
     crashClose: 'סגירה',
-    crashLater: 'לא עכשיו',
+    crashMemoryNotice:
+      'לא היה מספיק זיכרון להצגת המסמך הזה. סגרו מסמכים או יישומים אחרים לפני פתיחה מחדש של המסמך הזה.',
     errFolderRootUnusable: 'לא ניתן לקרוא את התיקייה שנבחרה',
     menuFile: 'קובץ',
     menuSectionNew: 'חדש',
@@ -4914,7 +4933,8 @@ const tMain = createI18n({
     crashReopen: 'फिर से खोलें',
     crashReload: 'फिर से लोड करें',
     crashClose: 'बंद करें',
-    crashLater: 'अभी नहीं',
+    crashMemoryNotice:
+      'यह दस्तावेज़ दिखाने के लिए पर्याप्त मेमोरी नहीं थी। यह दस्तावेज़ दोबारा खोलने से पहले दूसरे दस्तावेज़ या ऐप बंद करें।',
     errFolderRootUnusable: 'चयनित फ़ोल्डर पढ़ा नहीं जा सका',
     menuFile: 'फ़ाइल',
     menuSectionNew: 'नया',
@@ -5089,7 +5109,8 @@ const tMain = createI18n({
     crashReopen: '重新開啟',
     crashReload: '重新載入',
     crashClose: '關閉',
-    crashLater: '暫不處理',
+    crashMemoryNotice:
+      '顯示這份文件所需的記憶體不足。請先關閉其他文件或應用程式，再重新開啟這份文件。',
     errFolderRootUnusable: '無法讀取所選資料夾',
     menuFile: '檔案',
     menuSectionNew: '新增',

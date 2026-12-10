@@ -326,6 +326,7 @@ export class TabManager {
    *  booting Univer is the bulk of a workbook's open time, and the shell hands
    *  the path over after mount anyway. */
   private spareSheetsView: WebContentsView | null = null
+  private spareSheetsAttached = false
   private spareSheetsTimer: ReturnType<typeof setTimeout> | null = null
   /** live two-pane split of this window (decision 0037); null = one visible document */
   private split: SplitViewState | null = null
@@ -378,6 +379,17 @@ export class TabManager {
       this.reconcileAfterWindowRestore()
       setImmediate(() => this.reconcileAfterWindowRestore())
     })
+    shellWindow.on('closed', () => {
+      // Electron leaves child WebContentsView renderers alive after the window closes.
+      this.discardSpareSheetsView()
+      for (const tab of this.tabs) {
+        const view = tab.view
+        tab.view = null
+        if (!view || view.webContents.isDestroyed()) continue
+        dropGenerateHandoff(view.webContents.id)
+        this.closeTabContents(tab.kind, view)
+      }
+    })
   }
 
   private scheduleSpareSheetsView(delayMs: number): void {
@@ -394,35 +406,46 @@ export class TabManager {
       const view = createSheetsView({ includeAiHandlers: false })
       // registering the session made the spare the menu-action target
       setActiveSheetsWebContents(active.view?.webContents ?? null)
-      this.shellWindow.contentView.addChildView(view)
+      // A view attached while its first page is still loading takes the
+      // window's keyboard focus when that page commits, hidden or not: the
+      // spare cut off the IME composition being typed into the active sheet
+      // and swallowed the keys after it. Attach it once the page has loaded;
+      // a spare handed out before then is attached by openSheetsTab.
       view.setVisible(false)
-      // the window may be minimized or mid-restore when the spare spawns; a
-      // degenerate rect would leave the spare zero-sized until its next layout
-      const bounds = this.contentBounds()
-      if (isSettledRect(bounds)) view.setBounds(bounds)
+      view.webContents.once('did-finish-load', () => {
+        if (this.spareSheetsView !== view || this.shellWindow.isDestroyed()) return
+        this.shellWindow.contentView.addChildView(view)
+        // the window may be minimized or mid-restore when the spare attaches; a
+        // degenerate rect would leave the spare zero-sized until its next layout
+        const bounds = this.contentBounds()
+        if (isSettledRect(bounds)) view.setBounds(bounds)
+        this.spareSheetsAttached = true
+      })
       view.webContents.once('render-process-gone', () => {
-        if (this.spareSheetsView !== view) return
-        this.spareSheetsView = null
-        view.webContents.close()
+        if (this.spareSheetsView === view) this.discardSpareSheetsView()
       })
       this.spareSheetsView = view
     }, delayMs)
   }
 
-  private takeSpareSheetsView(): WebContentsView | null {
+  /** the spare, if any, and whether it is already a child of the window */
+  private takeSpareSheetsView(): { view: WebContentsView; attached: boolean } | null {
     const view = this.spareSheetsView
+    const attached = this.spareSheetsAttached
     this.spareSheetsView = null
-    return view && !view.webContents.isDestroyed() ? view : null
+    this.spareSheetsAttached = false
+    return view && !view.webContents.isDestroyed() ? { view, attached } : null
   }
 
   private discardSpareSheetsView(): void {
     if (this.spareSheetsTimer) clearTimeout(this.spareSheetsTimer)
     this.spareSheetsTimer = null
-    const spare = this.spareSheetsView
-    this.spareSheetsView = null
+    const spare = this.takeSpareSheetsView()
     if (!spare) return
-    this.shellWindow.contentView.removeChildView(spare)
-    spare.webContents.close()
+    if (spare.attached && !this.shellWindow.isDestroyed()) {
+      this.shellWindow.contentView.removeChildView(spare.view)
+    }
+    this.closeTabContents('sheets', spare.view)
   }
 
   private untitled(kind: TabKind, fallback: string): string {
@@ -708,7 +731,7 @@ export class TabManager {
     if (options?.newBlank && !options?.loadError) setSheetsNewBlank()
     const spare = options?.loadError ? null : this.takeSpareSheetsView()
     const view =
-      spare ??
+      spare?.view ??
       createSheetsView({
         includeAiHandlers: false,
         openingWorkbook: Boolean(openPath || options?.loadError),
@@ -721,7 +744,7 @@ export class TabManager {
       if (spare) nudgeQueuedWorkbook(view.webContents)
     }
     const id = `t${this.nextId++}`
-    if (!spare) {
+    if (!spare?.attached) {
       this.shellWindow.contentView.addChildView(view)
       view.setVisible(false)
     }
@@ -2113,19 +2136,25 @@ export class TabManager {
       dropGenerateHandoff(removed.view.webContents.id)
       removed.view.setVisible(false)
       this.shellWindow.contentView.removeChildView(removed.view)
-      if (removed.kind === 'docs') {
-        // webContents.close()/.destroy() on a closed docs tab wedges Electron's whole
-        // UI thread in a native modal run loop (reproduced consistently; survives
-        // close() vs destroy(), teardown ordering, deferring, and disabling
-        // accessibility support — looks like an upstream WebContentsView/Chromium
-        // issue, not something fixable from here). Detaching without destroying
-        // avoids the freeze; the orphaned webContents object stays until the app
-        // quits, but its renderer process is ended now so its memory comes back.
-        teardownDocsRenderer(removed.view.webContents)
-        releaseClosedRenderer(removed.view.webContents)
-      } else {
-        removed.view.webContents.close()
-      }
+      this.closeTabContents(removed.kind, removed.view)
+    }
+  }
+
+  private closeTabContents(kind: TabKind, view: WebContentsView): void {
+    const contents = view.webContents
+    if (contents.isDestroyed()) return
+    if (kind === 'docs') {
+      // webContents.close()/.destroy() on a closed docs tab wedges Electron's whole
+      // UI thread in a native modal run loop (reproduced consistently; survives
+      // close() vs destroy(), teardown ordering, deferring, and disabling
+      // accessibility support — looks like an upstream WebContentsView/Chromium
+      // issue, not something fixable from here). Detaching without destroying
+      // avoids the freeze; the orphaned webContents object stays until the app
+      // quits, but its renderer process is ended now so its memory comes back.
+      teardownDocsRenderer(contents)
+      releaseClosedRenderer(contents)
+    } else {
+      contents.close()
     }
   }
 
