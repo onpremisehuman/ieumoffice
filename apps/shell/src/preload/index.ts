@@ -33,6 +33,7 @@ import {
 import { USER_SKILLS_BRIDGE_KEY } from '@genoffice/electron-utils/user-skills-channels'
 import type { UpdateUiState } from '../shared/update-api'
 import { normalizeAiPanelPrefs } from '@genoffice/ui/ai-panel-prefs'
+import { normalizeDocZoom } from '@genoffice/ui/doc-zoom-pref'
 import type {
   AuthorNameSetting,
   DefaultAppStatus,
@@ -560,6 +561,20 @@ const homeApi: HomeApi = {
   },
   async setAiPanelPrefs(patch) {
     return normalizeAiPanelPrefs(await ipcRenderer.invoke(HOME_CHANNELS.setAiPanelPrefs, patch))
+  },
+  async getDocDefaultZoom() {
+    return normalizeDocZoom(await ipcRenderer.invoke(HOME_CHANNELS.getDocDefaultZoom))
+  },
+  async setDocDefaultZoom(percent) {
+    return normalizeDocZoom(await ipcRenderer.invoke(HOME_CHANNELS.setDocDefaultZoom, percent))
+  },
+  async getUiScale() {
+    const value: unknown = await ipcRenderer.invoke(HOME_CHANNELS.getUiScale)
+    return typeof value === 'number' ? value : 1
+  },
+  async setUiScale(scale) {
+    const value: unknown = await ipcRenderer.invoke(HOME_CHANNELS.setUiScale, scale)
+    return typeof value === 'number' ? value : 1
   },
   async getDefaultSaveDir() {
     const result: unknown = await ipcRenderer.invoke(HOME_CHANNELS.getDefaultSaveDir)

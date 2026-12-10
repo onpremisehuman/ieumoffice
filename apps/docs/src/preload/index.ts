@@ -93,6 +93,7 @@ const api: DesktopApi = {
     return () => ipcRenderer.removeListener('app:author-name-changed', listener)
   },
   getAiPanelPrefs: () => ipcRenderer.invoke('app:get-ai-panel-prefs'),
+  getDocDefaultZoom: () => ipcRenderer.invoke('app:get-doc-default-zoom'),
   setAiPanelPrefs: (patch) => ipcRenderer.invoke('app:set-ai-panel-prefs', patch),
   onAiPanelPrefsChanged: (handler) => {
     const listener = (_event: IpcRendererEvent, prefs: AiPanelPrefs) => handler(prefs)

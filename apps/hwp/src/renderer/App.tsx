@@ -104,7 +104,13 @@ import {
 } from './save-flow'
 import { AUTOSAVE_IDLE_MS, startAutosave } from './autosave-flow'
 import { PASSWORD_FLAG } from '../../scripts/rhwp-patches.mjs'
-import { STUDIO_SETTINGS_KEY, seededStudioSettings, studioUrl } from './studio-settings'
+import {
+  STUDIO_SETTINGS_KEY,
+  defaultZoomCommand,
+  seededStudioSettings,
+  studioUrl,
+} from './studio-settings'
+import { loadDocDefaultZoom } from '@genoffice/ui/doc-zoom-pref'
 import { hwpFormatOfPath } from '../shared/ipc'
 import type {
   BeginSaveMode,
@@ -168,6 +174,16 @@ const isBridgeTimeout = (error: unknown) =>
   error instanceof Error && error.message.startsWith('Request timeout')
 /** The user closed the editor's PDF import dialog (a PDF opened to be converted, decision 0116). */
 const isPdfImportCancelled = (error: unknown) => detailOf(error).includes('PDF_IMPORT_CANCELLED')
+
+/**
+ * Settings → General "Default document zoom", applied once the document is laid
+ * out. A failed command leaves the studio's own zoom: the document is still usable.
+ */
+async function applyDefaultZoom(editor: RhwpEditor): Promise<void> {
+  const percent = await loadDocDefaultZoom(window.hwpApi.getDocDefaultZoom)
+  const command = defaultZoomCommand(localStorage.getItem(STUDIO_SETTINGS_KEY), percent)
+  if (command) await editor.commands.execute(command).catch(() => undefined)
+}
 
 function savePortOf(editor: RhwpEditor): SaveEditorPort {
   const agent = createAgentBridge(() => editor)
@@ -443,6 +459,7 @@ export default function App() {
           // its first save (Save As)
           const blank = new Uint8Array(await (await fetch(blankHwpUrl)).arrayBuffer())
           await editor.loadFile(blank, BLANK_NAME, { skipUnsavedGuard: true })
+          await applyDefaultZoom(editor)
           if (!disposed) setPhase('ready')
           return
         }
@@ -461,6 +478,8 @@ export default function App() {
         await editor.loadFile(bytes, copy ? copy.name : fileNameOf(path), {
           skipUnsavedGuard: true,
         })
+        if (disposed) return
+        await applyDefaultZoom(editor)
         if (disposed) return
         // a document the AI built is unsaved from the start: closing it asks to save
         if (copy?.built) {

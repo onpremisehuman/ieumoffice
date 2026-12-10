@@ -49,6 +49,7 @@ import {
   changeUiScale,
   onUiScaleChanged,
   readUiScale,
+  setUiScale,
 } from './ui-scale'
 import menuDocxIcon1x from './assets/menu-docx.png?asset'
 import menuDocxIcon2x from './assets/menu-docx@2x.png?asset'
@@ -505,6 +506,11 @@ import {
   sameAiPanelPrefs,
   type AiPanelPrefs,
 } from '@genoffice/ui/ai-panel-prefs'
+import {
+  DOC_ZOOM_GET_CHANNEL,
+  DOC_ZOOM_SETTING_KEY,
+  normalizeDocZoom,
+} from '@genoffice/ui/doc-zoom-pref'
 import type { DocumentTabKind, TabKind } from '../shared/tabs-api'
 import { TABS_CHANNELS } from '../shared/tabs-api'
 import { SPLIT_TABS_CHANNELS, splitsInEditor } from '../shared/split-view-api'
@@ -8084,6 +8090,24 @@ function registerHomeIpc(): void {
   }
   ipcMain.handle(HOME_CHANNELS.setAiPanelPrefs, (_event, patch) => setAiPanelPrefs(patch))
   ipcMain.handle('app:set-ai-panel-prefs', (_event, patch) => setAiPanelPrefs(patch))
+
+  // Default document zoom (Settings → General): editors read it when they open a
+  // document; documents already open keep the zoom the user has there.
+  const docDefaultZoom = (): number =>
+    normalizeDocZoom(readAppSettings(APP_SETTINGS_PATH())[DOC_ZOOM_SETTING_KEY])
+  ipcMain.handle(DOC_ZOOM_GET_CHANNEL, (): number => docDefaultZoom())
+  ipcMain.handle(HOME_CHANNELS.getDocDefaultZoom, (): number => docDefaultZoom())
+  ipcMain.handle(HOME_CHANNELS.setDocDefaultZoom, (_event, value: unknown): number => {
+    const next = normalizeDocZoom(value)
+    writeAppSetting(APP_SETTINGS_PATH(), DOC_ZOOM_SETTING_KEY, next)
+    return next
+  })
+  ipcMain.handle(HOME_CHANNELS.getUiScale, (): number => currentUiScale)
+  ipcMain.handle(HOME_CHANNELS.setUiScale, (_event, value: unknown): number =>
+    typeof value === 'number' && Number.isFinite(value)
+      ? setUiScale(APP_SETTINGS_PATH(), value)
+      : currentUiScale,
+  )
 
   // effective folder where new/untitled files land; the editor mains resolve
   // the same setting themselves (configuredDefaultSaveDir via docs' defaultSaveDir)

@@ -1075,6 +1075,8 @@ export interface HwpApi {
   onAutoSaveDefaultChanged(handler: (value: AutoSaveDefault) => void): () => void
   /** AI panel side and text size (Settings › General in the shell) */
   getAiPanelPrefs(): Promise<AiPanelPrefs>
+  /** zoom (percent) a newly opened document starts at — Settings → General in the shell */
+  getDocDefaultZoom?(): Promise<number>
   setAiPanelPrefs(patch: Partial<AiPanelPrefs>): Promise<AiPanelPrefs>
   onAiPanelPrefsChanged(handler: (prefs: AiPanelPrefs) => void): () => void
   getAiSettings(): Promise<AiSettings>
