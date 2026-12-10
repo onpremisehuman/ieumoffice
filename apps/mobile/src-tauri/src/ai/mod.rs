@@ -25,7 +25,7 @@ pub use chatgpt::{
 pub use http::{build_safe_http_client, enforce_https_url, extract_safe_error_code};
 pub use relay::{
     MobileAiRelay, MobileAiRelayEvent, MobileAiRelayEventKind, MobileAiRelayRequest,
-    RELAY_EVENT_NAME, provider_relay_hosts,
+    RELAY_EVENT_NAME,
 };
 pub use settings::{
     ConfiguredProviderSummary, MobileAiCustomEndpoint, MobileAiCustomEndpointPatch,

@@ -1,7 +1,11 @@
 // Owner: track T7 (AI switch, AI connections and AI storage rows).
 import { Button, SwitchRow, iconPx } from '../../ds'
 import { useCallback, useState, useSyncExternalStore } from 'react'
-import { SUBSCRIPTION_CHATGPT_USAGE_URL } from '@genoffice/ai-provider/browser'
+import {
+  AI_PROVIDERS,
+  getProviderAdapter,
+  SUBSCRIPTION_CHATGPT_USAGE_URL,
+} from '@genoffice/ai-provider/browser'
 import { openExternalUrl } from '@genoffice/mobile-bridge/home'
 import type {
   MobileAiSettingsSnapshot,
@@ -30,14 +34,10 @@ import { useMobileLocale } from '../../i18n'
 import { IconChevronDown, IconChevronRight } from '../../components/MobileIcons'
 import './AiSection.css'
 
-const BYOK_PROVIDERS = [
-  { id: 'openai', label: 'OpenAI' },
-  { id: 'anthropic', label: 'Anthropic' },
-  { id: 'openrouter', label: 'OpenRouter (BYOK)' },
-  { id: 'deepseek', label: 'DeepSeek' },
-  { id: 'xai', label: 'xAI' },
-  { id: 'mistral', label: 'Mistral' },
-] as const
+const BYOK_PROVIDERS = AI_PROVIDERS.filter(
+  ({ id }) =>
+    id !== 'custom' && id !== 'gemini' && getProviderAdapter(id).capabilities.auth === 'api-key',
+)
 
 /** Rust's refusal while the device key store cannot be reached (nothing was changed). */
 const KEYSTORE_UNAVAILABLE = 'mobile.vault.keystoreUnavailable'
@@ -176,7 +176,6 @@ export function AiSection({
     try {
       await onValidateAndSaveKey({ provider, apiKey, freeOnly })
       setDraft(slot, '')
-      setExpandedSlot(null)
     } catch (err) {
       setKeyError(
         messageKeyOf(err) === KEYSTORE_UNAVAILABLE
@@ -241,8 +240,12 @@ export function AiSection({
           <div className="mobile-accordion-body">
             {opts.connected ? (
               <div className="mobile-row-actions">
-                <Button variant="secondary" onClick={() => onSelectProvider(opts.providerId)}>
-                  {opts.label}
+                <Button
+                  variant="secondary"
+                  disabled={isSelected}
+                  onClick={() => onSelectProvider(opts.providerId)}
+                >
+                  {isSelected ? t('aiCustomInUse') : t('aiCustomUse')}
                 </Button>
                 <Button
                   variant="ghost"
@@ -400,7 +403,7 @@ export function AiSection({
             return renderProviderAccordion({
               slot: `byok-${id}`,
               providerId: id,
-              label,
+              label: id === 'openrouter' ? 'OpenRouter (BYOK)' : label,
               connected: isConnected,
               freeOnly: id === 'openrouter' ? false : undefined,
             })

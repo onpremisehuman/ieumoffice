@@ -36,6 +36,7 @@ export interface SettingsFake {
   readonly commands: Array<{ command: string; args: Record<string, unknown> }>
   readonly relayStarts: RelayStart[]
   snapshot: MobileAiSettingsSnapshot
+  validatedModels: string[]
   endpoint: {
     baseUrl: string | null
     key: string | null
@@ -72,6 +73,7 @@ export function makeSettingsFake(init: Partial<Omit<SettingsFake, 'client'>> = {
     commands: [],
     relayStarts: [],
     snapshot: EMPTY_SNAPSHOT,
+    validatedModels: [],
     endpoint: { baseUrl: null, key: null, model: null, models: [] },
     toolSettings: TOOLS_DEFAULT,
     results: { bytes: 0, files: 0 },
@@ -121,10 +123,23 @@ export function makeSettingsFake(init: Partial<Omit<SettingsFake, 'client'>> = {
       switch (command) {
         case 'mobile_get_ai_settings':
           return fake.snapshot as T
+        case 'mobile_ai_validate_key':
+          return { ok: true, models: fake.validatedModels } as T
         case 'mobile_set_ai_settings': {
           const selected = args.selectedProvider
           if (selected === 'custom' && !fake.endpoint.baseUrl) {
             throw refusal('mobile.ai.customNotConfigured')
+          }
+          const keyPatch = args.providerKeyPatch as
+            { provider: string; apiKey?: string } | undefined
+          if (keyPatch) {
+            fake.snapshot = {
+              ...fake.snapshot,
+              configuredProviders: {
+                ...fake.snapshot.configuredProviders,
+                [keyPatch.provider]: { hasKey: Boolean(keyPatch.apiKey), models: [] },
+              },
+            }
           }
           if (typeof selected === 'string') {
             fake.snapshot = { ...fake.snapshot, selectedProvider: selected }

@@ -176,6 +176,7 @@ export type {
   AiLocalTestResult,
 } from './local-test'
 export { getProviderAdapter, modelLacksVision } from './registry'
+export { keyModelIdsOf } from './key-models'
 export {
   FREE_AI_IPC_CHANNELS,
   FREE_AI_KEY_PAGES,

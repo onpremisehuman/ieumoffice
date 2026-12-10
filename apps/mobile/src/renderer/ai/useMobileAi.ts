@@ -18,7 +18,11 @@ import {
   type ToolExecution,
 } from '@genoffice/agent-core'
 import { useAiInlineQuestions, useChatRunQueue } from '@genoffice/ui'
-import { AI_SUBSCRIPTION_NOTICE_VERSION } from '@genoffice/ai-provider/browser'
+import {
+  AI_PROVIDERS,
+  AI_SUBSCRIPTION_NOTICE_VERSION,
+  keyModelIdsOf,
+} from '@genoffice/ai-provider/browser'
 import type { Lang } from '@genoffice/i18n'
 import {
   createMobileAgentTransport,
@@ -708,10 +712,22 @@ export function useMobileAi(options: UseMobileAiOptions): MobileAi {
       if (!validated.ok) {
         throw new Error('API key validation failed.')
       }
+      const meta = AI_PROVIDERS.find(({ id }) => id === provider)
+      const listed = meta
+        ? keyModelIdsOf(
+            meta.id,
+            validated.models.map((id) => ({ id })),
+          )
+        : []
+      const model =
+        freeOnly === true
+          ? listed[0]
+          : (meta?.models.find((id) => listed.includes(id)) ?? listed[0])
+      const storeModel = model && (freeOnly === true || !aiSettings.modelByProvider[provider])
       const updated = await client.setAiSettings({
-        selectedProvider: provider,
         providerKeyPatch: { provider, apiKey, freeOnly },
-        ...(validated.models[0] ? { modelPatch: { provider, model: validated.models[0] } } : {}),
+        ...(freeOnly === true ? { selectedProvider: provider } : {}),
+        ...(storeModel ? { modelPatch: { provider, model } } : {}),
       })
       setAiSettings(updated)
     },

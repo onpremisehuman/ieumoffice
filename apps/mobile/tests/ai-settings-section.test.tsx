@@ -4,7 +4,13 @@
 import { act, useState } from 'react'
 import { createRoot, type Root } from 'react-dom/client'
 import { afterEach, describe, expect, it, vi } from 'vitest'
-import { AI_MEDIA_PROVIDERS } from '@genoffice/ai-provider/browser'
+import { readFileSync } from 'node:fs'
+import { resolve } from 'node:path'
+import {
+  AI_MEDIA_PROVIDERS,
+  AI_PROVIDERS,
+  getProviderAdapter,
+} from '@genoffice/ai-provider/browser'
 import type {
   MobileAiSettingsSnapshot,
   MobileAppPrefs,
@@ -288,6 +294,80 @@ describe('the device key store out of reach', () => {
     await typeInto(byTestId('ai-custom-url'), 'https://ai.home.example/v1')
     await click(byTestId('ai-custom-save'))
     expect(byTestId('ai-custom-reason')?.textContent).toBe(aiKo.aiKeyStoreSaveBlocked)
+  })
+})
+
+describe('desktop API-key providers', () => {
+  it('lists the desktop providers in settings and matches the native relay destinations', async () => {
+    await mountBare()
+    const desktop = AI_PROVIDERS.filter(
+      ({ id }) => id !== 'custom' && getProviderAdapter(id).capabilities.auth === 'api-key',
+    )
+    const section = byTestId('settings-byok-section')!
+    expect(
+      Array.from(section.querySelectorAll('.mobile-accordion-title'), (el) => el.textContent),
+    ).toEqual(
+      desktop
+        .filter(({ id }) => id !== 'gemini')
+        .map(({ id, label }) => (id === 'openrouter' ? 'OpenRouter (BYOK)' : label)),
+    )
+
+    const nativeSettings = readFileSync(
+      resolve(import.meta.dirname, '../src-tauri/src/ai/settings.rs'),
+      'utf8',
+    )
+    const nativeHosts = Object.fromEntries([
+      ...Array.from(
+        nativeSettings.matchAll(/CloudProvider::new\(\s*"([^"]+)",\s*"([^"]+)"/g),
+        ([, id, host]) => [id, host],
+      ),
+      ...Array.from(nativeSettings.matchAll(/CloudProvider::opencode\(\s*"([^"]+)"/g), ([, id]) => [
+        id,
+        'opencode.ai',
+      ]),
+    ])
+    const desktopHosts = Object.fromEntries(
+      desktop.map(({ id, defaultModel }) => {
+        const { baseUrl } = getProviderAdapter(id).resolveEndpoint({
+          apiKey: '',
+          model: defaultModel,
+        })
+        return [id, new URL(baseUrl).hostname]
+      }),
+    )
+    expect(nativeHosts).toEqual(desktopHosts)
+  })
+
+  it('stores an OpenCode Go key without selecting it, then uses it on explicit selection', async () => {
+    const fake = makeSettingsFake({
+      validatedModels: ['text-embedding-3-small', 'gpt-6-luna', 'kimi-k3'],
+    })
+    await mountSettings(fake)
+    const section = byTestId('settings-byok-section')!
+    const trigger = [...section.querySelectorAll('button')].find(
+      (button) => button.textContent === 'OpenCode Go',
+    )!
+    const row = trigger.parentElement!
+    await click(trigger)
+    await typeInto(row.querySelector('input[type="password"]'), 'test-go-key')
+    await click(row.querySelector('.mobile-key-form button'))
+    expect(commandsNamed(fake, 'mobile_ai_validate_key')).toEqual([
+      expect.objectContaining({
+        args: expect.objectContaining({ provider: 'opencode-go', apiKey: 'test-go-key' }),
+      }),
+    ])
+    expect(commandsNamed(fake, 'mobile_set_ai_settings')).toEqual([
+      expect.objectContaining({
+        args: expect.objectContaining({
+          modelPatch: { provider: 'opencode-go', model: 'kimi-k3' },
+        }),
+      }),
+    ])
+    expect(fake.snapshot.selectedProvider).toBe('auto')
+    expect(fake.snapshot.configuredProviders['opencode-go']).toEqual({ hasKey: true, models: [] })
+
+    await click(row.querySelector('.mobile-row-actions button'))
+    expect(fake.snapshot.selectedProvider).toBe('opencode-go')
   })
 })
 
