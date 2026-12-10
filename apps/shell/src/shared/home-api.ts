@@ -388,6 +388,12 @@ export interface HomeApi {
   getAiPanelPrefs(): Promise<AiPanelPrefs>
   /** merge + persist; broadcasts 'app:ai-panel-prefs-changed' to all web contents */
   setAiPanelPrefs(patch: Partial<AiPanelPrefs>): Promise<AiPanelPrefs>
+  /** zoom (percent) every editor starts a document at; persisted as `docDefaultZoom` */
+  getDocDefaultZoom(): Promise<number>
+  setDocDefaultZoom(percent: number): Promise<number>
+  /** interface scale (1 = 100%), the same value as View → Interface Zoom */
+  getUiScale(): Promise<number>
+  setUiScale(scale: number): Promise<number>
   /** effective default save folder for new/untitled files (configured in userData/app-settings.json, falls back to <Documents>/GenOffice) */
   getDefaultSaveDir(): Promise<string>
   /** directory picker to change the default save folder; resolves to the new folder, or null when canceled or the pick was unusable */
@@ -642,6 +648,10 @@ export const HOME_CHANNELS = {
   setAuthorName: 'home:set-author-name',
   getAiPanelPrefs: 'home:get-ai-panel-prefs',
   setAiPanelPrefs: 'home:set-ai-panel-prefs',
+  getDocDefaultZoom: 'home:get-doc-default-zoom',
+  setDocDefaultZoom: 'home:set-doc-default-zoom',
+  getUiScale: 'home:get-ui-scale',
+  setUiScale: 'home:set-ui-scale',
   getDefaultSaveDir: 'home:get-default-save-dir',
   getDefaultAppStatus: 'home:get-default-app-status',
   setDefaultApp: 'home:set-default-app',

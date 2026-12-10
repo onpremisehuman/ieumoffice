@@ -1,3 +1,4 @@
+import { loadDocDefaultZoom } from '@genoffice/ui/doc-zoom-pref'
 import {
   captureMarkdownSource,
   roundTripMarkdownEnabled,
@@ -285,6 +286,20 @@ export default function App() {
   }, [])
   const [outlineItems, setOutlineItems] = useState<OutlineItem[]>([])
   const [zoom, setZoom] = useState(100)
+  // Settings → General "Default document zoom": start there unless the user
+  // already changed the zoom before the answer came back.
+  useEffect(() => {
+    let alive = true
+    void loadDocDefaultZoom(window.markdownApi.getDocDefaultZoom).then((percent) => {
+      if (alive)
+        setZoom((current) =>
+          current === 100 ? Math.min(MAX_ZOOM, Math.max(MIN_ZOOM, percent)) : current,
+        )
+    })
+    return () => {
+      alive = false
+    }
+  }, [])
 
   const statusRef = useRef<LoadStatus>('loading')
   const dirtyRef = useRef(false)

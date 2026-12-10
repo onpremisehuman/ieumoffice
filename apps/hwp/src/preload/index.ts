@@ -264,6 +264,7 @@ const api: HwpApi = {
     return () => ipcRenderer.removeListener(HWP_CHANNELS.autoSaveDefaultChanged, listener)
   },
   getAiPanelPrefs: () => ipcRenderer.invoke(HWP_CHANNELS.getAiPanelPrefs),
+  getDocDefaultZoom: () => ipcRenderer.invoke('app:get-doc-default-zoom'),
   setAiPanelPrefs: (patch) => ipcRenderer.invoke(HWP_CHANNELS.setAiPanelPrefs, patch),
   onAiPanelPrefsChanged: (handler) => {
     const listener = (_e: Electron.IpcRendererEvent, prefs: AiPanelPrefs) => handler(prefs)

@@ -186,6 +186,10 @@ export const strings = {
     themeDark: '深色',
     themeSystem: '跟随系统',
     documentTheme: '文档页面主题',
+    setUiScale: '界面大小',
+    setUiScaleDesc: '菜单、功能区和面板的大小，与“视图”菜单中的界面放大相同。',
+    setDocZoom: '文档默认缩放',
+    setDocZoomDesc: '打开文档时使用此缩放比例。已打开文档的缩放不变。',
     docThemeFollowApp: '跟随应用主题',
     setHwpSaveFormat: '新建韩文文档的保存格式',
     setHwpSaveFormatDesc: '新建韩文文档首次保存时优先提供此格式。已打开的文档仍按其原有格式保存。',
@@ -778,6 +782,11 @@ export const strings = {
     themeDark: 'Dark',
     themeSystem: 'Follow System',
     documentTheme: 'Document page theme',
+    setUiScale: 'Interface size',
+    setUiScaleDesc:
+      'Size of menus, the ribbon, and panels. Same as Interface Zoom in the View menu.',
+    setDocZoom: 'Default document zoom',
+    setDocZoomDesc: 'Documents open at this zoom. Documents already open keep their zoom.',
     docThemeFollowApp: 'Follow app theme',
     setHwpSaveFormat: 'Save format for new HWP documents',
     setHwpSaveFormatDesc:
@@ -1396,6 +1405,12 @@ export const strings = {
     themeDark: 'Tối',
     themeSystem: 'Theo hệ thống',
     documentTheme: 'Chủ đề trang tài liệu',
+    setUiScale: 'Kích thước giao diện',
+    setUiScaleDesc:
+      'Kích thước của menu, ruy-băng và bảng. Giống mục Phóng to giao diện trong menu Xem.',
+    setDocZoom: 'Thu phóng tài liệu mặc định',
+    setDocZoomDesc:
+      'Tài liệu sẽ mở ở mức thu phóng này. Tài liệu đang mở giữ nguyên mức thu phóng.',
     docThemeFollowApp: 'Theo chủ đề ứng dụng',
     setHwpSaveFormat: 'Định dạng lưu cho tài liệu HWP mới',
     setHwpSaveFormatDesc:
@@ -2018,6 +2033,12 @@ export const strings = {
     themeDark: 'Koyu',
     themeSystem: 'Sistemi izle',
     documentTheme: 'Belge sayfası teması',
+    setUiScale: 'Arayüz boyutu',
+    setUiScaleDesc:
+      'Menülerin, şeridin ve panellerin boyutu. Görünüm menüsündeki Arayüzü büyüt ile aynıdır.',
+    setDocZoom: 'Varsayılan belge yakınlaştırması',
+    setDocZoomDesc:
+      'Belgeler bu yakınlaştırmayla açılır. Açık belgeler kendi yakınlaştırmasını korur.',
     docThemeFollowApp: 'Uygulama temasını izle',
     setHwpSaveFormat: 'Yeni HWP belgeleri için kaydetme biçimi',
     setHwpSaveFormatDesc:
@@ -2649,6 +2670,10 @@ export const strings = {
     themeDark: 'ダーク',
     themeSystem: 'システムに従う',
     documentTheme: 'ドキュメントページのテーマ',
+    setUiScale: 'UI のサイズ',
+    setUiScaleDesc: 'メニュー、リボン、パネルの大きさです。表示メニューの「UI を拡大」と同じです。',
+    setDocZoom: '文書の既定の倍率',
+    setDocZoomDesc: '文書はこの倍率で開きます。開いている文書の倍率は変わりません。',
     docThemeFollowApp: 'アプリのテーマに従う',
     setHwpSaveFormat: '新規 HWP 文書の保存形式',
     setHwpSaveFormatDesc:
@@ -3282,6 +3307,10 @@ export const strings = {
     themeDark: '다크',
     themeSystem: '시스템 설정 따르기',
     documentTheme: '문서 페이지 테마',
+    setUiScale: '화면 크기',
+    setUiScaleDesc: '메뉴·리본·창의 크기입니다. 보기 메뉴의 UI 확대와 같습니다.',
+    setDocZoom: '문서 기본 배율',
+    setDocZoomDesc: '문서를 열 때 이 배율로 시작합니다. 이미 열린 문서의 배율은 그대로입니다.',
     docThemeFollowApp: '앱 테마 따르기',
     setHwpSaveFormat: '새 한글 문서 저장 형식',
     setHwpSaveFormatDesc:
@@ -3903,6 +3932,12 @@ export const strings = {
     themeDark: 'Sombre',
     themeSystem: 'Suivre le système',
     documentTheme: 'Thème de la page de document',
+    setUiScale: "Taille de l'interface",
+    setUiScaleDesc:
+      "Taille des menus, du ruban et des panneaux. Identique à Agrandir l'interface dans le menu Affichage.",
+    setDocZoom: 'Zoom par défaut des documents',
+    setDocZoomDesc:
+      "Les documents s'ouvrent avec ce zoom. Les documents déjà ouverts gardent le leur.",
     docThemeFollowApp: 'Suivre le thème de l’application',
     setHwpSaveFormat: "Format d'enregistrement des nouveaux documents HWP",
     setHwpSaveFormatDesc:
@@ -4549,6 +4584,12 @@ export const strings = {
     themeDark: 'Dunkel',
     themeSystem: 'System folgen',
     documentTheme: 'Dokumentseitenthema',
+    setUiScale: 'Oberflächengröße',
+    setUiScaleDesc:
+      'Größe von Menüs, Menüband und Bereichen. Entspricht „Oberfläche vergrößern“ im Menü Ansicht.',
+    setDocZoom: 'Standardzoom für Dokumente',
+    setDocZoomDesc:
+      'Dokumente werden mit diesem Zoom geöffnet. Bereits geöffnete Dokumente behalten ihren Zoom.',
     docThemeFollowApp: 'App-Thema übernehmen',
     setHwpSaveFormat: 'Speicherformat für neue HWP-Dokumente',
     setHwpSaveFormatDesc:
@@ -5198,6 +5239,12 @@ export const strings = {
     themeDark: 'Oscuro',
     themeSystem: 'Seguir el sistema',
     documentTheme: 'Tema de la página del documento',
+    setUiScale: 'Tamaño de la interfaz',
+    setUiScaleDesc:
+      'Tamaño de los menús, la cinta y los paneles. Igual que Agrandar la interfaz en el menú Ver.',
+    setDocZoom: 'Zoom predeterminado de documentos',
+    setDocZoomDesc:
+      'Los documentos se abren con este zoom. Los documentos ya abiertos conservan el suyo.',
     docThemeFollowApp: 'Seguir el tema de la aplicación',
     setHwpSaveFormat: 'Formato de guardado de nuevos documentos HWP',
     setHwpSaveFormatDesc:
@@ -5829,6 +5876,10 @@ export const strings = {
     themeDark: 'มืด',
     themeSystem: 'ตามระบบ',
     documentTheme: 'ธีมหน้าเอกสาร',
+    setUiScale: 'ขนาดส่วนติดต่อผู้ใช้',
+    setUiScaleDesc: 'ขนาดของเมนู ริบบอน และแผง เหมือนกับขยายส่วนติดต่อผู้ใช้ในเมนูมุมมอง',
+    setDocZoom: 'การซูมเอกสารเริ่มต้น',
+    setDocZoomDesc: 'เอกสารจะเปิดด้วยการซูมนี้ เอกสารที่เปิดอยู่แล้วจะคงการซูมเดิม',
     docThemeFollowApp: 'ตามธีมของแอป',
     setHwpSaveFormat: 'รูปแบบการบันทึกสำหรับเอกสาร HWP ใหม่',
     setHwpSaveFormatDesc:
@@ -6452,6 +6503,12 @@ export const strings = {
     themeDark: 'Gelap',
     themeSystem: 'Ikuti Sistem',
     documentTheme: 'Tema halaman dokumen',
+    setUiScale: 'Ukuran antarmuka',
+    setUiScaleDesc:
+      'Ukuran menu, pita, dan panel. Sama dengan Perbesar Antarmuka di menu Tampilan.',
+    setDocZoom: 'Zoom dokumen default',
+    setDocZoomDesc:
+      'Dokumen dibuka dengan zoom ini. Dokumen yang sudah terbuka tetap dengan zoom-nya.',
     docThemeFollowApp: 'Ikuti tema aplikasi',
     setHwpSaveFormat: 'Format penyimpanan dokumen HWP baru',
     setHwpSaveFormatDesc:
@@ -7085,6 +7142,11 @@ export const strings = {
     themeDark: 'Тёмная',
     themeSystem: 'Как в системе',
     documentTheme: 'Тема страницы документа',
+    setUiScale: 'Размер интерфейса',
+    setUiScaleDesc: 'Размер меню, ленты и панелей. То же, что «Увеличить интерфейс» в меню «Вид».',
+    setDocZoom: 'Масштаб документов по умолчанию',
+    setDocZoomDesc:
+      'Документы открываются в этом масштабе. Уже открытые документы сохраняют свой масштаб.',
     docThemeFollowApp: 'Как в теме приложения',
     setHwpSaveFormat: 'Формат сохранения новых документов HWP',
     setHwpSaveFormatDesc:
@@ -7718,6 +7780,10 @@ export const strings = {
     themeDark: 'داكن',
     themeSystem: 'اتباع النظام',
     documentTheme: 'سمة صفحة المستند',
+    setUiScale: 'حجم الواجهة',
+    setUiScaleDesc: 'حجم القوائم والشريط واللوحات. مثل تكبير واجهة المستخدم في قائمة العرض.',
+    setDocZoom: 'التكبير الافتراضي للمستندات',
+    setDocZoomDesc: 'تُفتح المستندات بهذا التكبير. تحتفظ المستندات المفتوحة بتكبيرها.',
     docThemeFollowApp: 'اتباع سمة التطبيق',
     setHwpSaveFormat: 'صيغة حفظ مستندات HWP الجديدة',
     setHwpSaveFormatDesc:
@@ -8335,6 +8401,11 @@ export const strings = {
     themeDark: 'Escuro',
     themeSystem: 'Seguir o Sistema',
     documentTheme: 'Tema da página do documento',
+    setUiScale: 'Tamanho da interface',
+    setUiScaleDesc:
+      'Tamanho dos menus, da faixa de opções e dos painéis. Igual a Aumentar a interface no menu Exibir.',
+    setDocZoom: 'Zoom padrão dos documentos',
+    setDocZoomDesc: 'Os documentos abrem com este zoom. Documentos já abertos mantêm o seu.',
     docThemeFollowApp: 'Seguir o tema do aplicativo',
     setHwpSaveFormat: 'Formato de salvamento de novos documentos HWP',
     setHwpSaveFormatDesc:
@@ -8965,6 +9036,12 @@ export const strings = {
     themeDark: 'Scuro',
     themeSystem: 'Segui il sistema',
     documentTheme: 'Tema della pagina del documento',
+    setUiScale: "Dimensione dell'interfaccia",
+    setUiScaleDesc:
+      'Dimensione di menu, barra multifunzione e pannelli. Come Ingrandisci interfaccia nel menu Visualizza.',
+    setDocZoom: 'Zoom predefinito dei documenti',
+    setDocZoomDesc:
+      'I documenti si aprono con questo zoom. I documenti già aperti mantengono il loro.',
     docThemeFollowApp: 'Segui il tema dell’applicazione',
     setHwpSaveFormat: 'Formato di salvataggio dei nuovi documenti HWP',
     setHwpSaveFormatDesc:
@@ -9595,6 +9672,11 @@ export const strings = {
     themeDark: 'Ciemny',
     themeSystem: 'Zgodnie z systemem',
     documentTheme: 'Motyw strony dokumentu',
+    setUiScale: 'Rozmiar interfejsu',
+    setUiScaleDesc: 'Rozmiar menu, wstążki i paneli. To samo co Powiększ interfejs w menu Widok.',
+    setDocZoom: 'Domyślne powiększenie dokumentów',
+    setDocZoomDesc:
+      'Dokumenty otwierają się z tym powiększeniem. Otwarte dokumenty zachowują swoje.',
     docThemeFollowApp: 'Zgodnie z motywem aplikacji',
     setHwpSaveFormat: 'Format zapisu nowych dokumentów HWP',
     setHwpSaveFormatDesc:
@@ -10220,6 +10302,12 @@ export const strings = {
     themeDark: 'Tmavý',
     themeSystem: 'Podle systému',
     documentTheme: 'Motiv stránky dokumentu',
+    setUiScale: 'Velikost rozhraní',
+    setUiScaleDesc:
+      'Velikost nabídek, pásu karet a panelů. Totéž jako Zvětšit rozhraní v nabídce Zobrazení.',
+    setDocZoom: 'Výchozí přiblížení dokumentů',
+    setDocZoomDesc:
+      'Dokumenty se otevírají s tímto přiblížením. Otevřené dokumenty si ponechají své.',
     docThemeFollowApp: 'Podle motivu aplikace',
     setHwpSaveFormat: 'Formát ukládání nových dokumentů HWP',
     setHwpSaveFormatDesc:
@@ -10842,6 +10930,11 @@ export const strings = {
     themeDark: 'Donker',
     themeSystem: 'Systeem volgen',
     documentTheme: 'Documentpaginathema',
+    setUiScale: 'Interfacegrootte',
+    setUiScaleDesc:
+      'Grootte van menu’s, lint en deelvensters. Hetzelfde als Interface vergroten in het menu Beeld.',
+    setDocZoom: 'Standaardzoom voor documenten',
+    setDocZoomDesc: 'Documenten openen met deze zoom. Geopende documenten houden hun zoom.',
     docThemeFollowApp: 'App-thema volgen',
     setHwpSaveFormat: 'Opslagformaat voor nieuwe HWP-documenten',
     setHwpSaveFormatDesc:
@@ -11468,6 +11561,11 @@ export const strings = {
     themeDark: 'Gelap',
     themeSystem: 'Ikut Sistem',
     documentTheme: 'Tema halaman dokumen',
+    setUiScale: 'Saiz antara muka',
+    setUiScaleDesc:
+      'Saiz menu, reben dan panel. Sama seperti Besarkan Antara Muka dalam menu Paparan.',
+    setDocZoom: 'Zum dokumen lalai',
+    setDocZoomDesc: 'Dokumen dibuka pada zum ini. Dokumen yang sudah dibuka kekal dengan zumnya.',
     docThemeFollowApp: 'Ikut tema aplikasi',
     setHwpSaveFormat: 'Format simpanan dokumen HWP baharu',
     setHwpSaveFormatDesc:
@@ -12092,6 +12190,10 @@ export const strings = {
     themeDark: 'כהה',
     themeSystem: 'עקוב אחר המערכת',
     documentTheme: 'ערכת נושא של דף המסמך',
+    setUiScale: 'גודל הממשק',
+    setUiScaleDesc: 'גודל התפריטים, רצועת הכלים והחלוניות. זהה להגדלת ממשק בתפריט תצוגה.',
+    setDocZoom: 'זום ברירת מחדל למסמכים',
+    setDocZoomDesc: 'מסמכים נפתחים בזום הזה. מסמכים פתוחים שומרים על הזום שלהם.',
     docThemeFollowApp: 'לפי ערכת הנושא של האפליקציה',
     setHwpSaveFormat: 'תבנית שמירה למסמכי HWP חדשים',
     setHwpSaveFormatDesc:
@@ -12696,6 +12798,10 @@ export const strings = {
     themeDark: 'डार्क',
     themeSystem: 'सिस्टम का अनुसरण करें',
     documentTheme: 'दस्तावेज़ पृष्ठ थीम',
+    setUiScale: 'इंटरफ़ेस का आकार',
+    setUiScaleDesc: 'मेनू, रिबन और पैनल का आकार। दृश्य मेनू में इंटरफ़ेस बड़ा करें जैसा ही।',
+    setDocZoom: 'दस्तावेज़ का डिफ़ॉल्ट ज़ूम',
+    setDocZoomDesc: 'दस्तावेज़ इसी ज़ूम पर खुलते हैं। पहले से खुले दस्तावेज़ अपना ज़ूम रखते हैं।',
     docThemeFollowApp: 'ऐप थीम के अनुसार',
     setHwpSaveFormat: 'नए HWP दस्तावेज़ों का सहेजने का प्रारूप',
     setHwpSaveFormatDesc:
@@ -13308,6 +13414,10 @@ export const strings = {
     themeDark: '深色',
     themeSystem: '跟隨系統',
     documentTheme: '文件頁面主題',
+    setUiScale: '介面大小',
+    setUiScaleDesc: '選單、功能區和面板的大小，與「檢視」選單中的放大介面相同。',
+    setDocZoom: '文件預設縮放',
+    setDocZoomDesc: '文件會以此縮放比例開啟。已開啟文件的縮放不變。',
     docThemeFollowApp: '跟隨應用程式主題',
     setHwpSaveFormat: '新增 HWP 文件的儲存格式',
     setHwpSaveFormatDesc: '新增 HWP 文件首次儲存時優先提供此格式。已開啟的文件仍按其原有格式儲存。',

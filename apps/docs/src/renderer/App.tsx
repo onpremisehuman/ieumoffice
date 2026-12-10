@@ -31,6 +31,7 @@ import {
   templateDocumentOf,
   type TemplateDocument,
 } from '@genoffice/ui'
+import { loadDocDefaultZoom } from '@genoffice/ui/doc-zoom-pref'
 import { createDefaultOptions } from '@genoffice/print-layout/plan'
 import { wordRangeAtCaret } from './editor/comments'
 import { isCommandLetter } from './command-letter'
@@ -3298,6 +3299,19 @@ export function App() {
   useEffect(() => {
     zoomLiveRef.current = zoom
   }, [zoom])
+  // Settings → General "Default document zoom": the document starts at that
+  // zoom, unless the user already zoomed or fitted before the answer came back.
+  useEffect(() => {
+    let alive = true
+    void loadDocDefaultZoom(window.desktop.getDocDefaultZoom).then((percent) => {
+      if (!alive || percent === 100) return
+      if (zoomLiveRef.current !== 100 || lastFitRef.current) return
+      setZoom(clampDocsZoom(percent))
+    })
+    return () => {
+      alive = false
+    }
+  }, [])
 
   /** Word's page-width / text-width / whole-page zoom: the zoom ratio for the current window size */
   const fitZoomFor = useCallback(
