@@ -1332,6 +1332,8 @@ export const cs = {
   appBorderBottom: 'Dolní ohraničení',
   appBorderLeft: 'Levé ohraničení',
   appBorderRight: 'Pravé ohraničení',
+  appBorderDiagonalDown: '＼ Úhlopříčka dolů',
+  appBorderDiagonalUp: '／ Úhlopříčka nahoru',
   appBorderNone: 'Bez ohraničení',
   appBorderColor: 'Barva ohraničení',
   appGroupAlignment: 'Zarovnání',

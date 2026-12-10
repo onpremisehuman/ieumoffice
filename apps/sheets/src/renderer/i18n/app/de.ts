@@ -1387,6 +1387,8 @@ export const de = {
   appBorderBottom: 'Rahmenlinie unten',
   appBorderLeft: 'Rahmenlinie links',
   appBorderRight: 'Rahmenlinie rechts',
+  appBorderDiagonalDown: '＼ Diagonale abwärts',
+  appBorderDiagonalUp: '／ Diagonale aufwärts',
   appBorderNone: 'Kein Rahmen',
   appBorderColor: 'Rahmenfarbe',
   appGroupAlignment: 'Ausrichtung',

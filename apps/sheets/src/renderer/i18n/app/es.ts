@@ -1375,6 +1375,8 @@ export const es = {
   appBorderBottom: 'Borde inferior',
   appBorderLeft: 'Borde izquierdo',
   appBorderRight: 'Borde derecho',
+  appBorderDiagonalDown: '＼ Diagonal descendente',
+  appBorderDiagonalUp: '／ Diagonal ascendente',
   appBorderNone: 'Sin borde',
   appBorderColor: 'Color de borde',
   appGroupAlignment: 'Alineación',

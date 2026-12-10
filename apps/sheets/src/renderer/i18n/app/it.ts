@@ -1374,6 +1374,8 @@ export const it = {
   appBorderBottom: 'Bordo inferiore',
   appBorderLeft: 'Bordo sinistro',
   appBorderRight: 'Bordo destro',
+  appBorderDiagonalDown: '＼ Diagonale discendente',
+  appBorderDiagonalUp: '／ Diagonale ascendente',
   appBorderNone: 'Nessun bordo',
   appBorderColor: 'Colore bordo',
   appGroupAlignment: 'Allineamento',

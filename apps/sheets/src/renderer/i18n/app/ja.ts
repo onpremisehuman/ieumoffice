@@ -1381,6 +1381,8 @@ export const ja = {
   appBorderBottom: '下罫線',
   appBorderLeft: '左罫線',
   appBorderRight: '右罫線',
+  appBorderDiagonalDown: '＼ 斜線(右下がり)',
+  appBorderDiagonalUp: '／ 斜線(右上がり)',
   appBorderNone: '枠なし',
   appBorderColor: '線の色',
   appGroupAlignment: '配置',

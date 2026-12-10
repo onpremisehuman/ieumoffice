@@ -1373,6 +1373,8 @@ export const pt = {
   appBorderBottom: 'Borda inferior',
   appBorderLeft: 'Borda esquerda',
   appBorderRight: 'Borda direita',
+  appBorderDiagonalDown: '＼ Diagonal descendente',
+  appBorderDiagonalUp: '／ Diagonal ascendente',
   appBorderNone: 'Sem borda',
   appBorderColor: 'Cor da borda',
   appGroupAlignment: 'Alinhamento',

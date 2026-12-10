@@ -1401,6 +1401,8 @@ export const fr = {
   appBorderBottom: 'Bordure inférieure',
   appBorderLeft: 'Bordure gauche',
   appBorderRight: 'Bordure droite',
+  appBorderDiagonalDown: '＼ Diagonale descendante',
+  appBorderDiagonalUp: '／ Diagonale montante',
   appBorderNone: 'Aucune bordure',
   appBorderColor: 'Couleur de bordure',
   appGroupAlignment: 'Alignement',

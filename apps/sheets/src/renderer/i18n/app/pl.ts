@@ -1359,6 +1359,8 @@ export const pl = {
   appBorderBottom: 'Krawędź dolna',
   appBorderLeft: 'Krawędź lewa',
   appBorderRight: 'Krawędź prawa',
+  appBorderDiagonalDown: '＼ Przekątna w dół',
+  appBorderDiagonalUp: '／ Przekątna w górę',
   appBorderNone: 'Brak krawędzi',
   appBorderColor: 'Kolor obramowania',
   appGroupAlignment: 'Wyrównanie',

@@ -1322,6 +1322,8 @@ export const vi = {
   appBorderBottom: 'Viền dưới',
   appBorderLeft: 'Viền trái',
   appBorderRight: 'Viền phải',
+  appBorderDiagonalDown: '＼ Đường chéo xuống',
+  appBorderDiagonalUp: '／ Đường chéo lên',
   appBorderNone: 'Không viền',
   appBorderColor: 'Màu viền',
   appGroupAlignment: 'Căn chỉnh',

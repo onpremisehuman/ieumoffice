@@ -1308,6 +1308,8 @@ export const en = {
   appBorderBottom: 'Bottom border',
   appBorderLeft: 'Left border',
   appBorderRight: 'Right border',
+  appBorderDiagonalDown: '＼ Diagonal down',
+  appBorderDiagonalUp: '／ Diagonal up',
   appBorderNone: 'No border',
   appBorderColor: 'Border color',
   appGroupAlignment: 'Alignment',

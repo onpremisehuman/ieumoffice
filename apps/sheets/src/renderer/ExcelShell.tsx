@@ -4027,6 +4027,8 @@ export function Ribbon({
                 { value: 'bottom', label: t('appBorderBottom'), icon: <BorderBottomIcon /> },
                 { value: 'left', label: t('appBorderLeft'), icon: <BorderLeftIcon /> },
                 { value: 'right', label: t('appBorderRight'), icon: <BorderRightIcon /> },
+                { value: 'diagonal-down', label: t('appBorderDiagonalDown') },
+                { value: 'diagonal-up', label: t('appBorderDiagonalUp') },
                 { value: 'none', label: t('appBorderNone'), icon: <BorderNoneIcon /> },
               ]}
               onPick={(value) => onCommand(`border:${value}:${borderColor}`)}

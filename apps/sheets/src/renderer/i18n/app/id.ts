@@ -1334,6 +1334,8 @@ export const id = {
   appBorderBottom: 'Batas bawah',
   appBorderLeft: 'Batas kiri',
   appBorderRight: 'Batas kanan',
+  appBorderDiagonalDown: '＼ Diagonal turun',
+  appBorderDiagonalUp: '／ Diagonal naik',
   appBorderNone: 'Tanpa batas',
   appBorderColor: 'Warna batas',
   appGroupAlignment: 'Perataan',
