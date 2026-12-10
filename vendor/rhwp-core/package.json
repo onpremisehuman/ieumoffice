@@ -1,6 +1,6 @@
 {
   "name": "@rhwp/core",
-  "version": "0.9.1-ieum.49",
+  "version": "0.9.1-ieum.50",
   "description": "rhwp v0.9.1 HWP/HWPX engine (WebAssembly) rebuilt with the patches in ./patches",
   "private": true,
   "type": "module",
@@ -81,9 +81,10 @@
       "0079-hwpx-tab-rows-kept-when-widths-filled.patch",
       "0080-zone-under-unstored-band.patch",
       "0081-canvas-text-render-fast-path.patch",
-      "0082-canvas-metric-requests-cache.patch"
+      "0082-canvas-metric-requests-cache.patch",
+      "0083-overlay-table-para-margins.patch"
     ],
     "wasmPack": "0.15.0",
-    "wasmSha256": "45d5b4cfe6690b35243ad728e36cdb48bd9397a9176d01ab1489d5d01edb5edc"
+    "wasmSha256": "575ed8ffc2ff2a6ecc841dfd51cf9b120eb07fad5e962ce89252968aeec1779c"
   }
 }
