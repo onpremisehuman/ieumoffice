@@ -3837,6 +3837,98 @@ const PATCHES = {
       '      });',
     ].join('\n'),
   },
+  // Shift+arrow inside a table cell promotes to cell-block selection on adjacent cells
+  // and clamps inside the cell on outer table boundaries instead of dropping selection.
+  'studio-hancom-cell-shift-arrow': {
+    file: /[\\/]rhwp-studio[\\/]src[\\/]engine[\\/]input-handler-keyboard\.ts$/,
+    edits: [
+      {
+        find: 'import {\n  detectPlatformKind,',
+        replace: `import { hancomCellShiftArrow } from '${HANCOM_KEYS_MODULE}';\nimport {\n  detectPlatformKind,`,
+      },
+      {
+        find: [
+          'function executeNavigationAction(this: any, action: NavigationAction, shiftKey: boolean): void {',
+          '  if (shiftKey) this.cursor.setAnchor();',
+        ].join('\n'),
+        replace: [
+          'function executeNavigationAction(this: any, action: NavigationAction, shiftKey: boolean): void {',
+          '  const beforeCellShiftPos = shiftKey ? this.cursor.getPosition() : null;',
+          '  if (shiftKey) this.cursor.setAnchor();',
+        ].join('\n'),
+      },
+      {
+        find: [
+          "    case 'paragraphForward':",
+          '      this.cursor.moveToParagraphBoundary(1);',
+          '      break;',
+          '  }',
+          '',
+          '  this.updateCaret();',
+          '  if (shiftKey) this.updateSelection();',
+          '}',
+        ].join('\n'),
+        replace: [
+          "    case 'paragraphForward':",
+          '      this.cursor.moveToParagraphBoundary(1);',
+          '      break;',
+          '  }',
+          '',
+          '  if (',
+          '    shiftKey &&',
+          '    beforeCellShiftPos &&',
+          '    hancomCellShiftArrow(',
+          '      this,',
+          '      beforeCellShiftPos,',
+          "      action === 'wordForward' ? 1 : action === 'wordBackward' ? -1 : null,",
+          "      action === 'paragraphForward' ? 1 : action === 'paragraphBackward' ? -1 : null,",
+          '    )',
+          '  ) {',
+          '    return;',
+          '  }',
+          '  this.updateCaret();',
+          '  if (shiftKey) this.updateSelection();',
+          '}',
+        ].join('\n'),
+      },
+      {
+        find: [
+          '      } else { // ArrowDown',
+          '        if (vertical) moveH = 1; else moveV = 1;',
+          '      }',
+          '      if (e.shiftKey) {',
+          '        this.cursor.setAnchor();',
+        ].join('\n'),
+        replace: [
+          '      } else { // ArrowDown',
+          '        if (vertical) moveH = 1; else moveV = 1;',
+          '      }',
+          '      const beforeCellShiftPos = e.shiftKey ? this.cursor.getPosition() : null;',
+          '      if (e.shiftKey) {',
+          '        this.cursor.setAnchor();',
+        ].join('\n'),
+      },
+      {
+        find: [
+          '      this.updateCaret();',
+          '      if (e.shiftKey) this.updateSelection();',
+          '      break;',
+          '    }',
+          "    case 'Home': {",
+        ].join('\n'),
+        replace: [
+          '      if (e.shiftKey && beforeCellShiftPos && hancomCellShiftArrow(this, beforeCellShiftPos, moveH, moveV)) {',
+          '        break;',
+          '      }',
+          '      this.updateCaret();',
+          '      if (e.shiftKey) this.updateSelection();',
+          '      break;',
+          '    }',
+          "    case 'Home': {",
+        ].join('\n'),
+      },
+    ],
+  },
 }
 
 /** The patches the studio build applies, in order; the SDK's own is applied by the renderer builds. */
@@ -3922,6 +4014,7 @@ export const STUDIO_PATCHES = /** @type {const} */ ([
   'studio-macro-record-mouse',
   'studio-macro-error-toast',
   'studio-plugin-tx-noop',
+  'studio-hancom-cell-shift-arrow',
 ])
 
 /** Whether a patch is written against this file. */
@@ -4055,6 +4148,7 @@ export const hancomHooks = [
       'getSelectedCellRange(): { startRow: number; startCol: number; endRow: number; endCol: number } | null',
       'enterCellSelectionMode(',
       'advanceCellSelectionPhase(',
+      'expandCellSelection(deltaRow: number, deltaCol: number): void',
       'getCellSelectionPhase(',
       'getCellSelectionFocus(',
       'setCellSelectionAnchor(',
@@ -4084,6 +4178,7 @@ export const hancomHooks = [
       'getPosition(): { sectionIndex: number; paragraphIndex: number; charOffset: number }',
       'executeOperation(desc: OperationDescriptor): void',
       'updateCellSelection(',
+      'private selectionRenderer',
       'private cellSelectionRenderer: CellSelectionRenderer | null',
       'private updateCaret(skipScroll',
       'clearSelectedCellBlock(',

@@ -2296,3 +2296,49 @@ describe('rhwp mobile typing perf patches', () => {
     expect(await runWithSearch('?chrome=embed')).toEqual([])
   })
 })
+
+describe('rhwp table cell Shift+arrow selection patch', () => {
+  it('hooks Shift+arrow and navigation actions in input-handler-keyboard.ts', () => {
+    expect(STUDIO_PATCHES).toContain('studio-hancom-cell-shift-arrow')
+    const source = [
+      'import {',
+      '  detectPlatformKind,',
+      "} from './navigation-keymap';",
+      'function executeNavigationAction(this: any, action: NavigationAction, shiftKey: boolean): void {',
+      '  if (shiftKey) this.cursor.setAnchor();',
+      '  else this.cursor.clearSelection();',
+      '  switch (action) {',
+      "    case 'paragraphForward':",
+      '      this.cursor.moveToParagraphBoundary(1);',
+      '      break;',
+      '  }',
+      '',
+      '  this.updateCaret();',
+      '  if (shiftKey) this.updateSelection();',
+      '}',
+      '      } else { // ArrowDown',
+      '        if (vertical) moveH = 1; else moveV = 1;',
+      '      }',
+      '      if (e.shiftKey) {',
+      '        this.cursor.setAnchor();',
+      '      } else {',
+      '        this.cursor.clearSelection();',
+      '      }',
+      '      if (moveH !== null) this.cursor.moveHorizontal(moveH);',
+      '      if (moveV !== null) this.cursor.moveVertical(moveV);',
+      '      this.updateCaret();',
+      '      if (e.shiftKey) this.updateSelection();',
+      '      break;',
+      '    }',
+      "    case 'Home': {",
+    ].join('\n')
+    const patched = applyPatch('studio-hancom-cell-shift-arrow', source)
+    expect(patched).toContain(`import { hancomCellShiftArrow } from '${HANCOM_KEYS_MODULE}';`)
+    expect(patched).toContain(
+      'if (e.shiftKey && beforeCellShiftPos && hancomCellShiftArrow(this, beforeCellShiftPos, moveH, moveV)) {',
+    )
+    expect(patched).toContain(
+      "action === 'wordForward' ? 1 : action === 'wordBackward' ? -1 : null,",
+    )
+  })
+})
