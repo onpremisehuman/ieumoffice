@@ -1789,6 +1789,24 @@ export class AgentLoop<TSnapshot = unknown> {
     ])
     if (turnSig === this.lastTurnSig && !turnMutated) {
       if (++this.identicalTurns >= MAX_IDENTICAL_TURNS) {
+        // Once the run has changed the artifact, a model stuck re-reading it
+        // has usually finished and fails to say so: keep the work and the
+        // conversation and end like a stall, instead of reporting an error
+        // and dropping the run from history.
+        if (this.mutationSeen) {
+          this.history.push({ role: 'assistant', text: this.turnText || COMPLETED_VIA_TOOLS_TEXT })
+          this.running = false
+          this.runUserMsg = null
+          this.mergeRunUsage()
+          events?.onDone?.({
+            text: this.turnText,
+            cancelled: false,
+            turnLimit: true,
+            stalled: true,
+            ...(this.runUsage ? { usage: this.runUsage } : {}),
+          })
+          return
+        }
         this.running = false
         this.rollbackFailedRun()
         events?.onError?.(
