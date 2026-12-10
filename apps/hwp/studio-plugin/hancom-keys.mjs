@@ -2035,17 +2035,361 @@ export function keepsCellBlock(id) {
 
 const noModifier = (e) => !e.ctrlKey && !e.metaKey && !e.altKey && !e.shiftKey
 
+function cellAxisPathOf(pos) {
+  if (!pos) return []
+  if (Array.isArray(pos.cellPath) && pos.cellPath.length > 0) {
+    return pos.cellPath.map((entry) => ({
+      controlIndex: entry.controlIndex ?? entry.controlIdx ?? 0,
+      cellIndex: entry.cellIndex ?? entry.cellIdx ?? 0,
+      cellParaIndex: entry.cellParaIndex ?? entry.cellParaIdx ?? 0,
+    }))
+  }
+  if (
+    pos.parentParaIndex !== undefined &&
+    pos.controlIndex !== undefined &&
+    pos.cellIndex !== undefined
+  ) {
+    return [
+      {
+        controlIndex: pos.controlIndex,
+        cellIndex: pos.cellIndex,
+        cellParaIndex: pos.cellParaIndex ?? pos.paragraphIndex ?? 0,
+      },
+    ]
+  }
+  return []
+}
+
+function cellLeafParaOf(pos) {
+  if (Array.isArray(pos?.cellPath) && pos.cellPath.length > 0) {
+    const last = pos.cellPath[pos.cellPath.length - 1]
+    return last.cellParaIndex ?? last.cellParaIdx ?? pos.cellParaIndex ?? pos.paragraphIndex ?? 0
+  }
+  return pos?.cellParaIndex ?? pos?.paragraphIndex ?? 0
+}
+
+function sameCellContainer(a, b) {
+  if (!a || !b) return false
+  if (a.sectionIndex !== b.sectionIndex || a.parentParaIndex !== b.parentParaIndex) return false
+  const left = cellAxisPathOf(a)
+  const right = cellAxisPathOf(b)
+  if (left.length === 0 || left.length !== right.length) return false
+  for (let i = 0; i < left.length; i += 1) {
+    if (left[i].controlIndex !== right[i].controlIndex) return false
+    if (left[i].cellIndex !== right[i].cellIndex) return false
+    if (i + 1 < left.length && left[i].cellParaIndex !== right[i].cellParaIndex) return false
+  }
+  return true
+}
+
+function sameTableContainer(a, b) {
+  if (!a || !b) return false
+  if (a.sectionIndex !== b.sectionIndex || a.parentParaIndex !== b.parentParaIndex) return false
+  const left = cellAxisPathOf(a)
+  const right = cellAxisPathOf(b)
+  if (left.length === 0 || left.length !== right.length) return false
+  for (let i = 0; i < left.length - 1; i += 1) {
+    if (left[i].controlIndex !== right[i].controlIndex) return false
+    if (left[i].cellIndex !== right[i].cellIndex) return false
+    if (left[i].cellParaIndex !== right[i].cellParaIndex) return false
+  }
+  const last = left.length - 1
+  return (
+    left[last].controlIndex === right[last].controlIndex &&
+    left[last].cellIndex !== right[last].cellIndex
+  )
+}
+
+function sameExactCellPosition(a, b) {
+  if (!sameCellContainer(a, b)) return false
+  return cellLeafParaOf(a) === cellLeafParaOf(b) && a.charOffset === b.charOffset
+}
+
+function cellInfoAt(wasm, pos) {
+  if (!wasm || !pos || pos.parentParaIndex === undefined) return null
+  try {
+    if (Array.isArray(pos.cellPath) && pos.cellPath.length > 0) {
+      return wasm.getCellInfoByPath(
+        pos.sectionIndex,
+        pos.parentParaIndex,
+        JSON.stringify(pos.cellPath),
+      )
+    }
+    if (pos.controlIndex === undefined || pos.cellIndex === undefined) return null
+    return wasm.getCellInfo(pos.sectionIndex, pos.parentParaIndex, pos.controlIndex, pos.cellIndex)
+  } catch {
+    return null
+  }
+}
+
+function clampedCellEdgePosition(wasm, anchorPos, toEnd) {
+  if (!anchorPos || anchorPos.parentParaIndex === undefined) return anchorPos
+  const usePath = Array.isArray(anchorPos.cellPath) && anchorPos.cellPath.length > 0
+  let targetPara = 0
+  let targetOffset = 0
+  if (toEnd && wasm) {
+    try {
+      const paraCount = usePath
+        ? wasm.getCellParagraphCountByPath(
+            anchorPos.sectionIndex,
+            anchorPos.parentParaIndex,
+            JSON.stringify(anchorPos.cellPath),
+          )
+        : wasm.getCellParagraphCount(
+            anchorPos.sectionIndex,
+            anchorPos.parentParaIndex,
+            anchorPos.controlIndex,
+            anchorPos.cellIndex,
+          )
+      targetPara = Math.max(0, (Number(paraCount) || 1) - 1)
+      if (usePath) {
+        const edgePath = anchorPos.cellPath.map((entry, idx) =>
+          idx + 1 < anchorPos.cellPath.length ? entry : { ...entry, cellParaIndex: targetPara },
+        )
+        targetOffset = Math.max(
+          0,
+          Number(
+            wasm.getCellParagraphLengthByPath(
+              anchorPos.sectionIndex,
+              anchorPos.parentParaIndex,
+              JSON.stringify(edgePath),
+            ),
+          ) || 0,
+        )
+      } else {
+        targetOffset = Math.max(
+          0,
+          Number(
+            wasm.getCellParagraphLength(
+              anchorPos.sectionIndex,
+              anchorPos.parentParaIndex,
+              anchorPos.controlIndex,
+              anchorPos.cellIndex,
+              targetPara,
+            ),
+          ) || 0,
+        )
+      }
+    } catch {
+      return { ...anchorPos }
+    }
+  }
+  const next = {
+    ...anchorPos,
+    paragraphIndex: targetPara,
+    cellParaIndex: targetPara,
+    charOffset: targetOffset,
+  }
+  if (usePath) {
+    next.cellPath = anchorPos.cellPath.map((entry, idx) =>
+      idx + 1 < anchorPos.cellPath.length ? entry : { ...entry, cellParaIndex: targetPara },
+    )
+  }
+  return next
+}
+
+function readCellBboxesForContext(wasm, ctx) {
+  if (!wasm || !ctx) return []
+  try {
+    const usePath = Array.isArray(ctx.cellPath) && ctx.cellPath.length > 0
+    const boxes = usePath
+      ? wasm.getTableCellBboxesByPath?.(ctx.sec, ctx.ppi, JSON.stringify(ctx.cellPath))
+      : wasm.getTableCellBboxes?.(ctx.sec, ctx.ppi, ctx.ci)
+    return Array.isArray(boxes) ? boxes : []
+  } catch {
+    return []
+  }
+}
+
+function expandShiftCellSelection(ih, dr, dc) {
+  const cursor = ih?.cursor
+  const ctx = cursor?.getCellTableContext?.()
+  const focus = cursor?.getCellSelectionFocus?.()
+  if (!ctx || !focus) {
+    cursor?.expandCellSelection?.(dr, dc)
+    ih.updateCellSelection?.()
+    return
+  }
+  const bboxes = readCellBboxesForContext(ih.wasm, ctx)
+  const rowCount =
+    ctx.rowCount ??
+    (bboxes.length ? Math.max(...bboxes.map((b) => b.row + Math.max(1, b.rowSpan ?? 1))) : 0)
+  const colCount =
+    ctx.colCount ??
+    (bboxes.length ? Math.max(...bboxes.map((b) => b.col + Math.max(1, b.colSpan ?? 1))) : 0)
+  const cur = bboxes.find(
+    (b) =>
+      focus.row >= b.row &&
+      focus.row < b.row + Math.max(1, b.rowSpan ?? 1) &&
+      focus.col >= b.col &&
+      focus.col < b.col + Math.max(1, b.colSpan ?? 1),
+  )
+  let nextRow = focus.row
+  let nextCol = focus.col
+  if (cur) {
+    if (dr > 0) nextRow = cur.row + Math.max(1, cur.rowSpan ?? 1)
+    else if (dr < 0) nextRow = cur.row - 1
+    if (dc > 0) nextCol = cur.col + Math.max(1, cur.colSpan ?? 1)
+    else if (dc < 0) nextCol = cur.col - 1
+  } else {
+    nextRow += dr
+    nextCol += dc
+  }
+  if (rowCount > 0) nextRow = Math.max(0, Math.min(rowCount - 1, nextRow))
+  if (colCount > 0) nextCol = Math.max(0, Math.min(colCount - 1, nextCol))
+  if (typeof cursor.setCellSelectionFocus === 'function') {
+    cursor.setCellSelectionFocus(nextRow, nextCol)
+  } else {
+    cursor.expandCellSelection?.(dr, dc)
+  }
+  ih.updateCellSelection?.()
+}
+
+function exitShiftCellSelectionToFocusCell(ih, arrowKey) {
+  const cursor = ih?.cursor
+  const ctx = cursor?.getCellTableContext?.()
+  const focus = cursor?.getCellSelectionFocus?.()
+  const bboxes = readCellBboxesForContext(ih.wasm, ctx)
+  ih._ieumShiftCellSelection = false
+  cursor?.exitCellSelectionMode?.()
+  ih.cellSelectionRenderer?.clear?.()
+  if (ctx && focus && bboxes.length > 0 && typeof cursor?.moveToCellByIndex === 'function') {
+    const target = bboxes.find(
+      (b) =>
+        focus.row >= b.row &&
+        focus.row < b.row + Math.max(1, b.rowSpan ?? 1) &&
+        focus.col >= b.col &&
+        focus.col < b.col + Math.max(1, b.colSpan ?? 1),
+    )
+    if (target) {
+      const where = arrowKey === 'ArrowLeft' || arrowKey === 'ArrowUp' ? 'start' : 'end'
+      cursor.moveToCellByIndex(ctx.sec, ctx.ppi, ctx.ci, ctx.cellPath, target.cellIdx, where)
+    }
+  }
+  ih.updateCaret?.()
+  ih.eventBus?.emit?.('command-state-changed')
+}
+
+/**
+ * Guard Shift+arrow text selection inside a table cell (or text box):
+ * - Staying inside the same cell keeps the normal intra-cell text selection.
+ * - Crossing into an adjacent cell of the same table promotes to cell-block selection
+ *   spanning both cells, and marks `_ieumShiftCellSelection` so repeated Shift+arrow
+ *   extends/shrinks the cell block instead of resizing borders.
+ * - Crossing out of the table (e.g. Shift+Down on the last row, Shift+Up on the first row,
+ *   horizontal row wrap, form mode, or staying stuck at a nested cell edge) clamps the
+ *   focus to the edge of the anchor cell so the selection never vanishes or escapes.
+ */
+export function hancomCellShiftArrow(ih, beforePos, moveH, moveV) {
+  if (moveH === null && moveV === null) return false
+  if (
+    !beforePos ||
+    (beforePos.parentParaIndex === undefined && !(beforePos.cellPath?.length > 0))
+  ) {
+    return false
+  }
+  const cursor = ih?.cursor
+  const wasm = ih?.wasm
+  if (!cursor) return false
+  const sel = cursor.getSelection?.()
+  const afterPos = cursor.getPosition?.()
+  const anchorPos = sel?.anchor ?? beforePos
+  if (
+    !anchorPos ||
+    (anchorPos.parentParaIndex === undefined && !(anchorPos.cellPath?.length > 0))
+  ) {
+    return false
+  }
+
+  const forward = moveV !== null ? moveV > 0 : moveH > 0
+
+  if (afterPos && sameCellContainer(anchorPos, afterPos)) {
+    if (moveV !== null && sameExactCellPosition(beforePos, afterPos)) {
+      const edge = clampedCellEdgePosition(wasm, anchorPos, forward)
+      if (!sameExactCellPosition(beforePos, edge)) {
+        cursor.moveTo?.(edge)
+        ih.updateCaret?.()
+        ih.updateSelection?.()
+        return true
+      }
+    }
+    return false
+  }
+
+  // Crossed into another cell of the same table: promote to cell block selection.
+  if (
+    afterPos &&
+    sameTableContainer(anchorPos, afterPos) &&
+    isTableCellPosition(wasm, anchorPos) &&
+    !ih.isFormMode?.()
+  ) {
+    const anchorInfo = cellInfoAt(wasm, anchorPos)
+    const targetInfo = cellInfoAt(wasm, afterPos)
+    const horizontalRowWrap =
+      moveH !== null &&
+      !cursor.isInVerticalCell?.() &&
+      anchorInfo &&
+      targetInfo &&
+      anchorInfo.row !== targetInfo.row
+    if (anchorInfo && targetInfo && !horizontalRowWrap) {
+      cursor.clearSelection?.()
+      ih.selectionRenderer?.clear?.()
+      if (cursor.enterCellSelectionMode?.()) {
+        cursor.setCellSelectionAnchor?.(anchorInfo.row, anchorInfo.col)
+        cursor.advanceCellSelectionPhase?.()
+        cursor.setCellSelectionFocus?.(targetInfo.row, targetInfo.col)
+        ih._ieumShiftCellSelection = true
+        ih.caret?.hide?.()
+        ih.fieldMarker?.hide?.()
+        ih.updateCellSelection?.()
+        ih.eventBus?.emit?.('command-state-changed')
+        return true
+      }
+    }
+  }
+
+  // Escaped the table (or wrapped across rows / form mode / text box): clamp to anchor cell edge.
+  const edge = clampedCellEdgePosition(wasm, anchorPos, forward)
+  cursor.moveTo?.(edge)
+  ih.updateCaret?.()
+  ih.updateSelection?.()
+  return true
+}
+
 /**
  * A key in a cell block (F5), before the studio closes the block on a key it does not handle.
  * `shortcutOf` names the command the studio's shortcut table gives the key.
  */
 export function hancomCellBlockKey(ih, e, shortcutOf = () => null) {
   const cursor = ih?.cursor
-  if (!cursor?.isInCellSelectionMode?.()) return false
+  if (!cursor?.isInCellSelectionMode?.()) {
+    if (ih) ih._ieumShiftCellSelection = false
+    return false
+  }
+  if (
+    ih._ieumShiftCellSelection &&
+    typeof cursor.getCellSelectionPhase === 'function' &&
+    cursor.getCellSelectionPhase() !== 2
+  ) {
+    ih._ieumShiftCellSelection = false
+  }
+  if (e.key === 'F5' || e.key === 'Escape') {
+    ih._ieumShiftCellSelection = false
+    return false
+  }
   // Shift+arrow moves one cell's boundary and its next cell's opposite boundary,
-  // as Hangul does; the table keeps its size.
+  // as Hangul does; the table keeps its size. When the block was entered by
+  // extending a text selection with Shift+arrow, keep extending the block instead.
   if (e.shiftKey && !e.ctrlKey && !e.metaKey && !e.altKey && ARROWS[e.key]) {
     e.preventDefault()
+    if (ih._ieumShiftCellSelection) {
+      if (!cursor.isProtectedCellSelectionMode?.()) {
+        const dr = e.key === 'ArrowUp' ? -1 : e.key === 'ArrowDown' ? 1 : 0
+        const dc = e.key === 'ArrowLeft' ? -1 : e.key === 'ArrowRight' ? 1 : 0
+        expandShiftCellSelection(ih, dr, dc)
+      }
+      return true
+    }
     if (ih.dispatcher?.isEnabled?.('ieum:table-cell-resize')) {
       ih.dispatcher.dispatch('ieum:table-cell-resize', { direction: ARROWS[e.key] })
     }
@@ -2086,9 +2430,16 @@ export function hancomCellBlockKey(ih, e, shortcutOf = () => null) {
   // a protected form block takes no other key (the studio's rule)
   if (cursor.isProtectedCellSelectionMode?.()) return false
   if (noModifier(e)) {
+    // Plain arrow after a Shift+arrow-promoted cell block exits back to the focus cell.
+    if (ih._ieumShiftCellSelection && ARROWS[e.key]) {
+      e.preventDefault()
+      exitShiftCellSelectionToFocusCell(ih, e.key)
+      return true
+    }
     // Enter goes back to editing the cell, as Escape does (Hangul: 편집 모드로 전환)
     if (e.key === 'Enter') {
       e.preventDefault()
+      ih._ieumShiftCellSelection = false
       cursor.exitCellSelectionMode?.()
       ih.cellSelectionRenderer?.clear?.()
       ih.updateCaret?.()
