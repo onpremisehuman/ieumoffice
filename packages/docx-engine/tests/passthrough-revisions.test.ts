@@ -43,10 +43,13 @@ const EDITED_CODE_P =
   '<w:r><w:fldChar w:fldCharType="end"/></w:r></w:p>'
 
 describe('deleted field classification', () => {
-  it.each([DELETED_FIELD_P, EDITED_CODE_P])('keeps non-foldable field XML intact: %s', async (xml) => {
-    const doc = await parseDocx(await buildDocx({ bodyXml: xml }))
-    expect(doc.blocks[0]).toMatchObject({ type: 'passthrough', originalXml: xml })
-  })
+  it.each([DELETED_FIELD_P, EDITED_CODE_P])(
+    'keeps non-foldable field XML intact: %s',
+    async (xml) => {
+      const doc = await parseDocx(await buildDocx({ bodyXml: xml }))
+      expect(doc.blocks[0]).toMatchObject({ type: 'passthrough', originalXml: xml })
+    },
+  )
 
   it('folds a wholly deleted hyperlink into an editable paragraph', async () => {
     const doc = await parseDocx(await buildDocx({ bodyXml: DELETED_LINK_P }))
