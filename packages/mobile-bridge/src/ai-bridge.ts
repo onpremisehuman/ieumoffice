@@ -1164,6 +1164,7 @@ function runKeyProviderStream(
       let stopReason: string | undefined
       const cb = {
         signal,
+        sessionId: request.runId ?? crypto.randomUUID(),
         onDelta: (text: string) => {
           if (turn.isFinished() || !text) return
           callbacks.onPhase?.({ kind: 'responding' })

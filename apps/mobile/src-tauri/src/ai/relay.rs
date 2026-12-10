@@ -29,7 +29,9 @@
 //! or response headers, and a key echoed in a response body is masked.
 
 use crate::ai::cancel::{CancelRegistry, cancelled};
-use crate::ai::settings::{MobileAiSettingsStore, is_supported_mobile_cloud_provider};
+use crate::ai::settings::{
+    CLOUD_PROVIDERS, MobileAiSettingsStore, is_supported_mobile_cloud_provider,
+};
 use crate::error::{MobileError, MobileErrorCode, MobileResult};
 use base64::Engine as _;
 use base64::engine::general_purpose::STANDARD;
@@ -47,40 +49,6 @@ pub const RELAY_EVENT_NAME: &str = "mobile:ai-relay-event";
 
 const PLACEHOLDER_MARKER: &str = "__sealed__";
 const REDACTED: &[u8] = b"[redacted]";
-
-/// Fixed official hosts per provider, matching the PC adapter table base URLs.
-pub fn provider_relay_hosts(provider: &str) -> &'static [&'static str] {
-    match provider {
-        "openai" => &["api.openai.com"],
-        "anthropic" => &["api.anthropic.com"],
-        "gemini" => &["generativelanguage.googleapis.com"],
-        "openrouter" => &["openrouter.ai"],
-        "deepseek" => &["api.deepseek.com"],
-        "xai" => &["api.x.ai"],
-        "mistral" => &["api.mistral.ai"],
-        "kimi" => &["api.moonshot.ai"],
-        "glm" => &["open.bigmodel.cn"],
-        "qwen" => &["dashscope.aliyuncs.com"],
-        "upstage" => &["api.upstage.ai"],
-        "exaone" => &["api.exaone.ai"],
-        _ => &[],
-    }
-}
-
-const RELAY_PROVIDERS: &[&str] = &[
-    "openai",
-    "anthropic",
-    "gemini",
-    "openrouter",
-    "deepseek",
-    "xai",
-    "mistral",
-    "kimi",
-    "glm",
-    "qwen",
-    "upstage",
-    "exaone",
-];
 
 /// One request handed over by the webview.
 #[derive(Debug, Clone, Serialize, Deserialize)]
@@ -401,9 +369,9 @@ impl MobileAiRelay {
         // Ports are compared as if the request were https (an omitted port means 443).
         let port = url.port().unwrap_or(443);
         if port == 443 {
-            for provider in RELAY_PROVIDERS {
-                if provider_relay_hosts(provider).contains(&host.as_str()) {
-                    owners.insert((*provider).to_string());
+            for provider in CLOUD_PROVIDERS {
+                if provider.accepts_relay_url(&host, url.path()) {
+                    owners.insert(provider.id.to_string());
                 }
             }
         }

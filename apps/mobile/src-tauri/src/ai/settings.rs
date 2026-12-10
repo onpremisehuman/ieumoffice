@@ -209,38 +209,109 @@ fn custom_endpoint_view(
     }
 }
 
-pub fn is_supported_mobile_cloud_provider(provider: &str) -> bool {
-    matches!(
-        provider,
-        "openai"
-            | "anthropic"
-            | "gemini"
-            | "openrouter"
-            | "deepseek"
-            | "xai"
-            | "mistral"
-            | "kimi"
-            | "glm"
-            | "qwen"
-            | "upstage"
-            | "exaone"
-    )
+pub(crate) struct CloudProvider {
+    pub id: &'static str,
+    host: &'static str,
+    models_path: &'static str,
+    relay_path: Option<&'static str>,
 }
 
-pub fn provider_models_url(provider: &str) -> MobileResult<&'static str> {
-    match provider {
-        "openai" => Ok("https://api.openai.com/v1/models"),
-        "anthropic" => Ok("https://api.anthropic.com/v1/models"),
-        "gemini" => Ok("https://generativelanguage.googleapis.com/v1beta/models"),
-        "openrouter" => Ok("https://openrouter.ai/api/v1/models"),
-        "deepseek" => Ok("https://api.deepseek.com/v1/models"),
-        "xai" => Ok("https://api.x.ai/v1/models"),
-        "mistral" => Ok("https://api.mistral.ai/v1/models"),
-        _ => Err(MobileError::with_detail(
-            MobileErrorCode::InvalidArgument,
-            "mobile.ai.unsupportedProvider",
-            "provider is not supported on mobile",
+impl CloudProvider {
+    const fn new(id: &'static str, host: &'static str, models_path: &'static str) -> Self {
+        Self {
+            id,
+            host,
+            models_path,
+            relay_path: None,
+        }
+    }
+
+    const fn opencode(
+        id: &'static str,
+        relay_path: &'static str,
+        models_path: &'static str,
+    ) -> Self {
+        Self {
+            id,
+            host: "opencode.ai",
+            models_path,
+            relay_path: Some(relay_path),
+        }
+    }
+
+    pub(crate) fn accepts_relay_url(&self, host: &str, path: &str) -> bool {
+        self.host == host
+            && self
+                .relay_path
+                .is_none_or(|prefix| path.starts_with(prefix))
+    }
+
+    fn models_url(&self) -> String {
+        format!("https://{}{}", self.host, self.models_path)
+    }
+}
+
+// Keep the allowed destinations aligned with the desktop provider adapters.
+pub(crate) const CLOUD_PROVIDERS: &[CloudProvider] = &[
+    CloudProvider::new("openai", "api.openai.com", "/v1/models"),
+    CloudProvider::new("anthropic", "api.anthropic.com", "/v1/models"),
+    CloudProvider::new(
+        "gemini",
+        "generativelanguage.googleapis.com",
+        "/v1beta/models",
+    ),
+    CloudProvider::new("openrouter", "openrouter.ai", "/api/v1/models"),
+    CloudProvider::new("deepseek", "api.deepseek.com", "/v1/models"),
+    CloudProvider::new("xai", "api.x.ai", "/v1/models"),
+    CloudProvider::new("mistral", "api.mistral.ai", "/v1/models"),
+    CloudProvider::new("kimi", "api.moonshot.ai", "/v1/models"),
+    CloudProvider::new("glm", "open.bigmodel.cn", "/api/paas/v4/models"),
+    CloudProvider::new(
+        "qwen",
+        "dashscope.aliyuncs.com",
+        "/compatible-mode/v1/models",
+    ),
+    CloudProvider::new("upstage", "api.upstage.ai", "/v1/models"),
+    CloudProvider::new("exaone", "api.exaone.ai", "/v1/models"),
+    CloudProvider::new("doubao", "ark.cn-beijing.volces.com", "/api/v3/models"),
+    CloudProvider::new("mimo", "api.xiaomimimo.com", "/v1/models"),
+    CloudProvider::new("hunyuan", "tokenhub.tencentcloudmaas.com", "/v1/models"),
+    CloudProvider::new("ling", "api.ant-ling.com", "/v1/models"),
+    CloudProvider::new("spark", "maas-api.cn-huabei-1.xf-yun.com", "/v2/models"),
+    CloudProvider::new("longcat", "api.longcat.chat", "/openai/v1/models"),
+    CloudProvider::new("minimax", "api.minimax.io", "/v1/models"),
+    CloudProvider::new("requesty", "router.requesty.ai", "/v1/models"),
+    CloudProvider::new("opper", "api.opper.ai", "/v3/compat/models"),
+    CloudProvider::new("cheaperinference", "api.cheaperinference.com", "/v1/models"),
+    CloudProvider::new("atlascloud", "api.atlascloud.ai", "/v1/models"),
+    CloudProvider::new("runcrate", "api.runcrate.ai", "/v1/models"),
+    CloudProvider::new("cloudgpu", "cloudgpu.app", "/v1/models"),
+    CloudProvider::new("siliconflow", "api.siliconflow.cn", "/v1/models"),
+    CloudProvider::new("ppio", "api.ppio.com", "/openai/v1/models"),
+    CloudProvider::opencode("opencode-zen", "/zen/v1/", "/zen/v1/models"),
+    CloudProvider::opencode("opencode-go", "/zen/go/v1/", "/zen/go/v1/models"),
+    CloudProvider::new("commandcode", "api.commandcode.ai", "/provider/v1/models"),
+];
+
+fn cloud_provider(id: &str) -> Option<&'static CloudProvider> {
+    CLOUD_PROVIDERS.iter().find(|provider| provider.id == id)
+}
+
+pub(crate) fn is_supported_mobile_cloud_provider(provider: &str) -> bool {
+    cloud_provider(provider).is_some()
+}
+
+fn check_key_status(status: u16) -> MobileResult<()> {
+    match status {
+        401 | 403 => Err(MobileError::new(
+            MobileErrorCode::AuthDenied,
+            "mobile.ai.invalidKey",
         )),
+        429 => Err(MobileError::new(
+            MobileErrorCode::RateLimited,
+            "mobile.ai.rateLimited",
+        )),
+        _ => Ok(()),
     }
 }
 
@@ -623,13 +694,13 @@ impl MobileAiSettingsStore {
         endpoint_override: Option<(&str, bool)>,
     ) -> MobileResult<ValidateKeyResult> {
         // The self-hosted server's models are listed by the webview through the relay.
-        if provider == CUSTOM_PROVIDER || !is_supported_mobile_cloud_provider(provider) {
-            return Err(MobileError::with_detail(
+        let config = cloud_provider(provider).ok_or_else(|| {
+            MobileError::with_detail(
                 MobileErrorCode::InvalidArgument,
                 "mobile.ai.unsupportedProvider",
                 "provider is not supported on mobile",
-            ));
-        }
+            )
+        })?;
         if api_key.trim().is_empty() {
             return Err(MobileError::with_detail(
                 MobileErrorCode::InvalidArgument,
@@ -637,12 +708,30 @@ impl MobileAiSettingsStore {
                 "API key must not be empty",
             ));
         }
-        let (raw_url, allow_loopback) = match endpoint_override {
-            Some((u, lb)) => (u, lb),
-            None => (provider_models_url(provider)?, false),
-        };
+        let models_url = config.models_url();
+        let (raw_url, allow_loopback) = endpoint_override.unwrap_or((&models_url, false));
         let url = enforce_https_url(raw_url, allow_loopback)?;
         let client = build_safe_http_client(20)?;
+        let network_error =
+            |_| MobileError::new(MobileErrorCode::NetworkError, "mobile.ai.networkError");
+        if provider == "opencode-go" && endpoint_override.is_none() {
+            // The public model list does not check that the key has access to Go.
+            let usage = client
+                .get("https://opencode.ai/inference/go/v1/usage")
+                .header("user-agent", "IeumOffice-Mobile")
+                .bearer_auth(api_key.trim())
+                .send()
+                .await
+                .map_err(network_error)?;
+            check_key_status(usage.status().as_u16())?;
+            if !usage.status().is_success() {
+                return Err(MobileError::with_detail(
+                    MobileErrorCode::NetworkError,
+                    "mobile.ai.validateFailed",
+                    format!("http_{}", usage.status().as_u16()),
+                ));
+            }
+        }
         let mut req = client.get(url.as_str()).header("accept", "application/json");
         if provider == "gemini" {
             req = req.header("x-goog-api-key", api_key.trim());
@@ -654,27 +743,30 @@ impl MobileAiSettingsStore {
             req = req.bearer_auth(api_key.trim());
         }
 
-        let resp = req.send().await.map_err(|_| {
-            MobileError::new(MobileErrorCode::NetworkError, "mobile.ai.networkError")
-        })?;
-        let status = resp.status().as_u16();
-        if status == 401 || status == 403 {
-            return Err(MobileError::new(
-                MobileErrorCode::AuthDenied,
-                "mobile.ai.invalidKey",
-            ));
+        if config.relay_path.is_some() {
+            req = req
+                .header("user-agent", "IeumOffice-Mobile")
+                .header("x-opencode-session", uuid::Uuid::new_v4().to_string());
         }
-        if status == 429 {
-            return Err(MobileError::new(
-                MobileErrorCode::RateLimited,
-                "mobile.ai.rateLimited",
-            ));
+
+        let resp = req.send().await.map_err(network_error)?;
+        let status = resp.status().as_u16();
+        check_key_status(status)?;
+        // Some chat endpoints do not implement model discovery. The picker can use
+        // the desktop catalog without making a paid completion to test the key.
+        if matches!(status, 404 | 405 | 501) {
+            return Ok(ValidateKeyResult {
+                ok: true,
+                models: Vec::new(),
+            });
         }
         let body: serde_json::Value = resp.json().await.map_err(|_| {
             MobileError::new(MobileErrorCode::NetworkError, "mobile.ai.invalidModelResponse")
         })?;
         if !(200..300).contains(&status) {
-            let code = extract_safe_error_code(&body).unwrap_or_else(|| format!("http_{status}"));
+            let code = extract_safe_error_code(&body)
+                .filter(|code| !code.contains(api_key.trim()))
+                .unwrap_or_else(|| format!("http_{status}"));
             return Err(MobileError::with_detail(
                 MobileErrorCode::NetworkError,
                 "mobile.ai.validateFailed",
@@ -702,9 +794,13 @@ impl MobileAiSettingsStore {
             }
         }
 
-        if provider == "openrouter" && free_only == Some(true) {
-            models.retain(|m| m.ends_with(":free"));
-        }
+        models.retain(|id| {
+            !id.is_empty()
+                && id.len() <= 256
+                && !id.contains(api_key.trim())
+                && (provider != "openrouter" || free_only != Some(true) || id.ends_with(":free"))
+        });
+        models.truncate(2_000);
         Ok(ValidateKeyResult { ok: true, models })
     }
 }

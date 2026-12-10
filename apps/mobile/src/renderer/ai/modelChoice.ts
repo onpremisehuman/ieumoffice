@@ -9,6 +9,7 @@ import {
   AI_PROVIDERS,
   OPENROUTER_FREE_MODELS,
   isOpenRouterFreeModel,
+  keyModelIdsOf,
   keyProviderModels,
   modelLacksVision,
   type AiProviderId,
@@ -63,7 +64,14 @@ export function mobileModelGroups(
           '')
       models = keyProviderModels(meta.id, seed, listed).filter((m) => isOpenRouterFreeModel(m))
     } else {
-      models = keyProviderModels(meta.id, stored, configured.models)
+      const listed =
+        meta.id === 'custom'
+          ? configured.models
+          : keyModelIdsOf(
+              meta.id,
+              configured.models.map((id) => ({ id })),
+            )
+      models = keyProviderModels(meta.id, stored, listed)
     }
     if (models.length === 0) continue
     groups.push({ provider: meta.id, label: meta.label, free, models })
